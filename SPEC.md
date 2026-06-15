@@ -1,0 +1,65 @@
+# Fabricius Engine — Product Specification (v1)
+_Status: active · Last updated: 2026-06-15 · Owner: single operator_
+
+> This file is part of the **durable contract** the autonomous build loop reads on every run.
+> It is read-only to the loop. If SPEC, ARCHITECTURE, and ROADMAP appear to conflict, **STOP and
+> hand back to the human** — do not guess. The non-goals in §4 are **hard fences**: do not build past them.
+
+## 1. Problem
+A locally-run, single-operator web app where one user converses with an AI to scope a hobbyist
+electronics project. The AI runs a design dialogue, searches real components through a swappable
+distributor-API adapter, and emits two structured artifacts: a **bill of materials** (BOM) of real,
+in-catalog parts, and a **connection/wiring suggestion**. v1 output is an *unverified suggestion*,
+not a checked schematic.
+
+## 2. User & core jobs
+Single operator (the author), local machine, no accounts/auth/multi-tenancy. Three jobs — remove
+any one and v1 is pointless:
+1. Hold a useful design conversation that converges on a structured `Requirements` object.
+2. Search and select appropriate real components from a distributor catalog.
+3. Produce a parts list (`BillOfMaterials`) + a structured wiring suggestion (`Netlist`).
+
+## 3. In scope (v1)
+- The design dialogue (conversation → typed `Requirements`).
+- Component search via a fixture-backed adapter in all tests/CI (live provider deferred; see ARCHITECTURE.md).
+- The two structured artifacts: `BillOfMaterials` + `Netlist`.
+- The evaluation harness that governs semantic quality (ROADMAP.md M2; evals/README.md).
+
+## 4. Non-goals — hard fences (do NOT build)
+- No schematic/PCB editor, visual canvas, or drag-drop.
+- No Gerber generation or PCB-manufacturer integration.
+- No 3D/CAD/enclosure/printer features.
+- No accounts, auth, or multi-tenancy.
+- No electrical-rules validation / correctness verification of the wiring (v1 output is a *suggestion*).
+- No designed/polished UI (chat pane + rendered artifact only; "looks right" has no oracle).
+- No premature service extraction (clean module boundaries only; no RPC/network scaffolding).
+- No persisted parts database built from provider data — distributor ToS prohibit it; the catalog is a
+  **live query surface** (ADR-0006).
+
+## 5. The oracle — how "good" is decided
+Two tiers:
+1. **Deterministic plumbing** (chat state, search adapter, data models, contracts): standard TDD. A
+   failing behavioral test → the loop makes it pass. Safe to run unattended.
+2. **Semantic quality** (are the picks appropriate? is the wiring sensible?): no cheap unit test exists,
+   so quality is governed by the **evaluation harness** — golden scenarios scored by decomposed,
+   deterministic-first sub-checks plus a minimized LLM-judge tier, with rubrics grounded in documented
+   reference designs. See evals/README.md.
+
+Human judgment is reserved for exactly two places: authoring/validating rubrics against reference
+designs, and calibrating the judge. Everything else is governed by tests + the harness.
+
+## 6. Definition of v1 "complete"
+- Chat flow works end-to-end (conversation → `Requirements` → artifacts).
+- Component search returns real, structurally valid results (tested against fixtures).
+- Recommender produces a `BillOfMaterials` + a structured `Netlist`.
+- Eval harness exists, runs in CI, and passes its threshold on the golden set (including all
+  deterministic sub-checks).
+- Held-out generalization set passes within margin (ADR-0008).
+- All tests green; clean rollback to any tagged release.
+
+## 7. Key terms
+- **Requirements** — the typed, enumerated design-intent object at the conversation↔recommender
+  boundary (ADR-0001, ADR-0003).
+- **Netlist** — components, pins, pin roles, nets; *netlist-shaped, not EDA-complete* (ADR-0002).
+- **Golden / generalization / calibration sets** — see evals/README.md and ADR-0008.
+- **Archetype** — a class of project (e.g., "MCU + I²C sensor logger") used to size scenario coverage.

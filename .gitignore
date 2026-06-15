@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+coverage/
+.vitest/
+*.tsbuildinfo
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Claude Code: keep shared settings.json tracked; ignore personal local overrides
+.claude/settings.local.json
