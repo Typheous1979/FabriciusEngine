@@ -16,7 +16,14 @@
       "Read(./.env)", "Read(./.env.*)", "Read(./**/.env*)",
       "Read(./secrets/**)", "Read(./**/*.pem)", "Read(./**/*.key)",
       "Read(~/.ssh/**)", "Read(~/.aws/**)",
-      "Bash(rm -rf *)", "Bash(git push --force *)", "Bash(sudo *)"
+      "Bash(rm -rf *)", "Bash(git push --force *)", "Bash(sudo *)",
+
+      "Edit(./evals/**)", "Write(./evals/**)", "MultiEdit(./evals/**)",
+      "Edit(./decisions/**)", "Write(./decisions/**)", "MultiEdit(./decisions/**)",
+      "Edit(./SPEC.md)", "Write(./SPEC.md)", "MultiEdit(./SPEC.md)",
+      "Edit(./ARCHITECTURE.md)", "Write(./ARCHITECTURE.md)", "MultiEdit(./ARCHITECTURE.md)",
+      "Edit(./ROADMAP.md)", "Write(./ROADMAP.md)", "MultiEdit(./ROADMAP.md)",
+      "Edit(./CLAUDE.md)", "Write(./CLAUDE.md)", "MultiEdit(./CLAUDE.md)"
     ],
     "ask": [
       "Bash(git push *)", "Bash(npx *)", "Bash(curl *)", "Bash(wget *)"
