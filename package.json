@@ -1,0 +1,27 @@
+{
+  "name": "fabricius-engine",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "eval:smoke": "node -e \"console.log('eval smoke: implemented in M2 — see evals/README.md')\"",
+    "eval": "node -e \"console.log('eval full: implemented in M2 — see evals/README.md')\"",
+    "eval:calibrate": "node -e \"console.log('judge calibration: implemented in M2 — see evals/README.md')\""
+  },
+  "dependencies": {
+    "ajv": "^8.17.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.13.0",
+    "@types/node": "^22.7.5",
+    "eslint": "^9.13.0",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.10.0",
+    "vitest": "^2.1.3"
+  }
+}

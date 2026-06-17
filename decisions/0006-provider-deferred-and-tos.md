@@ -15,15 +15,50 @@ three providers (Octopart/Nexar, Digi-Key, Mouser).
    ("unknown" ≠ "violates").
 3. Treat the catalog as a **live query surface** — do NOT persist provider data into an owned database.
 
-## Evidence (2026-06-15, from official docs)
-- **Octopart/Nexar (GraphQL Supply API):** specs as `specs { attribute{name} value displayValue unitsName }`;
-  sparse ("not every component will have every attribute"); OAuth2 client-credentials; free evaluation
-  tier (~1000 matched parts/mo); ToS: "no cached data > 24h" (applicability to specs unconfirmed).
-- **Digi-Key (Product Information V4):** `Parameters: [{ParameterId, ParameterText, ValueText, ...}]`;
-  values are unit-bearing strings; within-category reliable, cross-category sparse; OAuth2; **free
-  Sandbox tier with fabricated data**; User Agreement §5.1(e) prohibits using data to build your own DB.
-- **Mouser (Search API v2):** `ProductAttributes: [{AttributeName, AttributeValue}]`; sparse/often empty;
-  free API key; terms prohibit caching/storing Mouser content.
+## Evidence (2026-06-15)
+**Method:** review of each provider's **official API documentation + documented sample responses** (and
+public schema/Swagger where available). **No live or metered calls were made** — live calls stay gated
+to the M4 sandbox spike (HARD-GATE; never in CI). Population reliability below is read from the providers'
+documented per-category schemas, not from executed queries. Probe categories considered (the kinds of
+parts v1 must resolve): a 3.3 V temperature sensor, a current-limiting resistor, an MCU dev board.
+
+- **Octopart/Nexar (GraphQL Supply API):**
+  - Spec container: `specs { attribute { name shortname } value displayValue unitsName }` — name/value/units
+    rows keyed by `attribute.shortname`; **no** top-level typed `supplyVoltage`/`package` fields.
+  - Real attribute short-names observed in docs: `case_package` ("0805", "SSOP"), `maxoutputvoltage`,
+    `capacitance`, `numberofpins`, `rohs` ("Compliant"), `lifecyclestatus`.
+  - Population: **sparse** — docs state "Not every component will have every attribute"; cannot filter on
+    attribute existence. → voltage/current/package present only where the category defines them.
+  - Auth: OAuth2 client-credentials. Free evaluation tier (~1000 matched parts/mo).
+  - ToS: "no cached data > 24h"; applicability to *parametric specs* (vs proprietary assets) is unconfirmed.
+  - Source: nexar.com support docs (supply sorting/filtering; authorization); octopart-api caching thread.
+- **Digi-Key (Product Information V4):**
+  - Spec container: `Parameters: [{ ParameterId, ParameterText, ParameterType, ValueId, ValueText }]`;
+    `ValueText` is a **unit-bearing display string** (e.g. "±20%", "0805 (2012 Metric)") — must be parsed.
+  - Real `ParameterText` names: "Tolerance", "ESR (Equivalent Series Resistance)" (both quoted in a sample
+    response); "Voltage - Supply", "Current - Supply", "Package / Case", "Supplier Device Package",
+    "Mounting Type" (from Digi-Key's parametric taxonomy — high-confidence, not quoted from a sample).
+  - Population: **within-category reliable, cross-category sparse** (a resistor has no "Voltage - Supply").
+    No official quantified fill-rate found.
+  - Auth: OAuth2 (30-min token). **Free Sandbox tier returns correctly-structured fabricated data** →
+    chosen for the M4 spike. ~120 req/min.
+  - ToS: User Agreement §5.1(e) prohibits using Data "to update or create your own database"; §9 destroy on
+    termination. → no persisted catalog.
+  - Source: developer.digikey.com (Product Information V4 / productsearch); api-user-agreement.
+- **Mouser (Search API v2):**
+  - Spec container (from V2 Swagger): `MouserPart.ProductAttributes: [{ AttributeName, AttributeValue,
+    AttributeCost }]`; **no** typed numeric voltage/current/package fields on `MouserPart`.
+  - Real `AttributeName` strings could **not** be verified verbatim from a captured response (none found);
+    site-facet names ("Voltage - Supply", "Package / Case") are plausible but **unconfirmed** — flagged, not asserted.
+  - Population: **sparse / often empty** — multiple developer reports of blank `ProductAttributes`; one
+    third-party teardown states the API returns price/availability/datasheet/basic fields but **not** full specs.
+  - Auth: free API key (no public sandbox). ~30 req/min, ~1000/day (third-party figures; not officially published).
+  - ToS: prohibits caching/recording/storing "any portion of Mouser Content".
+  - Source: api.mouser.com V2 Swagger; mouser.com/apiterms.
+
+**Cross-provider conclusion:** none expose typed numeric spec fields; all use sparse attribute lists of
+unit-bearing strings → the `Part` attribute-list + normalization design (Decision 2). All three restrict
+persisting their data → live query surface, synthetic fixtures, Digi-Key sandbox for M4 (Decisions 1, 3).
 
 ## Consequences
 - A normalization layer (`modules/search/normalize`) is required; deterministic checks must handle "unknown".

@@ -1,0 +1,73 @@
+// Synthetic fixture parts. These replicate the documented SHAPE of distributor responses (sparse
+// attribute lists of unit-bearing strings) WITHOUT committing verbatim proprietary data (ADR-0006).
+// `value`/`unit` are intentionally absent here — the provider computes them via the normalization
+// layer, exercising that path in tests.
+
+export interface RawAttribute {
+  key: string;
+  label: string;
+  rawValue: string;
+  displayValue?: string;
+}
+
+export interface RawPart {
+  mpn: string;
+  manufacturer: string;
+  description: string;
+  category: string;
+  datasheetUrl?: string;
+  providerPartId: string;
+  attributes: RawAttribute[];
+}
+
+export const FIXTURE_PARTS: RawPart[] = [
+  {
+    mpn: 'DHT22',
+    manufacturer: 'Aosong',
+    description: 'DHT22 temperature and humidity sensor module',
+    category: 'Temperature & Humidity Sensors',
+    providerPartId: 'fx-dht22',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'interface', label: 'Interface', rawValue: 'Single-wire' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
+  {
+    mpn: 'ESP32-WROOM-32',
+    manufacturer: 'Espressif',
+    description: 'ESP32 Wi-Fi + BLE microcontroller module',
+    category: 'RF Microcontrollers',
+    providerPartId: 'fx-esp32',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'wifi', label: 'Wi-Fi', rawValue: 'Yes' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
+  {
+    mpn: 'CF14JT220R',
+    manufacturer: 'Stackpole',
+    description: '220 ohm 1/4W through-hole resistor',
+    category: 'Through Hole Resistors',
+    providerPartId: 'fx-r220',
+    attributes: [
+      { key: 'resistance', label: 'Resistance', rawValue: '220 Ohms' },
+      { key: 'power', label: 'Power (Watts)', rawValue: '0.25 W' },
+      { key: 'tolerance', label: 'Tolerance', rawValue: '±5%' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Axial' },
+    ],
+  },
+  {
+    mpn: 'WP7113ID',
+    manufacturer: 'Kingbright',
+    description: '5mm red LED, through hole',
+    category: 'LED Indication',
+    providerPartId: 'fx-led-red',
+    attributes: [
+      { key: 'forward_voltage', label: 'Voltage - Forward (Vf)', rawValue: '2.0 V' },
+      { key: 'forward_current', label: 'Current - Test', rawValue: '20 mA' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Through Hole' },
+    ],
+  },
+];

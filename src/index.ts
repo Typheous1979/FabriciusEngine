@@ -1,0 +1,10 @@
+// Public surface of the Fabricius Engine core.
+
+export * from './shared/models';
+export * from './shared/llm/llm-client';
+export * from './shared/llm/mock-llm-client';
+export * from './modules/search/component-search-provider';
+export * from './modules/search/normalize';
+export * from './modules/search/fixture-provider';
+export * from './modules/conversation/conversation-module';
+export * from './modules/recommend/recommender';
