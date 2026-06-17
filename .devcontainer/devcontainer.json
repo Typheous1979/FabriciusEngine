@@ -1,0 +1,12 @@
+{
+  "name": "Fabricius Engine (Node 24)",
+  "build": { "dockerfile": "Dockerfile" },
+  "workspaceFolder": "/workspaces/FabriciusEngine",
+  "remoteUser": "node",
+  "postCreateCommand": "npm ci",
+  "customizations": {
+    "vscode": {
+      "extensions": ["dbaeumer.vscode-eslint", "vitest.explorer"]
+    }
+  }
+}

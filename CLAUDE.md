@@ -13,6 +13,13 @@ ARCHITECTURE.md, ROADMAP.md, decisions/, evals/README.md. Loop state: PROGRESS.m
 - Eval (full set, nightly/on-demand): `npm run eval`
 - Eval (judge calibration report): `npm run eval:calibrate`
 
+## Verification environment (the canonical gate)
+The gate of record runs **inside the devcontainer** (`.devcontainer/`, Node 24 LTS — matches `.nvmrc`
+and `engines`). **"Green" means green in the container:**
+`npm ci` → `npm run lint` → `npm run typecheck` → `npm test`.
+Build/open instructions: README.md. GitHub Actions (`.github/workflows/ci.yml`) is a **redundant** push
+check, NOT the gate of record (host installs of Node/gh are not required or trusted for verification).
+
 ## Coding standards
 - TypeScript strict mode; no `any` in committed code (use `unknown` + narrowing).
 - Each module stays behind its interface (ARCHITECTURE.md); no cross-module reach-through.
@@ -21,7 +28,7 @@ ARCHITECTURE.md, ROADMAP.md, decisions/, evals/README.md. Loop state: PROGRESS.m
 
 ## Definition of done (per increment)
 - New behavior covered by a failing-then-passing test.
-- `lint` + `typecheck` + `test` green.
+- `lint` + `typecheck` + `test` green **inside the devcontainer** (the canonical gate above).
 - If semantic behavior changed: relevant eval sub-checks run and not regressed.
 - PROGRESS.md updated; JOURNAL.md appended.
 
