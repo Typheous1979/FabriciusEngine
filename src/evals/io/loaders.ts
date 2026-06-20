@@ -7,9 +7,9 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { validateRequirements } from '../../shared/models/validate';
+import { validateRequirements, validateBom, validateNetlist } from '../../shared/models/validate';
 import { UNSET, type Thresholds } from '../scoring/thresholds';
-import type { Scenario } from './oracle-types';
+import type { Scenario, CalibrationItem } from './oracle-types';
 import type { JudgeAssertion } from '../judge/judge-client';
 
 /** The ONLY oracle directory name the runner ever reads from. */
@@ -89,6 +89,39 @@ export function loadRubrics(oracle: string): Map<string, JudgeAssertion[]> {
     map.set(rec.scenarioId, assertions);
   }
   return map;
+}
+
+/** Load calibration items from `<oracle>/calibration/*.json`, validating requirements + artifact. */
+export function loadCalibration(oracle: string): CalibrationItem[] {
+  const out: CalibrationItem[] = [];
+  for (const { file, data } of readJsonFiles(path.join(oracle, 'calibration'))) {
+    const rec = asRecord(data, file);
+    if (typeof rec.id !== 'string' || (rec.label !== 'good' && rec.label !== 'bad')) {
+      throw new Error(`oracle: calibration item in ${file} needs string id + label 'good'|'bad'`);
+    }
+    const vr = validateRequirements(rec.requirements);
+    const vb = validateBom(rec.bom);
+    const vn = validateNetlist(rec.netlist);
+    if (!vr.valid || !vb.valid || !vn.valid) {
+      const errs = [...vr.errors, ...vb.errors, ...vn.errors].join('; ');
+      throw new Error(`oracle: calibration item ${rec.id} is invalid: ${errs}`);
+    }
+    const item: CalibrationItem = {
+      id: rec.id,
+      label: rec.label,
+      requirements: rec.requirements as CalibrationItem['requirements'],
+      bom: rec.bom as CalibrationItem['bom'],
+      netlist: rec.netlist as CalibrationItem['netlist'],
+    };
+    if (Array.isArray(rec.rubric)) {
+      item.rubric = rec.rubric as JudgeAssertion[];
+    }
+    if (typeof rec.mutationOf === 'string') {
+      item.mutationOf = rec.mutationOf;
+    }
+    out.push(item);
+  }
+  return out;
 }
 
 /** Load thresholds from `<oracle>/thresholds.json`. Absent file or field => UNSET (ungated). */

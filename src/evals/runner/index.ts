@@ -2,3 +2,4 @@
 // side-effects and is the executable entrypoint reached solely via the npm scripts.
 
 export * from './run-eval';
+export * from './run-calibration';
