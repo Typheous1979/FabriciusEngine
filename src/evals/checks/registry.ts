@@ -3,7 +3,7 @@
 // stamps on its result) lets the harness assert self-consistency: every emitted result.id must be a
 // registered check (a gate predicate in §5 of the M2 plan).
 
-import type { Check } from './types';
+import type { Check, CheckContext, CheckResult } from './types';
 import {
   partsResolvable,
   bomCompleteness,
@@ -14,7 +14,26 @@ import {
   CHECK_NETLIST_GRAPH,
   CHECK_LED_SERIES_RESISTOR,
 } from './structural';
-import type { CheckContext, CheckResult } from './types';
+import {
+  ledResistorValue,
+  pullupPresent,
+  CHECK_LED_RESISTOR_VALUE,
+  CHECK_PULLUP_PRESENT,
+} from './value';
+import {
+  constraintSupplyRail,
+  constraintThroughHole,
+  constraintMaxCurrent,
+  constraintBattery,
+  constraintFormFactor,
+  constraintBudget,
+  CHECK_CONSTRAINT_SUPPLY_RAIL,
+  CHECK_CONSTRAINT_THROUGH_HOLE,
+  CHECK_CONSTRAINT_MAX_CURRENT,
+  CHECK_CONSTRAINT_BATTERY,
+  CHECK_CONSTRAINT_FORM_FACTOR,
+  CHECK_CONSTRAINT_BUDGET,
+} from './constraint';
 
 /** The always-decidable structural checks (increment 2). */
 export const STRUCTURAL_CHECKS: readonly Check[] = [
@@ -24,12 +43,35 @@ export const STRUCTURAL_CHECKS: readonly Check[] = [
   ledSeriesResistor,
 ];
 
+/** The data-dependent value + constraint checks (increment 3); these may return `unknown`. */
+export const DATA_CHECKS: readonly Check[] = [
+  ledResistorValue,
+  pullupPresent,
+  constraintSupplyRail,
+  constraintThroughHole,
+  constraintMaxCurrent,
+  constraintBattery,
+  constraintFormFactor,
+  constraintBudget,
+];
+
+/** Every check the harness knows about, in a stable order. */
+export const ALL_CHECKS: readonly Check[] = [...STRUCTURAL_CHECKS, ...DATA_CHECKS];
+
 /** id -> Check. The authoritative set of known check ids. */
 export const CHECK_REGISTRY: ReadonlyMap<string, Check> = new Map<string, Check>([
   [CHECK_PARTS_RESOLVABLE, partsResolvable],
   [CHECK_BOM_COMPLETENESS, bomCompleteness],
   [CHECK_NETLIST_GRAPH, netlistGraph],
   [CHECK_LED_SERIES_RESISTOR, ledSeriesResistor],
+  [CHECK_LED_RESISTOR_VALUE, ledResistorValue],
+  [CHECK_PULLUP_PRESENT, pullupPresent],
+  [CHECK_CONSTRAINT_SUPPLY_RAIL, constraintSupplyRail],
+  [CHECK_CONSTRAINT_THROUGH_HOLE, constraintThroughHole],
+  [CHECK_CONSTRAINT_MAX_CURRENT, constraintMaxCurrent],
+  [CHECK_CONSTRAINT_BATTERY, constraintBattery],
+  [CHECK_CONSTRAINT_FORM_FACTOR, constraintFormFactor],
+  [CHECK_CONSTRAINT_BUDGET, constraintBudget],
 ]);
 
 /** Run a list of checks over one context, in order. Pure. */

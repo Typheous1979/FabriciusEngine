@@ -4,7 +4,11 @@
 
 export * from './types';
 export * from './context';
+export * from './result';
+export * from './units';
 export * from './structural';
+export * from './value';
+export * from './constraint';
 export * from './registry';
 
 export type { Part, ParametricAttribute } from '../../shared/models/part';
