@@ -7,3 +7,4 @@
 export * from './attr/attribute-access';
 export * from './checks';
 export * from './scoring';
+export * from './judge';
