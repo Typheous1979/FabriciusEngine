@@ -1,6 +1,48 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-20 — M2 increments 5–8 built (judge tier · runner · calibration · mutator); STOPPED before increment 9
+- **Pre-work — two standalone housekeeping commits (operator-directed):**
+  - **Permission-allow widening (`c554271`):** added `npx vitest|tsc|eslint|prettier *` and
+    `git push|fetch|pull *` to `permissions.allow`; removed the now-shadowing `git push *` / `npx *`
+    from `permissions.ask` (ask > allow, so they'd have shadowed the new allows; arbitrary npx still
+    falls to a default-mode prompt → safety unchanged). **Deny rules UNCHANGED** (force-push, rm -rf,
+    sudo, secret reads, anchored contract locks). Verified: SPEC.md write still DENIED; the four npx
+    dev commands run un-prompted.
+  - **ROADMAP M1→M2 (`190be5c`):** committed the operator's own `Current milestone: M2` edit, staged
+    alone.
+- **Increments (each: failing→passing tests, full gate green in-container, own commit):**
+  - **5 (`de1aec2`)** `src/evals/judge/` — `JudgeClient` + `MockJudgeClient` (the CI judge;
+    `descriptor.model === 'mock'` is the CI-safety invariant, asserted) + `aggregateAssertion/
+    aggregateScenario`: N=5 mean + **unbiased sample variance** (ε for M3 stall-detection). ADR-0007.
+  - **6 (`9b031d9`)** `src/evals/io/` + `src/evals/runner/` — loaders read source-of-truth **only from
+    `evals/`**; there is **no** function that reads `eval-proposals/` (a test asserts the runner AND the
+    loader ignore a well-formed draft staged there). **Empty-oracle bootstrap** → `status:'empty-oracle'`
+    + exit 0 ("gate wired, not green") keeps CI green before any human authoring. Report emitter (pure
+    JSON + table). **Wired `eval:smoke|eval|eval:calibrate`** to the real runner via **vite-node** (no
+    new dep); the CLI instantiates ONLY Trivial+Fixture+Mock — no live model/network. Verified in-
+    container: all three scripts emit the banner and exit 0.
+  - **7 (`4da4207`)** `calibration-metrics.ts` (PURE confusion → precision/recall/**negative-control-
+    failure-rate** = TN/(TN+FP)) + `loadCalibration` + `runCalibration`. A mock judge tuned to a KNOWN
+    confusion matrix lets the test assert EXACT metrics (0.5/0.5/0.5; NCFR=1 when all bad caught) —
+    validating the metric code, not a model.
+  - **8 (`a83ee21`)** `mutator/` — 5 deterministic mutations, each mechanically breaking a good artifact
+    to target ONE check (short-resistor→led-series-resistor, dangling-ref→netlist-graph, drop-bom-line→
+    bom-completeness, mismatch-rail→constraint-supply-rail, i2c-no-pullup→pullup-present); a test proves
+    each target flips satisfied→violated and end-to-end NCFR=1. **Env-gated `PinnedJudgeClient` skeleton**
+    — constructor throws unless `FABRICIUS_ENABLE_PINNED_JUDGE=1`, injected transport, no provider/
+    credentials/network shipped; re-confirmed `eval:smoke` exits 0 with the env unset.
+- **Gates (run, not assumed):** `npm ci`+lint+typecheck+test green at every increment; test **134/134
+  across 16 suites** (+30 over the checkpoint's 104). Typecheck/test caught real errors mid-build (e.g.
+  a `normalizeAttributeValue` import path), fixed before commit. No new dependencies. Attended/
+  supervised session; well within the per-increment cap; no unattended metered run → no dollar figure.
+- **Scope discipline / CI-safety:** the loop built ONLY the engine in `src/evals/`. **No live judge in
+  CI** (MockJudgeClient everywhere; PinnedJudgeClient env-gated and never instantiated). **No `evals/`
+  authoring, no provider/live-API, no `Part`-schema change.** Synthetic in-test fixtures only.
+- **STOP — operator-directed hard stop after increment 8.** Increment 9 (proposal staging / draft
+  generation) **NOT built**; handing back so the operator reviews the proposal mechanism first. Then:
+  increment 9, then the human oracle-authoring + judge calibration that turns the wired gate green.
+
 ## 2026-06-20 — M2 deterministic core (increments 1–4) built; STOPPED at the firm checkpoint
 - **Pre-work — permission-lock fix (commit `3f3903b`, standalone, operator-directed):** the contract
   write-lock globs used a `./` prefix that matched the `evals`/`decisions` path segment ANYWHERE, so
