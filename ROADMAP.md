@@ -1,7 +1,7 @@
 # Fabricius Engine — Roadmap (v1)
 _Status: active · Last updated: 2026-06-15_
 
-**Current milestone: M1 (thin end-to-end slice).** M0 complete — tagged `v0.0.1-m0`.
+**Current milestone: M2**
 
 > Read-only contract. Each milestone is gated by its acceptance criteria. Dependency order is binding:
 > schema (M0) before harness (M2); a slice (M1) before quality iteration (M3).
