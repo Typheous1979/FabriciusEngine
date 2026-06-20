@@ -1,6 +1,49 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-20 — M2 deterministic core (increments 1–4) built; STOPPED at the firm checkpoint
+- **Pre-work — permission-lock fix (commit `3f3903b`, standalone, operator-directed):** the contract
+  write-lock globs used a `./` prefix that matched the `evals`/`decisions` path segment ANYWHERE, so
+  `src/evals/**` (the loop-buildable engine, per the approved plan) was wrongly denied. Re-anchored
+  every contract deny rule to repo root with a leading slash (`/evals/**`, `/decisions/**`, `/SPEC.md`
+  …). **Verified empirically in-session:** write to `src/evals/` ALLOWED; writes to top-level `evals/`,
+  `decisions/`, and SPEC/ARCHITECTURE/ROADMAP/CLAUDE.md all DENIED. Protection of oracle data + contract
+  docs unchanged; only the over-broad `src/evals/` false-positive removed. (ROADMAP M1→M2 status update
+  was the operator's own edit, left untouched — my probe write to it was correctly denied.)
+- **Increments (each: failing→passing tests, full gate green in-container, own commit):**
+  - **1 (`985a931`)** `src/evals/attr/attribute-access.ts` — typed sparsity-safe accessors
+    (`findAttribute/numericAttr/boolAttr/stringAttr`); contract **`undefined === data-absent`** (→
+    `unknown`). Implements the `numericAttr` helper ARCHITECTURE.md named but had no code for.
+  - **2 (`ee834bb`)** `src/evals/checks/` — pure check framework (`(ctx) => {id,status,detail}`,
+    single-source registry, runner) + the **4 always-decidable structural checks** (`parts-resolvable`,
+    `bom-completeness`, `netlist-graph`, `led-series-resistor`). First three PROMOTE the structural
+    assertions formerly inlined in `tests/recommend.test.ts` into reusable, registry-backed checks
+    (that M1 test keeps its own copy — different role, intentional).
+  - **3 (`2c6986e`)** data-dependent **value + constraint checks**, where the `satisfied|violated|
+    unknown` trichotomy is load-bearing: `led-resistor-value` (Ohm's law; unknown on absent Vf/If/R/
+    rail), `pullup-present` (I²C-scoped graph rule), and 6 `constraint-*` checks. An UNREQUESTED
+    constraint returns `unknown` (excluded from the denominator, not a free pass); `constraint-budget`
+    is `unknown` by construction — Part has no price field (decision 1). `units.ts` returns `undefined`
+    (→ unknown) for unrecognized units rather than guessing a scale.
+  - **4 (`41df041`)** `src/evals/scoring/` — `unknown` EXCLUDED from the denominator; any `violated`
+    **hard-caps** the scenario to 0 (a high judge mean cannot rescue a real mechanical failure,
+    ADR-0004); per-archetype suite rollups (ungraded scenarios excluded from means); `UNSET` thresholds
+    ⇒ `gate.passed = null` ("wired, not green"). Judge mean is a plain param ⇒ fully testable before any
+    judge exists.
+- **Gates (run, not assumed):** `npm ci` green every increment; lint green; **typecheck caught 3 real
+  errors across the build** (a dead import, a mis-homed `CheckResult` import, an over-narrow inferred
+  param type) — all fixed before commit; test green ending at **104/104 across 11 suites** (+67 over
+  M1's 37). No new dependencies. Attended/supervised session under human watch, well within the
+  per-increment cap (≪ 30 turns); no unattended metered run → no dollar-ceiling figure.
+- **Scope discipline:** the loop built ONLY the engine in `src/evals/` (deterministic harness plumbing).
+  **HARD-GATE items untouched:** no `evals/` authoring, no judge model, no provider/live-API, no
+  `Part`-schema change. Synthetic in-test parts only (no fixture-catalog change yet — archetype-3–5
+  fixtures, decision 2, deferred to the increment that needs them).
+- **STOP — firm checkpoint (decision 6).** Increments 1–4 done; handing back for human review before
+  the judge/runner (increments **5–9**: MockJudgeClient + N=5 aggregation → io/ loaders (evals/-only)
+  + empty-oracle bootstrap + wire `eval:*` scripts → calibration metrics → mutator + env-gated pinned
+  judge → proposal staging). **Not tagging, not proceeding past the checkpoint.**
+
 ## 2026-06-20 — M1 tagged v0.1.0-m1; M2 eval-harness plan APPROVED (persistence-only, no build)
 - **M1 tagged** `v0.1.0-m1` by the operator between sessions — M1 milestone complete.
 - **M2 plan** drafted in plan mode (grounded by explore + design agents), reviewed, and **APPROVED**

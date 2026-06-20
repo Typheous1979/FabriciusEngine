@@ -1,11 +1,13 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
-**Current milestone:** M1 **COMPLETE and tagged `v0.1.0-m1`** (all ROADMAP criteria green:
-transcript→Requirements; Requirements→artifact validates; conversation extraction + state transitions +
-termination + tool-call firing; UI→artifact e2e). **M2 (eval harness) plan is APPROVED** (2026-06-20);
-the build has NOT started — it begins next session at increment 1 (see Next).
+**Current milestone:** M2 (eval harness) — **deterministic core (increments 1–4) COMPLETE; AT THE FIRM
+CHECKPOINT.** The loop built the harness ENGINE (typed-attr accessors → check framework + 4 structural
+checks → data-dependent value/constraint checks with the `satisfied|violated|unknown` trichotomy →
+scoring core). **STOPPED before the judge/runner (increments 5–9)** pending human review (decision 6).
+M1 remains complete and tagged `v0.1.0-m1`.
 **Last good tag:** `v0.1.0-m1` (M1). Prior: `v0.0.2-devcontainer`, `v0.0.1-m0` (M0, rollback drill passed).
+**Gate:** green at every increment (`npm ci`+lint+typecheck+test), now **test 104/104, 11 suites**.
 
 ## Done
 - Repo initialized (git, `main`); `.claude/settings.local.json` untracked, `.claude/settings.json` tracked.
@@ -56,10 +58,33 @@ the build has NOT started — it begins next session at increment 1 (see Next).
   no build, no contract-file edits — the `decisions/` write-lock was left untouched (consulting notes
   went to `NOTES/`, not an ADR).
 
-## In progress
-- None. M1 complete + tagged; M2 plan approved; M2 build not yet started.
+- **Permission-lock fix** (commit `3f3903b`, standalone): the contract deny rules used `./evals/**`
+  etc., which matched the `evals`/`decisions` path segment ANYWHERE and wrongly denied `src/evals/**`
+  (the loop-buildable engine). Re-anchored every rule to repo root with a leading slash
+  (`/evals/**`, `/decisions/**`, `/SPEC.md` …). Verified empirically in-session: write to `src/evals/`
+  ALLOWED; writes to top-level `evals/`, `decisions/`, and SPEC/ARCHITECTURE/ROADMAP/CLAUDE.md all
+  DENIED. Oracle-data + contract-doc protection unchanged; only the `src/evals/` false-positive removed.
+- **M2 deterministic core — increments 1–4 (engine in `src/evals/`, loop-buildable):**
+  - **1** (`985a931`) `attr/attribute-access.ts` — typed sparsity-safe accessors `findAttribute /
+    numericAttr / boolAttr / stringAttr`; contract `undefined === data-absent` (→ `unknown`).
+  - **2** (`ee834bb`) `checks/` framework (pure `(ctx) => {id,status,detail}`, registry, runner) + the
+    4 always-decidable structural checks `parts-resolvable`, `bom-completeness`, `netlist-graph`,
+    `led-series-resistor` (promotes the inline checks from `recommend.test.ts`).
+  - **3** (`2c6986e`) data-dependent checks with the full `satisfied|violated|unknown` trichotomy:
+    `led-resistor-value` (Ohm's law), `pullup-present` (I²C-scoped), and 6 `constraint-*` checks
+    (supply-rail, through-hole, max-current, battery, form-factor, budget=honest `unknown`/decision 1).
+  - **4** (`41df041`) `scoring/` core — `unknown` excluded from denominator; `violated` hard-caps the
+    scenario to 0 (judge mean can't rescue); per-archetype suite rollups; `UNSET` thresholds ⇒
+    `gate.passed = null` ("wired, not green").
+  - **Gate run (not assumed) per increment:** `npm ci` green, lint green, typecheck green (caught 3 real
+    errors across the build — dead/mis-homed imports, an over-narrow inferred param type — all fixed
+    before commit), test green ending at **104/104**. No new dependencies.
 
-## Next (M2 build — APPROVED; entry point)
+## In progress
+- **M2 at the FIRM CHECKPOINT (decision 6): increments 1–4 done; STOPPED, awaiting human review** before
+  the judge/runner (5–9). Nothing past the deterministic core has been built.
+
+## Next (M2 build — increments 5–9, AFTER human review of the checkpoint)
 **Read the plan first:** `~/.claude/plans/plan-mode-draft-crispy-rose.md` (full architecture + rationale).
 - **Architecture:** the loop builds the runner ENGINE in `src/evals/` (deterministic checks + a mock
   judge; gate-green; synthetic in-test fixtures). The human authors oracle DATA in the write-locked
@@ -71,9 +96,13 @@ the build has NOT started — it begins next session at increment 1 (see Next).
   (3) archetypes + corpus ratified; (4) judge model deferred to calibration, human-pinned **from a
   different model family than the maker**, never in CI; (5) `eval-proposals/` staging confirmed, lock
   **not** broadened to `eval*`; (6) firm checkpoint after the deterministic core.
-- **Build entry point — increments 1–4 (deterministic core):** typed-attr accessors → check framework +
-  4 structural checks → constraint checks (`satisfied|violated|unknown`) → scoring core. **Full gate
-  green per increment, then STOP and hand back for review** before the judge/runner (increments 5–9).
+- **Deterministic core (increments 1–4): DONE** — see the Done section above. Next, AFTER human review:
+  **5** `JudgeClient` + `MockJudgeClient` (the CI judge) + N=5 mean/variance aggregation (ADR-0007);
+  **6** `io/` loaders (source-of-truth = `evals/` ONLY; runner ignores `eval-proposals/`, with a test
+  asserting it) + empty-oracle bootstrap + report emitter + wire the `eval:*` npm scripts; **7**
+  calibration-metrics machinery (mock-judge precision/recall test); **8** mutator (negative-control
+  generator) + env-gated `PinnedJudgeClient` skeleton (never in CI); **9** proposal staging
+  (`eval-proposals/`) + loop-drafted citation-bearing scenario/rubric proposals for human review.
 - **HARD-GATE (human-only) throughout:** authoring `evals/`, judge-calibration sign-off, provider/
   live-API, any `Part`-schema change.
 
