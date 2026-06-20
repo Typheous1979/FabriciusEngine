@@ -1,6 +1,33 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-20 — M2 increment 9: proposal staging + loop-drafted citation proposals → ENGINE COMPLETE
+- **Increment 9 (`7fe311f`):** `src/evals/proposals/` — the proposal-staging mechanism + the loop's
+  first drafts for the ratified archetypes.
+  - **Citation is type-level mandatory:** `RubricAssertionDraft.citation` is required; `Citation.verified`
+    is the literal `false`, so the LOOP can never self-certify a citation — only a human flips it on
+    promotion. Citations name source + url + locator + a specific, preferably quantitative claim
+    (Ohm's law, Vf/If, operating voltage) so a non-EE can verify by reading.
+  - **Writer targets `eval-proposals/` ONLY:** Node fs is NOT permission-gated, so the writer has a
+    defensive basename guard and a test asserts nothing is ever written under `evals/`.
+  - **Self-validated negative controls:** only mutations whose target check actually flips to `violated`
+    are kept (e.g. `short-resistor` is dropped for the resistor-less sensor-logger).
+  - **Generated 39 drafts** for 6 archetypes (sensor-logger, gpio-indicator, i2c-oled, button-input,
+    actuator-control, battery-sensor): 8 scenarios, 13 cited assertions (Adafruit/SparkFun/Arduino/
+    datasheet), 25 negative controls + `eval-proposals/README.md` (the human promotion workflow).
+  - **Zero score effect re-verified:** with all 39 drafts present, `eval:smoke` STILL reports
+    empty-oracle + exit 0 — the runner reads `evals/` only; drafts are inert until promoted.
+- **Gate (run, not assumed):** `npm ci`+lint green; **typecheck caught a real error** (a partial `io`
+  not satisfying the full `IoCounts` type — runtime worked via type-stripping, tsc did not), fixed
+  before commit; test **141/141 across 17 suites** (+7). No new dependencies.
+- **M2 ENGINE COMPLETE (loop increments 1–9).** Everything loop-buildable in the autonomy envelope is
+  built and gate-green. **STOP — the rest is HARD-GATE human work:** verify the 13 drafted citations →
+  promote approved scenarios/rubrics/negatives into the write-locked `evals/` → pin the judge (different
+  family than the maker) + run `eval:calibrate` with `FABRICIUS_ENABLE_PINNED_JUDGE=1` → record
+  precision/recall + ε → set `evals/thresholds.json`. That calibration sign-off is what turns the wired
+  gate green and unblocks M3. The loop did NOT author `evals/`, pin a judge, touch a provider/live-API,
+  or change the `Part` schema.
+
 ## 2026-06-20 — M2 increments 5–8 built (judge tier · runner · calibration · mutator); STOPPED before increment 9
 - **Pre-work — two standalone housekeeping commits (operator-directed):**
   - **Permission-allow widening (`c554271`):** added `npx vitest|tsc|eslint|prettier *` and

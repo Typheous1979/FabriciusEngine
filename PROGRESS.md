@@ -1,17 +1,18 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
-**Current milestone:** M2 (eval harness) — **increments 1–8 COMPLETE (deterministic core + judge tier +
-runner + calibration + mutator); STOPPED before increment 9.** The loop built the entire harness ENGINE
-in `src/evals/` (typed-attr accessors → checks framework + 4 structural + data-dependent trichotomy
-checks → scoring core → MockJudgeClient + N=5 aggregation → io/ loaders reading `evals/` only +
-empty-oracle bootstrap + wired `eval:*` scripts → calibration metrics → negative-control mutator +
-env-gated PinnedJudgeClient skeleton). **STOPPED before increment 9 (proposal staging / draft
-generation)** pending human review of the proposal mechanism. M1 remains complete and tagged
+**Current milestone:** M2 (eval harness) — **ENGINE COMPLETE: all loop increments 1–9 built and
+gate-green.** The loop built the entire harness engine in `src/evals/` (typed-attr accessors → checks
+framework + 4 structural + data-dependent trichotomy checks → scoring core → MockJudgeClient + N=5
+aggregation → io/ loaders reading `evals/` only + empty-oracle bootstrap + wired `eval:*` scripts →
+calibration metrics → negative-control mutator + env-gated PinnedJudgeClient skeleton → proposal staging
++ loop-drafted citation-bearing proposals in `eval-proposals/`). **STOPPED — the remaining M2 work is
+HUMAN-GATED** (citation verification → promotion into locked `evals/` → judge pin → calibration sign-off
+→ `evals/thresholds.json`), which is what turns the "wired, not green" gate green. M1 remains tagged
 `v0.1.0-m1`.
 **Last good tag:** `v0.1.0-m1` (M1). Prior: `v0.0.2-devcontainer`, `v0.0.1-m0` (M0, rollback drill passed).
-**Gate:** green at every increment (`npm ci`+lint+typecheck+test), now **test 134/134, 16 suites**; the
-three `eval:*` scripts run and exit 0 (empty-oracle: gate wired, not green).
+**Gate:** green at every increment (`npm ci`+lint+typecheck+test), now **test 141/141, 17 suites**; the
+three `eval:*` scripts run and exit 0 (empty-oracle: gate wired, not green — even with 39 drafts staged).
 
 ## Done
 - Repo initialized (git, `main`); `.claude/settings.local.json` untracked, `.claude/settings.json` tracked.
@@ -103,14 +104,19 @@ three `eval:*` scripts run and exit 0 (empty-oracle: gate wired, not green).
     `FABRICIUS_ENABLE_PINNED_JUDGE=1`; injected transport; never instantiated in CI).
   - **Gate per increment (run, not assumed):** `npm ci`+lint+typecheck+test green, ending **134/134, 16
     suites**; `eval:smoke` exits 0 with the env-gate unset. No new dependencies.
+- **M2 increment 9 (proposal staging + loop-drafted proposals):** (`7fe311f`) `proposals/` — `Citation`
+  (mandatory at the type level on every rubric assertion; `verified:false` literal so the loop can never
+  self-certify) + the guarded `writeProposalBundles` (targets `eval-proposals/` ONLY; defensive guard +
+  test that nothing is written under `evals/`). Generated **39 drafts** for 6 archetypes (8 scenarios,
+  13 cited Adafruit/SparkFun/Arduino/datasheet assertions, 25 self-validated negative controls) +
+  `eval-proposals/README.md` (promotion workflow). Re-verified the runner ignores them: `eval:smoke`
+  still empty-oracle + exit 0 with 39 drafts present. Gate green; test **141/141, 17 suites**.
 
 ## In progress
-- **M2 STOPPED after increment 8 (operator-directed hard stop): increments 1–8 done; awaiting human
-  review of the proposal mechanism** before increment 9 (proposal staging / loop-drafted citation
-  proposals). The whole deterministic engine is built and gate-green; only `eval-proposals/` drafting
-  and the human oracle-authoring remain.
+- **None — the M2 loop-buildable engine (increments 1–9) is COMPLETE and gate-green.** What remains is
+  HUMAN-GATED oracle-authoring + calibration (below), which the loop cannot and must not do.
 
-## Next (M2 — increment 9 + human oracle-authoring, AFTER review)
+## Next (M2 — HUMAN-GATED work only; the loop is done until M3)
 **Read the plan first:** `~/.claude/plans/plan-mode-draft-crispy-rose.md` (full architecture + rationale).
 - **Architecture:** the loop builds the runner ENGINE in `src/evals/` (deterministic checks + a mock
   judge; gate-green; synthetic in-test fixtures). The human authors oracle DATA in the write-locked
@@ -122,16 +128,19 @@ three `eval:*` scripts run and exit 0 (empty-oracle: gate wired, not green).
   (3) archetypes + corpus ratified; (4) judge model deferred to calibration, human-pinned **from a
   different model family than the maker**, never in CI; (5) `eval-proposals/` staging confirmed, lock
   **not** broadened to `eval*`; (6) firm checkpoint after the deterministic core.
-- **Increments 1–8: DONE** (see the Done section). **STOPPED before increment 9 per operator directive.**
-- **Increment 9 (loop, AFTER human review of the proposal mechanism):** proposal staging — a
-  `proposals/` writer targeting the unlocked top-level `eval-proposals/`, plus loop-drafted
-  citation-bearing scenario/rubric/negative-control proposals for human review. The runner already
-  ignores `eval-proposals/` (increment 6), so drafts have zero score effect until promoted.
-- **Human oracle-authoring (HARD-GATE, the work that turns the wired gate green):** verify each
-  loop-drafted citation; promote approved scenarios/rubrics/negatives into the write-locked `evals/`;
-  pin the judge model+version (different family than the maker) and run `eval:calibrate` with
-  `FABRICIUS_ENABLE_PINNED_JUDGE=1` in a human session; record precision/recall + ε; set
-  `evals/thresholds.json` (calibration sign-off).
+- **Loop increments 1–9: DONE** (see the Done section). The engine is complete; the loop has no further
+  M2 work until M3.
+- **Human oracle-authoring (HARD-GATE, the work that turns the wired gate green):**
+  1. **Verify citations** — for each draft in `eval-proposals/rubrics/`, open the cited `url` at its
+     `locator` and confirm it states the `claim` (a reading task; prefer the quantitative ones). 13
+     assertions across 6 archetypes await verification.
+  2. **Promote** approved scenarios/rubrics/negative-controls from `eval-proposals/` into the write-locked
+     `evals/{scenarios,rubrics,calibration}/` (the loop cannot write `evals/`; promotion is your commit).
+     Each rubric assertion's runtime shape `{id, statement, citationRef}` is pre-derived in the draft.
+  3. **Pin the judge** (model+version, different family than the maker) and run `eval:calibrate` with
+     `FABRICIUS_ENABLE_PINNED_JUDGE=1` in a human session; record precision/recall + ε; set
+     `evals/thresholds.json` (calibration sign-off). Targets per ROADMAP M2 accept criteria.
+- **Then M2 is "wired AND green"** and M3 (recommender iteration) can begin under the autonomy envelope.
 - **HARD-GATE (human-only) throughout:** authoring `evals/`, judge-calibration sign-off, provider/
   live-API, any `Part`-schema change.
 
