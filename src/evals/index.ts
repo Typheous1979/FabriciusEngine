@@ -10,3 +10,4 @@ export * from './scoring';
 export * from './judge';
 export * from './io';
 export * from './runner';
+export * from './mutator';

@@ -4,3 +4,4 @@
 export * from './judge-client';
 export * from './mock-judge-client';
 export * from './judge-aggregate';
+export * from './pinned-judge-client';
