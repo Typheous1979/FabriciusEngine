@@ -5,3 +5,4 @@
 // from disk via the io/ layer, source-of-truth = `evals/` only).
 
 export * from './attr/attribute-access';
+export * from './checks';
