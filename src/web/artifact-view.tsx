@@ -1,0 +1,50 @@
+// ArtifactView — minimal, presentational render of the recommender's two artifacts (a BOM table +
+// a wiring/netlist summary). No styling beyond structure: SPEC §4 fences out a designed/polished UI
+// ("chat pane + rendered artifact only"). Pure function of its props; holds no state.
+
+import type { RecommendationResult } from '../modules/recommend/recommender';
+
+export interface ArtifactViewProps {
+  result: RecommendationResult;
+}
+
+export function ArtifactView({ result }: ArtifactViewProps) {
+  const { bom, netlist } = result;
+  return (
+    <section aria-label="artifacts">
+      <h2>Bill of Materials</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>MPN</th>
+            <th>Provider</th>
+            <th>Qty</th>
+            <th>Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          {bom.lines.map((line) => (
+            <tr key={`${line.mpn}:${line.provider}`}>
+              <td>{line.mpn}</td>
+              <td>{line.provider}</td>
+              <td>{line.quantity}</td>
+              <td>{line.role}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2>Wiring suggestion</h2>
+      <p>
+        <em>Unverified suggestion — not an electrically-checked schematic.</em>
+      </p>
+      <ul aria-label="nets">
+        {netlist.nets.map((net) => (
+          <li key={net.name}>
+            <strong>{net.name}</strong>: {net.connections.map((c) => `${c.component}.${c.pin}`).join(' — ')}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

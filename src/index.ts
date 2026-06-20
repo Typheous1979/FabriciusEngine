@@ -8,3 +8,4 @@ export * from './modules/search/normalize';
 export * from './modules/search/fixture-provider';
 export * from './modules/conversation/conversation-module';
 export * from './modules/recommend/recommender';
+export * from './modules/recommend/trivial-recommender';

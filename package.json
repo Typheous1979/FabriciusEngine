@@ -3,7 +3,9 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -14,12 +16,18 @@
     "eval:calibrate": "node -e \"console.log('judge calibration: implemented in M2 — see evals/README.md')\""
   },
   "dependencies": {
-    "ajv": "^8.17.1"
+    "ajv": "^8.17.1",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.13.0",
+    "@testing-library/react": "^16.3.2",
     "@types/node": "^22.7.5",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
     "eslint": "^9.13.0",
+    "happy-dom": "^20.10.6",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.10.0",
     "vitest": "^2.1.3"
