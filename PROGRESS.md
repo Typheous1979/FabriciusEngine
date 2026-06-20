@@ -1,11 +1,12 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
-**Current milestone:** M1 (thin end-to-end slice) — IN PROGRESS. Recommender + UI slice landed
-(artifacts validate against schema); the conversation state-machine increment (transitions/termination)
-remains before M1 is complete.
+**Current milestone:** M1 (thin end-to-end slice) — **ROADMAP criteria MET; awaiting human-gated M1
+tag.** All acceptance items green: transcript→Requirements asserted; Requirements→artifact validates
+against schema; conversation tested on frozen transcripts (extraction + state transitions + termination
++ tool-call firing); one UI→artifact e2e test. **Do NOT roll into M2 before the M1 tag (human).**
 **Last good tag:** `v0.0.2-devcontainer` (devcontainer gate green); milestone tag `v0.0.1-m0` (M0,
-rollback drill passed).
+rollback drill passed). **M1 milestone tag pending (human-gated).**
 
 ## Done
 - Repo initialized (git, `main`); `.claude/settings.local.json` untracked, `.claude/settings.json` tracked.
@@ -35,15 +36,28 @@ rollback drill passed).
     (no extra plugin); `.tsx` lint coverage verified.
   - **Gates run (not assumed):** `npm ci` green, `lint` green (caught + fixed a dead import), `typecheck`
     green, `test` green **28/28** across 6 suites.
+- **M1 increment 2 (conversation state machine):**
+  - `ConversationStateMachine` (`modules/conversation/conversation-state-machine.ts`) — deterministic,
+    pure-over-frozen-transcript control flow, DISTINCT from extraction. States `gathering→ready→complete`
+    (complete absorbing); fires `component-search` tool calls on detected needs; termination is
+    conditional on a completion signal. M1 keyword detectors stand in for M3 LLM classification; the
+    state/transition/termination/tool-call contract is stable.
+  - Tests `tests/conversation-state-machine.test.ts` (9, separate from extraction): transition history
+    by equality; termination positive AND negative (proves it's conditional) + absorbing-terminal;
+    tool-call firing positive AND negative + per-turn structure + fired queries reach the fixture
+    adapter (structural wiring, not quality). Fixed a flow-narrowing typecheck error (derive finalState
+    from the recorded steps, not the closure-mutated variable).
+  - **Gate (run, not assumed):** `npm ci` green; `lint` green; `typecheck` green; `test` green **37/37**,
+    7 suites.
 
 ## In progress
-- None (M1 increment 1 complete and green; not yet tagged — M1 milestone not yet complete).
+- None. M1 increment 2 complete and green; **all M1 ROADMAP criteria met — handed back for the M1 tag.**
 
-## Next (M1 — remaining, then M2)
-1. **M1 increment 2 — conversation state machine:** transitions + termination over frozen transcripts
-   (extraction already covered). Closes the remaining ROADMAP M1 acceptance criteria.
-2. After M1 complete: tag M1, then M2 (the eval harness) — HARD-GATE items (authoring `evals/`,
-   judge calibration) stay human-only.
+## Next (human-gated M1 tag, then M2)
+1. **Human:** tag M1 + run the rollback drill (checkout tag → `npm ci` → test green, per the M0 pattern).
+   The user reserved the M1 tag this session — the loop must NOT tag autonomously or roll into M2 before it.
+2. After the M1 tag: M2 (the eval harness) — deterministic harness plumbing only; HARD-GATE items
+   (authoring `evals/`, judge calibration, provider/live-API) stay human-only.
 
 ## Blockers
 - None. (Resolved: Node toolchain was absent from the automation shell; Node 24 LTS now installed and pinned.)

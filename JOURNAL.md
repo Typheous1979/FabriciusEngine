@@ -1,6 +1,35 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-20 — M1 increment 2: conversation state machine → all M1 ROADMAP criteria met (gate green)
+- **Increment (ADR-0005, structural):** `ConversationStateMachine` — a deterministic, pure-over-frozen-
+  transcript control-flow unit kept DISTINCT from extraction. States `gathering→ready→complete`
+  (complete absorbing); fires `component-search` tool-call descriptors when a user turn expresses a
+  component need (deduped per turn, ordered by appearance); termination is conditional on a completion
+  signal. M1 keyword detectors are the stand-in for M3 LLM classification — the state/transition/
+  termination/tool-call CONTRACT is what's frozen, not the detectors.
+- **Tests (distinct from extraction, per the explicit instruction):** `tests/conversation-state-
+  machine.test.ts` (9) — transition history by equality; termination POSITIVE and NEGATIVE (proves it's
+  conditional, not always-true) + absorbing-terminal (no firing after complete); tool-call firing
+  POSITIVE and NEGATIVE + per-turn structure + "fires only on user turns" + fired queries reach the
+  fixture adapter and return structurally-valid `Part[]` (structural wiring, NOT recommendation quality).
+- **Scope discipline:** NO recommendation-quality work (M3). Extraction coverage was NOT treated as
+  substituting for state-machine coverage — separate module, separate file, separate behavior.
+- **Typecheck finding (real):** TS flagged `state === 'complete'` post-`forEach` as no-overlap — control
+  flow can't see that `forEach` invokes the callback, so `state` read as the literal `'gathering'`.
+  Fixed by deriving `finalState`/`terminated` from the recorded steps, not the closure-mutated variable.
+- **Gates (run, not assumed):** `npm ci` green (184 pkgs, no dep change); `lint` green; `typecheck`
+  green; `test` green **37/37**, 7 suites (+9 over increment 1).
+- **M1 status:** ALL ROADMAP M1 acceptance criteria now met — transcript→Requirements asserted;
+  Requirements→artifact validates; conversation transitions/termination/tool-call firing; UI→artifact
+  e2e. **Stopping here per instruction: handing back for the human-gated M1 tag. NOT tagging, NOT
+  rolling into M2.**
+- **Eval delta:** n/a (harness is M2).
+- **Token spend:** loop-build — not separately metered (M2); attended/bypass session under human watch,
+  well within the per-increment cap (≪ 30 turns). No unattended metered run → no dollar-ceiling figure.
+- **Handoff:** Next is the human M1 tag + rollback drill, then M2 (deterministic harness plumbing only;
+  authoring `evals/` / judge calibration / provider stay human-only).
+
 ## 2026-06-20 — M1 increment 1: recommender + React UI slice (schema-valid, gate green)
 - **Pre-work (this session, manual-approve):** corrected the stale ROADMAP status line (M0→M1) before
   locking it; tagged the devcontainer milestone `v0.0.2-devcontainer` (annotated, on the devcontainer
