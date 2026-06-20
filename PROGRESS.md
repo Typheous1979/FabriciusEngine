@@ -1,12 +1,11 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
-**Current milestone:** M1 (thin end-to-end slice) — **ROADMAP criteria MET; awaiting human-gated M1
-tag.** All acceptance items green: transcript→Requirements asserted; Requirements→artifact validates
-against schema; conversation tested on frozen transcripts (extraction + state transitions + termination
-+ tool-call firing); one UI→artifact e2e test. **Do NOT roll into M2 before the M1 tag (human).**
-**Last good tag:** `v0.0.2-devcontainer` (devcontainer gate green); milestone tag `v0.0.1-m0` (M0,
-rollback drill passed). **M1 milestone tag pending (human-gated).**
+**Current milestone:** M1 **COMPLETE and tagged `v0.1.0-m1`** (all ROADMAP criteria green:
+transcript→Requirements; Requirements→artifact validates; conversation extraction + state transitions +
+termination + tool-call firing; UI→artifact e2e). **M2 (eval harness) plan is APPROVED** (2026-06-20);
+the build has NOT started — it begins next session at increment 1 (see Next).
+**Last good tag:** `v0.1.0-m1` (M1). Prior: `v0.0.2-devcontainer`, `v0.0.1-m0` (M0, rollback drill passed).
 
 ## Done
 - Repo initialized (git, `main`); `.claude/settings.local.json` untracked, `.claude/settings.json` tracked.
@@ -49,15 +48,34 @@ rollback drill passed). **M1 milestone tag pending (human-gated).**
     from the recorded steps, not the closure-mutated variable).
   - **Gate (run, not assumed):** `npm ci` green; `lint` green; `typecheck` green; `test` green **37/37**,
     7 suites.
+- **M1 tagged `v0.1.0-m1`** (operator, between sessions) — M1 milestone complete.
+- **M2 eval-harness plan drafted, reviewed, and APPROVED** (2026-06-20). Full plan:
+  `~/.claude/plans/plan-mode-draft-crispy-rose.md` (NOT auto-loaded on resume — read it at the start of
+  the M2 session). Approved with the *eval-proposals/ read-exclusion correction* + all six decisions
+  resolved (see Next). Standing guidance: `NOTES/consulting-log.md`. This session was **persistence-only**:
+  no build, no contract-file edits — the `decisions/` write-lock was left untouched (consulting notes
+  went to `NOTES/`, not an ADR).
 
 ## In progress
-- None. M1 increment 2 complete and green; **all M1 ROADMAP criteria met — handed back for the M1 tag.**
+- None. M1 complete + tagged; M2 plan approved; M2 build not yet started.
 
-## Next (human-gated M1 tag, then M2)
-1. **Human:** tag M1 + run the rollback drill (checkout tag → `npm ci` → test green, per the M0 pattern).
-   The user reserved the M1 tag this session — the loop must NOT tag autonomously or roll into M2 before it.
-2. After the M1 tag: M2 (the eval harness) — deterministic harness plumbing only; HARD-GATE items
-   (authoring `evals/`, judge calibration, provider/live-API) stay human-only.
+## Next (M2 build — APPROVED; entry point)
+**Read the plan first:** `~/.claude/plans/plan-mode-draft-crispy-rose.md` (full architecture + rationale).
+- **Architecture:** the loop builds the runner ENGINE in `src/evals/` (deterministic checks + a mock
+  judge; gate-green; synthetic in-test fixtures). The human authors oracle DATA in the write-locked
+  `evals/`. The runner reads source-of-truth **only from `evals/`** and **never from `eval-proposals/`**
+  (loop stages drafts there; a test asserts the runner ignores it). No live judge in CI, ever; the
+  empty-`evals/` bootstrap keeps CI green before authoring ("gate wired, not green").
+- **Decisions (resolved 2026-06-20):** (1) budget = honest `unknown`, **no Part-schema change**;
+  (2) loop adds minimal synthetic shape-replica fixtures for archetypes 3–5, full realism stays M4;
+  (3) archetypes + corpus ratified; (4) judge model deferred to calibration, human-pinned **from a
+  different model family than the maker**, never in CI; (5) `eval-proposals/` staging confirmed, lock
+  **not** broadened to `eval*`; (6) firm checkpoint after the deterministic core.
+- **Build entry point — increments 1–4 (deterministic core):** typed-attr accessors → check framework +
+  4 structural checks → constraint checks (`satisfied|violated|unknown`) → scoring core. **Full gate
+  green per increment, then STOP and hand back for review** before the judge/runner (increments 5–9).
+- **HARD-GATE (human-only) throughout:** authoring `evals/`, judge-calibration sign-off, provider/
+  live-API, any `Part`-schema change.
 
 ## Blockers
 - None. (Resolved: Node toolchain was absent from the automation shell; Node 24 LTS now installed and pinned.)

@@ -1,6 +1,40 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-20 — M1 tagged v0.1.0-m1; M2 eval-harness plan APPROVED (persistence-only, no build)
+- **M1 tagged** `v0.1.0-m1` by the operator between sessions — M1 milestone complete.
+- **M2 plan** drafted in plan mode (grounded by explore + design agents), reviewed, and **APPROVED**
+  with one correction + six resolved decisions. Full plan saved at
+  `~/.claude/plans/plan-mode-draft-crispy-rose.md` (NOT auto-loaded on resume — read it first next time).
+- **Correction (operator):** the runner reads scenarios/rubrics/calibration/thresholds **only from
+  `evals/`**, **never from `eval-proposals/`**. Drafts staged in `eval-proposals/` have zero effect on
+  any score until a human promotes them into the write-locked `evals/`. A test will assert the runner
+  ignores `eval-proposals/`. Baked into the plan (§3/§5/§6).
+- **Decisions:** (1) `constraint-budget` ships as honest `unknown` — **no Part-schema change**; (2) loop
+  adds minimal synthetic shape-replica fixtures for archetypes 3–5, full realism stays M4; (3) archetypes
+  + grounding corpus (Adafruit/SparkFun/Arduino/datasheets) ratified; (4) judge model deferred to
+  calibration, human-pinned **from a different model family than the maker**, never in CI; (5)
+  `eval-proposals/` staging confirmed, write-lock not broadened to `eval*`; (6) **firm checkpoint** after
+  the deterministic core.
+- **Architecture (recap):** loop builds the runner ENGINE in `src/evals/` (deterministic-first checks +
+  a mock judge; gate-green; synthetic in-test fixtures); the human authors oracle DATA in locked
+  `evals/`. No live judge in CI ever; empty-`evals/` bootstrap keeps CI green pre-authoring ("gate wired,
+  not green"). **Build entry point: increments 1–4 (deterministic core), full gate green per increment,
+  then STOP for review** before the judge/runner (5–9).
+- **This session = persistence-only (operator directive):** recorded the approved plan into PROGRESS.md +
+  JOURNAL.md; wrote standing guidance to **`NOTES/consulting-log.md`** (deliberately NOT an ADR — the
+  `decisions/` write-lock was left **untouched**, no lock lifted). **No build started; no contract-file
+  edits.**
+- **Standing-cleanup verified (read-only):** the operator's flagged stale `/opt/homebrew/bin/gh` git
+  credential helpers are **confirmed present** as per-host entries in `~/.gitconfig`
+  (`credential.https://github.com.helper` and `…gist.github.com.helper`) — a macOS Homebrew path absent
+  in this Linux container (leaked from the host gitconfig). Harmless today (git falls through to the
+  VS Code remote-containers helper; `gh auth status` green), but stale. Recorded in NOTES for cleanup.
+- **Eval delta / token spend:** n/a (no build this session).
+- **Handoff:** next session — read the plan file, then build M2 increments 1–4 under the autonomy
+  envelope (deterministic harness plumbing only); HARD-GATE items (authoring `evals/`, judge calibration,
+  provider/live-API, `Part`-schema change) stay human-only.
+
 ## 2026-06-20 — M1 increment 2: conversation state machine → all M1 ROADMAP criteria met (gate green)
 - **Increment (ADR-0005, structural):** `ConversationStateMachine` — a deterministic, pure-over-frozen-
   transcript control-flow unit kept DISTINCT from extraction. States `gathering→ready→complete`
