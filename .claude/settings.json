@@ -10,7 +10,14 @@
       "Bash(git switch *)",
       "Bash(git checkout *)",
       "Bash(git tag *)",
-      "Bash(git branch *)"
+      "Bash(git branch *)",
+      "Bash(npx vitest *)",
+      "Bash(npx tsc *)",
+      "Bash(npx eslint *)",
+      "Bash(npx prettier *)",
+      "Bash(git push *)",
+      "Bash(git fetch *)",
+      "Bash(git pull *)"
     ],
     "deny": [
       "Read(./.env)", "Read(./.env.*)", "Read(./**/.env*)",
@@ -26,7 +33,7 @@
       "Edit(/CLAUDE.md)", "Write(/CLAUDE.md)", "MultiEdit(/CLAUDE.md)"
     ],
     "ask": [
-      "Bash(git push *)", "Bash(npx *)", "Bash(curl *)", "Bash(wget *)"
+      "Bash(curl *)", "Bash(wget *)"
     ],
     "defaultMode": "default"
   }
