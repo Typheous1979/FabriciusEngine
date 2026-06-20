@@ -1,0 +1,81 @@
+{
+  "id": "oled-golden__i2c-no-pullup",
+  "label": "bad",
+  "mutationOf": "oled-golden",
+  "targetCheckId": "pullup-present",
+  "requirements": {
+    "projectType": "indicator-display",
+    "mcu": {
+      "family": "esp32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "usb"
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 1,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "display-oled"
+    ],
+    "constraints": []
+  },
+  "bom": {
+    "lines": [
+      {
+        "mpn": "ESP32-WROOM-32",
+        "provider": "fixture",
+        "quantity": 1,
+        "role": "microcontroller"
+      }
+    ]
+  },
+  "netlist": {
+    "components": [
+      {
+        "ref": "U1",
+        "kind": "mcu",
+        "mpn": "ESP32-WROOM-32",
+        "provider": "fixture",
+        "pins": [
+          {
+            "id": "VCC",
+            "name": "VCC",
+            "role": "power"
+          },
+          {
+            "id": "GND",
+            "name": "GND",
+            "role": "GND"
+          }
+        ]
+      }
+    ],
+    "nets": [
+      {
+        "name": "VCC",
+        "connections": [
+          {
+            "component": "U1",
+            "pin": "VCC"
+          }
+        ]
+      },
+      {
+        "name": "GND",
+        "connections": [
+          {
+            "component": "U1",
+            "pin": "GND"
+          }
+        ]
+      }
+    ]
+  }
+}

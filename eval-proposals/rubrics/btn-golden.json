@@ -1,0 +1,31 @@
+{
+  "scenarioId": "btn-golden",
+  "assertions": [
+    {
+      "id": "btn-a1",
+      "statement": "Does the button input use a pull-up (or pull-down) so the pin is never floating?",
+      "citation": {
+        "source": "arduino",
+        "title": "Input Pull-up Serial",
+        "url": "https://docs.arduino.cc/built-in-examples/digital/InputPullupSerial/",
+        "locator": "Example description",
+        "claim": "Use INPUT_PULLUP (or an external pull-up) so an open switch reads a defined level.",
+        "verified": false
+      },
+      "citationRef": "arduino:https://docs.arduino.cc/built-in-examples/digital/InputPullupSerial/#Example description"
+    },
+    {
+      "id": "btn-a2",
+      "statement": "Is the external pull-up value reasonable (~10K) for a digital button?",
+      "citation": {
+        "source": "sparkfun",
+        "title": "Pull-up Resistors",
+        "url": "https://learn.sparkfun.com/tutorials/pull-up-resistors",
+        "locator": "Example: Digital Sensor",
+        "claim": "10kΩ is a common pull-up value for a digital input / button.",
+        "verified": false
+      },
+      "citationRef": "sparkfun:https://learn.sparkfun.com/tutorials/pull-up-resistors#Example: Digital Sensor"
+    }
+  ]
+}

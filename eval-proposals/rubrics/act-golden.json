@@ -1,0 +1,31 @@
+{
+  "scenarioId": "act-golden",
+  "assertions": [
+    {
+      "id": "act-a1",
+      "statement": "Is the relay coil driven through a transistor/driver rather than directly from a GPIO?",
+      "citation": {
+        "source": "sparkfun",
+        "title": "Transistors",
+        "url": "https://learn.sparkfun.com/tutorials/transistors",
+        "locator": "Applications I: Switches",
+        "claim": "Use a transistor as a switch to drive loads beyond a GPIO’s current limit.",
+        "verified": false
+      },
+      "citationRef": "sparkfun:https://learn.sparkfun.com/tutorials/transistors#Applications I: Switches"
+    },
+    {
+      "id": "act-a2",
+      "statement": "Is there a flyback diode across the relay coil to clamp the switch-off spike?",
+      "citation": {
+        "source": "sparkfun",
+        "title": "Diodes",
+        "url": "https://learn.sparkfun.com/tutorials/diodes",
+        "locator": "Flyback Diodes",
+        "claim": "Place a flyback diode across an inductive load (relay coil) to clamp the turn-off voltage spike.",
+        "verified": false
+      },
+      "citationRef": "sparkfun:https://learn.sparkfun.com/tutorials/diodes#Flyback Diodes"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "scenarioId": "batt-golden",
+  "assertions": [
+    {
+      "id": "batt-a1",
+      "statement": "Is a 3.3V rail from a single Li-ion/LiPo cell regulated (3.7V nominal → 3.3V)?",
+      "citation": {
+        "source": "sparkfun",
+        "title": "Battery Technologies",
+        "url": "https://learn.sparkfun.com/tutorials/battery-technologies",
+        "locator": "Lithium Polymer",
+        "claim": "A single LiPo cell is ~3.7V nominal (4.2V full charge); regulate down to 3.3V for 3.3V logic.",
+        "verified": false
+      },
+      "citationRef": "sparkfun:https://learn.sparkfun.com/tutorials/battery-technologies#Lithium Polymer"
+    },
+    {
+      "id": "batt-a2",
+      "statement": "Does the design rely on a low-power/deep-sleep mode appropriate for battery operation?",
+      "citation": {
+        "source": "adafruit",
+        "title": "Adafruit HUZZAH32 ESP32 Feather",
+        "url": "https://learn.adafruit.com/adafruit-huzzah32-esp32-feather",
+        "locator": "Power Management",
+        "claim": "The ESP32 supports deep-sleep for low-average-current battery operation.",
+        "verified": false
+      },
+      "citationRef": "adafruit:https://learn.adafruit.com/adafruit-huzzah32-esp32-feather#Power Management"
+    }
+  ]
+}

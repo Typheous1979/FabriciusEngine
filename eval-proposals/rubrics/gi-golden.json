@@ -1,0 +1,31 @@
+{
+  "scenarioId": "gi-golden",
+  "assertions": [
+    {
+      "id": "gi-a1",
+      "statement": "Is each LED driven through a current-limiting resistor sized by Ohm’s law?",
+      "citation": {
+        "source": "sparkfun",
+        "title": "Light-Emitting Diodes (LEDs)",
+        "url": "https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds",
+        "locator": "Limiting Current — Calculating the resistor value",
+        "claim": "R = (Vsupply − Vf) / If; e.g. (5V − 2V) / 0.02A = 150Ω.",
+        "verified": false
+      },
+      "citationRef": "sparkfun:https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds#Limiting Current — Calculating the resistor value"
+    },
+    {
+      "id": "gi-a2",
+      "statement": "Is the chosen LED forward voltage consistent with a standard 5mm red LED at 20mA?",
+      "citation": {
+        "source": "datasheet",
+        "title": "Kingbright WP7113ID Datasheet",
+        "url": "https://www.kingbright.com/attachments/file/psearch/000/00/00/WP7113ID(Ver.14B).pdf",
+        "locator": "Electrical / Optical Characteristics (Ta=25°C)",
+        "claim": "VF typ 2.0V (max 2.5V) at IF = 20mA.",
+        "verified": false
+      },
+      "citationRef": "datasheet:https://www.kingbright.com/attachments/file/psearch/000/00/00/WP7113ID(Ver.14B).pdf#Electrical / Optical Characteristics (Ta=25°C)"
+    }
+  ]
+}

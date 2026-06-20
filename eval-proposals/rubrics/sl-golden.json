@@ -1,0 +1,44 @@
+{
+  "scenarioId": "sl-golden",
+  "assertions": [
+    {
+      "id": "sl-a1",
+      "statement": "Is a DHT22 an appropriate temperature & humidity sensor for a 3.3V data-logging project?",
+      "citation": {
+        "source": "adafruit",
+        "title": "DHT11, DHT22 and AM2302 Sensors",
+        "url": "https://learn.adafruit.com/dht",
+        "locator": "Overview",
+        "claim": "DHT22/AM2302 senses temperature & humidity and operates at 3–5V — suited to ambient logging.",
+        "verified": false
+      },
+      "citationRef": "adafruit:https://learn.adafruit.com/dht#Overview"
+    },
+    {
+      "id": "sl-a2",
+      "statement": "Does the DHT data line include a ~10K pull-up resistor to VCC?",
+      "citation": {
+        "source": "adafruit",
+        "title": "DHT11, DHT22 and AM2302 Sensors",
+        "url": "https://learn.adafruit.com/dht",
+        "locator": "Connecting to your DHTxx sensor",
+        "claim": "Place a 10K resistor from the DATA pin to VCC as a pull-up.",
+        "verified": false
+      },
+      "citationRef": "adafruit:https://learn.adafruit.com/dht#Connecting to your DHTxx sensor"
+    },
+    {
+      "id": "sl-a3",
+      "statement": "Is the ESP32 supply consistent with its 3.3V operating voltage?",
+      "citation": {
+        "source": "datasheet",
+        "title": "ESP32-WROOM-32 Datasheet (Espressif)",
+        "url": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf",
+        "locator": "Recommended Operating Conditions",
+        "claim": "VDD 3.0–3.6V, typical 3.3V.",
+        "verified": false
+      },
+      "citationRef": "datasheet:https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf#Recommended Operating Conditions"
+    }
+  ]
+}
