@@ -1,6 +1,63 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-21 — M3 increment 2: recommender wires I²C pull-ups; gi-i2c-golden goes green (mean 0.556→0.667)
+- **M3 increment 2 COMPLETE (recommender code in `src/`, no `evals/` touched — no lock involved).** Taught
+  `TrivialRecommender` to wire I²C bus pull-ups: when `req.io.i2c > 0` and an MCU is present, it selects 2
+  catalog resistors per declared bus (SDA + SCL), ties each pull-up top to the VCC rail and its bottom to a
+  new MCU SDA/SCL signal pin — the same topology the increment-1 hand-correct design used. `pullup-present`
+  is now satisfied for I²C designs.
+- **Failing-test-first (the discriminating test promised in increment 1):** new
+  `tests/recommend-i2c-pullup.test.ts` — RED before the fix (`pullup-present` violated, expected satisfied),
+  GREEN after. Asserts the I²C design scores 1.0 / zero violations with real resolvable pull-up resistors,
+  AND that a non-I²C design (io.i2c:0) is left completely unperturbed (no pull-up, no SDA/SCL pins, still
+  1.0 — the change is gated on `io.i2c > 0`).
+- **Eval movement (`npm run eval`):** suite mean **0.556 → 0.667** (6/9); total decided-violations
+  **5 → 3**. gi-i2c-golden flips 0 → **1.0**; the 5 prior passes (sl-golden, sl-heldout, gi-golden,
+  gi-heldout, batt-golden) all hold at 1.0 (non-I²C, byte-for-byte unchanged).
+- **Violations fell to 3, NOT the estimated 4 — explained (correct, not a regression):** `oled-golden`
+  ALSO declares `io.i2c:1`, so the same fix clears its pull-up violation too (2 → 1). oled-golden stays RED
+  (score 0) on its remaining **job-fitness** violation, which is **fixture-blocked** (no OLED part — M4). So
+  all 3 remaining reds (oled/button/actuator) are once again purely fixture-blocked; no recommender-blocked
+  red remains. The extra −1 is genuine recommender progress on oled's pull-up half, visible in the
+  continuous secondary signal (ADR-0013 §7).
+- **Gate:** `npm ci`+lint+typecheck+test green; **164/164, 21 suites** (+2, the new test). No new
+  dependencies, no `evals/` write, no `Part`-schema change, no provider/live-API. Branch `m3-recommender`;
+  NOT tagged, NOT PR'd — operator reviews the eval movement before the PR decision (increments 1+2 merge
+  together so `main` never carries a deliberately-red commit in isolation).
+
+## 2026-06-21 — M3 increment 1: first discriminating scenario promoted (gi-i2c-golden); gate now measures recommender quality
+- **M3 increment 1 COMPLETE.** Authored + promoted the first scenario the gate can use to measure
+  **recommender quality, not just fixture presence**: `gi-i2c-golden` (a gpio-indicator that also exposes
+  a 1× I²C bus — ESP32 + status LED + I²C pull-ups). Copied byte-for-byte from `eval-proposals/` into the
+  locked `evals/scenarios/` (lock lifted for the copy, restored exactly — `git diff` of
+  `.claude/settings.json` empty; never staged/committed).
+- **The discriminator (proven BEFORE promotion):** the trivial M1 stub ignores `req.io.i2c`, so it omits
+  the I²C bus pull-ups → `pullup-present` **violated** → scenario score **0**. Every part it needs (ESP32,
+  LED, resistor) is already in the catalog, so this is a **recommender** failure, NOT fixture-blocked. A
+  hand-correct design over the **current** fixtures (the stub's output + two CF14JT220R resistors wired
+  VCC→SDA / VCC→SCL) scores **1.0** — proving the gap is recommender quality, not catalog coverage.
+  Controls: stripping the pull-ups re-trips `pullup-present`; the correct design passes all 8 applicable
+  rules; `expectRules` matches the applicable set (no drift).
+- **No calibration control added (dedupe check, operator-requested):** promoting a SCENARIO pulls in zero
+  calibration controls — `loadScenarios` (scenarios/) and `loadCalibration` (calibration/) read
+  independently, no auto-join. The `pullup-present` rule's negative control is already covered by the
+  existing `gi-golden__i2c-no-pullup` (+ 4 more `*__i2c-no-pullup`). A `gi-i2c-golden__i2c-no-pullup` would
+  be a pure duplicate — NOT created. `find` confirms only the scenario file exists for gi-i2c-golden.
+- **New stub floor (locked set, `npm run eval`):** **9 scenarios**, suite mean **0.556** (5/9, down from
+  0.625/8 — the new scenario is red), **5** total decided-violations (was 4; +1 = gi-i2c-golden's
+  `pullup-present`). Pass: sl-golden, sl-heldout, gi-golden, gi-heldout, batt-golden. Fail: oled-golden
+  (2 v), btn-golden, act-golden (**fixture-blocked, M4**) + **gi-i2c-golden (recommender-blocked — the new
+  discriminator)**. Gate FAIL (red-and-wired by design); the CI gate of record (ci/lint/typecheck/test)
+  stays green and the eval red surfaces only via the non-blocking nightly.
+- **Known limit recorded:** `pullup-present` is satisfied on **category-presence** (a resistor tied to
+  VCC), so gi-i2c-golden discriminates on pull-up **presence, not value** — the 220Ω fixture satisfies it
+  though real I²C pull-ups are ~4.7 kΩ; v1 has no pull-up-value rule (ADR-0013 §10 scope). Candidate for a
+  value rule once a richer catalog lands (M4).
+- **Gate:** `npm ci`+lint+typecheck+test green; **162/162, 20 suites** (the temporary self-checking probe
+  used to prove both halves was removed — the committed discriminating test belongs to M3 proper). No new
+  dependencies, no `Part`-schema change, no provider/live-API. Branch `m3-recommender`; not tagged.
+
 ## 2026-06-21 — M2 COMPLETE: deterministic-only oracle wired + promoted; tagged v0.2.0-m2 (red-and-wired)
 - **M2 oracle redesign complete:** deterministic-only, **LLM-judge DELETED**, rules-as-the-unit. The
   ~10 deterministic rules are the whole oracle; integrity = NCFR (targeted soundness) + non-targeted
