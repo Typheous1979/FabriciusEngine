@@ -1,13 +1,21 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
-**Current milestone:** **M2 COMPLETE — tagged `v0.2.0-m2`** (deterministic-only oracle; LLM-judge
-DELETED; rules-as-the-unit). Contract realigned (new ADR-0013 + amendments to ADR-0004/0007/0008/0009,
-SPEC §5/§6, evals/README, ROADMAP M2/M3); all 8 scenarios + the zero-violations threshold
-`{minScenarioScore:1.0, minSuiteMean:1.0}` promoted into the locked `evals/`; nightly **non-blocking**
-eval report committed (`.github/workflows/eval.yml`). **Gate posture: RED-and-wired by design** —
-full-eval suite mean **0.625**; the 3 red archetypes (oled/button/actuator) are **fixture-blocked (M4),
-not recommender-blocked**. Next: M3.
+**Current milestone:** **M3 — recommender to threshold** (M2 shipped, tagged `v0.2.0-m2`:
+deterministic-only oracle; LLM-judge DELETED; rules-as-the-unit). **M3 increment 1 COMPLETE:** the first
+**discriminating** scenario `gi-i2c-golden` is promoted into the locked `evals/` (now **9 scenarios**) —
+the gate finally measures **recommender quality, not just fixture presence**. The trivial M1 stub scores
+it **0** because it ignores `req.io.i2c` and omits the I²C bus pull-ups (`pullup-present` violated); a
+hand-correct design over the **current** fixtures (ESP32 + LED + two pull-up resistors) scores **1.0**, so
+the gap is recommender quality, not catalog coverage.
+**Gate posture: RED-and-wired by design** — full-eval suite mean **0.556** (5/9), **5** total decided-
+violations. Reds: oled/button/actuator (**fixture-blocked, M4**) + **gi-i2c-golden (recommender-blocked —
+the new discriminator)**. CI gate of record (ci/lint/typecheck/test) stays green; the eval red surfaces
+only via the non-blocking nightly.
+**Known limit (gi-i2c-golden):** `pullup-present` is satisfied on **category-presence** (a resistor tied
+to VCC), so it discriminates on pull-up **presence, not value** — the 220Ω fixture satisfies it though real
+I²C pull-ups are ~4.7 kΩ; v1 has no pull-up-value rule (ADR-0013 §10 scope). Candidate for a value rule if
+a richer catalog lands (M4).
 **Last good tag:** `v0.2.0-m2` (M2). Prior: `v0.1.0-m1` (M1), `v0.0.2-devcontainer`, `v0.0.1-m0`.
 **Gate:** `npm ci`+lint+typecheck+test green; **test 162/162, 20 suites**. (`npm run eval` is RED by
 design — surfaced only via the non-blocking nightly, never per-push.)
@@ -111,23 +119,24 @@ design — surfaced only via the non-blocking nightly, never per-push.)
   still empty-oracle + exit 0 with 39 drafts present. Gate green; test **141/141, 17 suites**.
 
 ## In progress
-- **None — M2 is COMPLETE, promoted into locked `evals/`, and tagged `v0.2.0-m2`.** The eval gate is
-  RED-and-wired by design (full-eval suite mean 0.625); the 3 red archetypes are fixture-blocked (M4).
+- **M3 — recommender to threshold.** Increment 1 (discriminating scenario) DONE and promoted; next is
+  recommender iteration so the stub's successor reads `req.io.i2c` and emits pull-ups (clears
+  gi-i2c-golden) — see Next.
 
-## Next (M3 — recommender to threshold; the FIRST increment is a discriminating scenario)
-- **M3 increment 1 (BEFORE any recommender tuning):** add at least one scenario that is **satisfiable
-  with current fixtures AND failed by the trivial M1 stub** (or strengthen a rule so the stub's current
-  output fails something it now passes). Rationale (JOURNAL 2026-06-21): today's gate measures **fixture
-  presence, not recommender quality** — all 5 currently-satisfiable scenarios already pass the stub, and
-  the only red scenarios are fixture-blocked. Without a discriminating scenario, stall-detection +
-  threshold can't actually move on recommender improvements.
+## Next (M3 — recommender to threshold)
+- **M3 increment 1 — DONE (2026-06-21):** `gi-i2c-golden` authored in `eval-proposals/`, proven (stub 0 /
+  hand-correct 1.0 / controls), and promoted byte-for-byte into locked `evals/scenarios/`. The gate now
+  discriminates on recommender quality. Suite mean 0.556 (5/9), 5 decided-violations.
+- **M3 increment 2 (recommender iteration — first real quality gain):** evolve the recommender so it reads
+  `req.io.i2c` and emits I²C bus pull-ups — that clears gi-i2c-golden (its only violation) and is the
+  first recommender-quality improvement the gate can actually see. Track per-run aggregate score AND total
+  decided-violation count (ADR-0013 §7 secondary signal); halt on stall (ε=0) or the cost ceiling.
 - **Open v1 limit to decide at M3 start:** the **completeness-probe gap** — a spurious/redundant extra
   part (resolvable, in the BOM, floating passive pins) passes EVERY rule and ESCAPES (NCFR proves
   soundness, not completeness — ADR-0013 §10). Decide whether it earns a v1 rule (e.g. "no orphan/
-  unconnected part") or stays an accepted limitation.
-- **Then M3 proper:** iterate the recommender until the golden set passes the zero-violations gate; halt
-  on stall (ADR-0009; ε=0 + the decided-violation secondary signal) or the cost ceiling. Fixture work
-  for oled/button/relay (M4) unblocks those archetypes.
+  unconnected part") or stays an accepted limitation. Related: a **pull-up-value** rule (gi-i2c-golden
+  discriminates on presence, not the ~4.7 kΩ value).
+- **Fixture work (M4) unblocks** oled/button/relay (the 3 remaining fixture-blocked reds).
 - **HARD-GATE (human-only):** authoring `evals/`; any `Part`-schema change; provider/live-API; tagging v1.
 
 ## Blockers
