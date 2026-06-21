@@ -212,6 +212,7 @@ function serialize(sel: Selection): RecommendationResult {
   // BOM: aggregate quantity by (mpn, provider); a resistor shared across LEDs sums up.
   const bomByKey = new Map<string, BomLine>();
   for (const s of all) {
+    // \u0000 delimiter: a deliberate NUL-byte key separator. Edit ONLY via a tool-generated escape (see NOTES/consulting-log.md) -- typing \u0000 directly is converted to a raw NUL by the harness and silently re-binaries this file.
     const key = `${s.part.mpn}\u0000${s.part.provider}`;
     const existing = bomByKey.get(key);
     if (existing) {

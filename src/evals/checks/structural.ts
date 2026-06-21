@@ -71,12 +71,14 @@ export const netlistGraph: Check = (ctx): CheckResult => {
         problems.push(`net ${net.name}: missing pin ${conn.component}.${conn.pin}`);
         continue;
       }
+      // \u0000 delimiter: a deliberate NUL-byte key separator. Edit ONLY via a tool-generated escape (see NOTES/consulting-log.md) -- typing \u0000 directly is converted to a raw NUL by the harness and silently re-binaries this file.
       connected.add(`${conn.component}\u0000${conn.pin}`);
     }
   }
 
   for (const c of ctx.netlist.components) {
     for (const p of c.pins) {
+      // \u0000 delimiter: a deliberate NUL-byte key separator. Edit ONLY via a tool-generated escape (see NOTES/consulting-log.md) -- typing \u0000 directly is converted to a raw NUL by the harness and silently re-binaries this file.
       if ((p.role === 'power' || p.role === 'GND') && !connected.has(`${c.ref}\u0000${p.id}`)) {
         problems.push(`floating ${p.role} pin ${c.ref}.${p.id}`);
       }
