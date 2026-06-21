@@ -10,9 +10,10 @@ export * from './part-category';
 export * from './structural';
 export * from './value';
 export * from './constraint';
+export * from './job-fitness';
 export * from './registry';
 
 export type { Part, ParametricAttribute } from '../../shared/models/part';
 export type { BillOfMaterials, BomLine } from '../../shared/models/bom';
 export type { Netlist } from '../../shared/models/netlist';
-export type { Requirements } from '../../shared/models/requirements';
+export type { Requirements, FunctionTag } from '../../shared/models/requirements';

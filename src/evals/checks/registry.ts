@@ -34,6 +34,7 @@ import {
   CHECK_CONSTRAINT_FORM_FACTOR,
   CHECK_CONSTRAINT_BUDGET,
 } from './constraint';
+import { jobFitness, CHECK_JOB_FITNESS } from './job-fitness';
 
 /** The always-decidable structural checks (increment 2). */
 export const STRUCTURAL_CHECKS: readonly Check[] = [
@@ -55,8 +56,12 @@ export const DATA_CHECKS: readonly Check[] = [
   constraintBudget,
 ];
 
+/** Always-decidable fitness rules (M2 redesign): job-fitness consults part categories but never
+ * returns `unknown` (the category-coverage invariant guarantees mapping). */
+export const FITNESS_CHECKS: readonly Check[] = [jobFitness];
+
 /** Every check the harness knows about, in a stable order. */
-export const ALL_CHECKS: readonly Check[] = [...STRUCTURAL_CHECKS, ...DATA_CHECKS];
+export const ALL_CHECKS: readonly Check[] = [...STRUCTURAL_CHECKS, ...FITNESS_CHECKS, ...DATA_CHECKS];
 
 /** id -> Check. The authoritative set of known check ids. */
 export const CHECK_REGISTRY: ReadonlyMap<string, Check> = new Map<string, Check>([
@@ -64,6 +69,7 @@ export const CHECK_REGISTRY: ReadonlyMap<string, Check> = new Map<string, Check>
   [CHECK_BOM_COMPLETENESS, bomCompleteness],
   [CHECK_NETLIST_GRAPH, netlistGraph],
   [CHECK_LED_SERIES_RESISTOR, ledSeriesResistor],
+  [CHECK_JOB_FITNESS, jobFitness],
   [CHECK_LED_RESISTOR_VALUE, ledResistorValue],
   [CHECK_PULLUP_PRESENT, pullupPresent],
   [CHECK_CONSTRAINT_SUPPLY_RAIL, constraintSupplyRail],
