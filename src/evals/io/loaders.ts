@@ -65,6 +65,9 @@ export function loadScenarios(oracle: string): Scenario[] {
     if (rec.smoke === true) {
       scenario.smoke = true;
     }
+    if (Array.isArray(rec.expectRules) && rec.expectRules.every((x) => typeof x === 'string')) {
+      scenario.expectRules = rec.expectRules as string[];
+    }
     out.push(scenario);
   }
   return out;

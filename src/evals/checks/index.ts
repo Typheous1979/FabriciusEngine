@@ -11,6 +11,7 @@ export * from './structural';
 export * from './value';
 export * from './constraint';
 export * from './job-fitness';
+export * from './rule';
 export * from './registry';
 
 export type { Part, ParametricAttribute } from '../../shared/models/part';

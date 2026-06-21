@@ -9,7 +9,7 @@ import type { Part } from '../../shared/models/part';
 import type { BillOfMaterials } from '../../shared/models/bom';
 import type { Netlist } from '../../shared/models/netlist';
 import { makeCheckContext } from '../checks/context';
-import { ALL_CHECKS, runChecks } from '../checks/registry';
+import { runRules } from '../checks/rule';
 import { scoreScenario } from '../scoring/scenario-score';
 import {
   computeMetrics,
@@ -64,7 +64,7 @@ export async function runCalibration(opts: RunCalibrationOptions): Promise<Calib
   for (const item of items) {
     const parts = await resolveParts(provider, item.bom, item.netlist);
     const ctx = makeCheckContext({ requirements: item.requirements, bom: item.bom, netlist: item.netlist, parts });
-    const results = runChecks(ALL_CHECKS, ctx);
+    const results = runRules(ctx);
     const { score } = scoreScenario(results);
 
     const predicted: Prediction = score !== null && score >= threshold ? 'pass' : 'fail';

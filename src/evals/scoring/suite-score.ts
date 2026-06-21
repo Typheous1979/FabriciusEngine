@@ -23,6 +23,8 @@ export interface SuiteScore {
   total: number;
   graded: number;
   meanScore: number | null;
+  totalViolations: number; // sum of decided-violation counts across the suite — the M3 secondary
+  // signal (ADR-0013 §7): falls as the recommender fixes violations even while the binary mean is flat.
 }
 
 function mean(values: number[]): number | null {
@@ -55,5 +57,6 @@ export function scoreSuite(outcomes: readonly ScenarioOutcome[]): SuiteScore {
     total: outcomes.length,
     graded: allGraded.length,
     meanScore: mean(allGraded),
+    totalViolations: outcomes.reduce((sum, o) => sum + o.score.violated, 0),
   };
 }

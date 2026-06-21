@@ -10,7 +10,8 @@ import type { BillOfMaterials } from '../../shared/models/bom';
 import type { Netlist } from '../../shared/models/netlist';
 import type { Part } from '../../shared/models/part';
 import { makeCheckContext } from '../checks/context';
-import { ALL_CHECKS, CHECK_REGISTRY, runChecks } from '../checks/registry';
+import { CHECK_REGISTRY } from '../checks/registry';
+import { runRules, applicableRuleIds } from '../checks/rule';
 import type { CheckResult } from '../checks/types';
 import { scoreScenario, type ScenarioScore } from '../scoring/scenario-score';
 import { scoreSuite, type ScenarioOutcome, type SuiteScore } from '../scoring/suite-score';
@@ -89,12 +90,25 @@ export async function runEval(opts: RunEvalOptions): Promise<EvalReport> {
     const { bom, netlist } = await recommender.recommend(scenario.requirements, provider);
     const parts = await resolveParts(provider, bom, netlist);
     const ctx = makeCheckContext({ requirements: scenario.requirements, bom, netlist, parts });
-    const results: CheckResult[] = runChecks(ALL_CHECKS, ctx);
+    const results: CheckResult[] = runRules(ctx);
 
     for (const r of results) {
       if (!CHECK_REGISTRY.has(r.id)) {
         selfConsistent = false;
         errors.push(`scenario ${scenario.id}: unregistered check id ${r.id}`);
+      }
+    }
+
+    // Optional: a scenario may pin the exact set of rules it expects to apply (catches drift).
+    if (scenario.expectRules !== undefined) {
+      const actual = applicableRuleIds(ctx);
+      const missing = scenario.expectRules.filter((id) => !actual.includes(id));
+      const extra = actual.filter((id) => !scenario.expectRules!.includes(id));
+      if (missing.length > 0 || extra.length > 0) {
+        selfConsistent = false;
+        errors.push(
+          `scenario ${scenario.id}: applicable rules [${actual.join(', ')}] != expectRules [${scenario.expectRules.join(', ')}]`,
+        );
       }
     }
 

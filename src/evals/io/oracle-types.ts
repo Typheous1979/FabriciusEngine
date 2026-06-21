@@ -12,6 +12,7 @@ export interface Scenario {
   archetype: string;
   requirements: Requirements;
   smoke?: boolean; // included in the per-push smoke subset; if no scenario is flagged, smoke runs all
+  expectRules?: string[]; // optional: the exact rule ids expected to apply (drift check in the runner)
 }
 
 // A labeled design for rule-integrity calibration. `good` positives + `bad` negative controls (the
