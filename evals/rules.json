@@ -9,7 +9,7 @@
   },
   {
     "id": "netlist-graph",
-    "statement": "The wiring is internally consistent: every wire connects to parts and pins that exist, and no power or ground pin is left unconnected."
+    "statement": "The wiring is internally consistent: every wire connects to parts and pins that exist; no power or ground pin is left unconnected (floating); and no net carries both a power pin and a ground pin (a power-to-ground short)."
   },
   {
     "id": "job-fitness",
