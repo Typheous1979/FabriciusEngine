@@ -1,9 +1,8 @@
-// Calibration orchestration (M2 increment 7). For each labeled CalibrationItem it scores the GIVEN
-// frozen artifact (checks + judge, exactly like the runner — but the artifact is fixed, not
-// recommended), turns the score into a pass/fail prediction at a decision threshold, and feeds the
-// labeled predictions to the pure computeMetrics(). The deterministic hard-cap means a structurally
-// broken negative control scores 0 and is FAILED regardless of any judge mean. In CI the judge is the
-// MockJudgeClient; the human runs this with the pinned judge (increment 8) to set thresholds + ε.
+// Calibration orchestration. For each labeled CalibrationItem it scores the GIVEN frozen artifact with
+// the DETERMINISTIC rules (no judge — ADR-0013; the artifact is fixed, not recommended), turns the
+// score into a pass/fail prediction at a decision threshold, and feeds the labeled predictions to the
+// pure computeMetrics(). A structurally broken negative control scores 0 (hard-cap) and is FAILED; a
+// known-good positive scores 1.0 and PASSES. NCFR + the known-good-pass rate are the integrity gate.
 
 import type { ComponentSearchProvider } from '../../modules/search/component-search-provider';
 import type { Part } from '../../shared/models/part';
@@ -18,8 +17,6 @@ import {
   type LabeledPrediction,
   type Prediction,
 } from '../scoring/calibration-metrics';
-import type { JudgeClient, JudgeRequest } from '../judge/judge-client';
-import { aggregateScenario } from '../judge/judge-aggregate';
 import type { CalibrationItem } from '../io/oracle-types';
 
 export interface CalibrationItemOutcome {
@@ -37,7 +34,6 @@ export interface CalibrationRun {
 }
 
 export interface RunCalibrationOptions {
-  judge: JudgeClient;
   provider: ComponentSearchProvider;
   items: readonly CalibrationItem[];
   threshold: number; // a score >= threshold predicts pass (accept as good)
@@ -62,20 +58,14 @@ async function resolveParts(
 }
 
 export async function runCalibration(opts: RunCalibrationOptions): Promise<CalibrationRun> {
-  const { judge, provider, items, threshold } = opts;
+  const { provider, items, threshold } = opts;
   const outcomes: CalibrationItemOutcome[] = [];
 
   for (const item of items) {
     const parts = await resolveParts(provider, item.bom, item.netlist);
     const ctx = makeCheckContext({ requirements: item.requirements, bom: item.bom, netlist: item.netlist, parts });
     const results = runChecks(ALL_CHECKS, ctx);
-
-    const requests: JudgeRequest[] = (item.rubric ?? []).map((assertion) => ({
-      assertion,
-      artifactSummary: `${item.bom.lines.length} BOM lines, ${item.netlist.components.length} components`,
-    }));
-    const judged = await aggregateScenario(judge, requests);
-    const { score } = scoreScenario(results, judged.mean);
+    const { score } = scoreScenario(results);
 
     const predicted: Prediction = score !== null && score >= threshold ? 'pass' : 'fail';
     const correct = (predicted === 'pass') === (item.label === 'good');

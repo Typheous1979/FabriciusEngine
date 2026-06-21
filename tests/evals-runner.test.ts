@@ -5,18 +5,16 @@ import path from 'node:path';
 import { runEval, buildReport, oracleDir, loadScenarios } from '../src/evals';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
-import { MockJudgeClient } from '../src/evals/judge';
 import { applyRequirementsDefaults } from '../src/shared/models';
 import type { Scenario } from '../src/evals';
 
-// M2 increment 6: the io/ loaders (source-of-truth = `evals/` ONLY), the empty-oracle bootstrap
-// (CI stays green BEFORE the human authors any oracle data), and the runner that wires checks +
-// scoring + the mock judge. The load-bearing invariant under test: the runner reads `evals/` and
-// NEVER `eval-proposals/` — a well-formed draft sitting in eval-proposals/ has zero effect on a score.
+// The io/ loaders (source-of-truth = `evals/` ONLY), the empty-oracle bootstrap (CI stays green BEFORE
+// the human authors any oracle data), and the runner that wires deterministic rules + scoring (no judge
+// — ADR-0013). Load-bearing invariant: the runner reads `evals/` and NEVER `eval-proposals/` — a
+// well-formed draft in eval-proposals/ has zero effect on a score.
 
 const recommender = new TrivialRecommender();
 const provider = new FixtureComponentSearchProvider();
-const judge = new MockJudgeClient();
 const tmps: string[] = [];
 
 function makeRoot(): string {
@@ -50,25 +48,23 @@ describe('empty-oracle bootstrap', () => {
   it('emits empty-oracle and exits 0 when evals/ has no scenarios (gate wired, not green)', async () => {
     const root = makeRoot();
     mkdirSync(path.join(root, 'evals'), { recursive: true }); // present but empty
-    const report = await runEval({ root, mode: 'smoke', recommender, provider, judge });
+    const report = await runEval({ root, mode: 'smoke', recommender, provider });
 
     expect(report.status).toBe('empty-oracle');
     expect(report.exitCode).toBe(0);
     expect(report.scenarioCount).toBe(0);
     expect(report.gate).toBeNull();
-    expect(report.judgeModel).toBe('mock'); // CI-safety: never a live model
   });
 });
 
 describe('runner over a loaded scenario', () => {
-  it('recommends, checks, scores, and reports with the mock judge', async () => {
+  it('recommends, checks, scores, and reports (deterministic rules only)', async () => {
     const root = makeRoot();
     writeScenario(root, 'evals', sensorLogger);
-    const report = await runEval({ root, mode: 'full', recommender, provider, judge });
+    const report = await runEval({ root, mode: 'full', recommender, provider });
 
     expect(report.status).toBe('ok');
     expect(report.scenarioCount).toBe(1);
-    expect(report.judgeModel).toBe('mock');
     expect(report.outcomes[0].archetype).toBe('sensor-logger');
     expect(report.suite?.meanScore).not.toBeNull();
     // No thresholds.json present -> gate is wired but ungated.
@@ -89,7 +85,7 @@ describe('source-of-truth is evals/ ONLY — eval-proposals/ is ignored', () => 
       requirements: applyRequirementsDefaults({ projectType: 'indicator-display', mcu: { family: 'esp32' } }),
     });
 
-    const report = await runEval({ root, mode: 'full', recommender, provider, judge });
+    const report = await runEval({ root, mode: 'full', recommender, provider });
     const ids = report.outcomes.map((o) => o.scenarioId);
     expect(ids).toEqual(['s1-sensor-logger']);
     expect(ids).not.toContain('p1-should-be-ignored');
@@ -106,7 +102,7 @@ describe('thresholds wiring', () => {
     writeScenario(root, 'evals', sensorLogger);
     writeFileSync(path.join(root, 'evals', 'thresholds.json'), JSON.stringify({ minSuiteMean: 0.5 }));
 
-    const report = await runEval({ root, mode: 'full', recommender, provider, judge });
+    const report = await runEval({ root, mode: 'full', recommender, provider });
     expect(report.gate?.passed).toBe(true); // clean scenario scores 1.0 >= 0.5
     expect(report.exitCode).toBe(0);
   });
@@ -116,7 +112,7 @@ describe('thresholds wiring', () => {
     writeScenario(root, 'evals', sensorLogger);
     writeFileSync(path.join(root, 'evals', 'thresholds.json'), JSON.stringify({ minSuiteMean: 1.01 }));
 
-    const report = await runEval({ root, mode: 'full', recommender, provider, judge });
+    const report = await runEval({ root, mode: 'full', recommender, provider });
     expect(report.gate?.passed).toBe(false);
     expect(report.exitCode).toBe(1);
   });
@@ -126,12 +122,13 @@ describe('report emitter', () => {
   it('produces parseable machine JSON and a human table', async () => {
     const root = makeRoot();
     writeScenario(root, 'evals', sensorLogger);
-    const report = await runEval({ root, mode: 'full', recommender, provider, judge });
+    const report = await runEval({ root, mode: 'full', recommender, provider });
     const { json, table } = buildReport(report);
 
     expect(() => JSON.parse(json)).not.toThrow();
     expect(JSON.parse(json).status).toBe('ok');
     expect(table).toContain('sensor-logger');
-    expect(table).toContain('judge=mock');
+    expect(table).toContain('mode=full');
+    expect(table).not.toContain('judge'); // no judge anywhere in the v1 report
   });
 });

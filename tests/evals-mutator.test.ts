@@ -5,7 +5,6 @@ import type { GoodArtifact } from '../src/evals';
 import type { Part, CalibrationItem } from '../src/evals';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
-import { MockJudgeClient } from '../src/evals/judge';
 import { applyRequirementsDefaults } from '../src/shared/models';
 
 // M2 increment 8: the deterministic MUTATOR. Each mutation mechanically breaks a known-good artifact
@@ -96,9 +95,8 @@ describe('negative controls are all caught by calibration (NCFR = 1)', () => {
   it('every generated control scores 0 (hard-capped) and is failed; the good item passes', async () => {
     const controls = generateNegativeControls(good);
     const goodItem: CalibrationItem = { id: good.id, label: 'good', requirements: good.requirements, bom: good.bom, netlist: good.netlist };
-    const judge = new MockJudgeClient({ scoreFor: () => 0.9 });
 
-    const run = await runCalibration({ judge, provider, items: [goodItem, ...controls], threshold: 0.5 });
+    const run = await runCalibration({ provider, items: [goodItem, ...controls], threshold: 0.5 });
 
     expect(run.metrics.negativeControlFailureRate).toBe(1); // every bad design caught
     expect(run.metrics.confusion.fp).toBe(0); // no negative control slipped through

@@ -1,33 +1,26 @@
-// Scenario scoring (M2 increment 4). The deterministic tier DOMINATES (ADR-0004):
+// Scenario scoring — DETERMINISTIC-ONLY (ADR-0004, ADR-0013). There is no LLM-judge in v1.
 //   - `unknown` results are excluded from the denominator (sparse data neither credits nor penalizes);
-//   - any `violated` result HARD-CAPS the scenario to 0 — a high judge mean can never rescue a real
-//     mechanical failure;
-//   - a clean scenario (no violations) takes the judge mean as its quality score; with no judge yet
-//     (increment 5+ builds it) a clean scenario scores its deterministic fraction (1.0).
-// Pure and synchronous; the judge mean is passed in as a plain number so this is fully testable
-// before any judge exists.
+//   - any `violated` result HARD-CAPS the scenario to 0;
+//   - otherwise the score is the deterministic fraction, which — since the only non-`unknown`, non-
+//     `violated` status is `satisfied` — is always 1.0 when nothing is violated.
+// CONSEQUENCE (ADR-0013): the scenario score is BINARY {0, 1.0} (or `null` when nothing is decided).
+// The suite mean therefore moves in quanta of 1/N_scenarios. M3 stall-detection must NOT rely on this
+// binary score alone — it also reads the per-scenario `violated` count (summed across the suite) as a
+// continuous secondary signal, so within-scenario progress (3 -> 1 violations) is visible. Pure + sync.
 
 import type { CheckResult } from '../checks/types';
 
 export interface ScenarioScore {
   satisfied: number;
-  violated: number;
+  violated: number; // decided-violation count — the M3 stall-detection secondary signal (ADR-0013 §7)
   unknown: number;
   decided: number; // satisfied + violated — the denominator (unknown excluded)
   deterministicScore: number | null; // satisfied / decided, or null when nothing was decided
-  judgeMean: number | null; // pass-through of the judge aggregate; null until a judge runs
   hardCapped: boolean; // any violated check present
-  score: number | null; // final scenario score in [0,1], or null when ungraded
+  score: number | null; // BINARY: 0 (any violation), 1.0 (clean + decided), or null (all-unknown)
 }
 
-function clamp01(x: number): number {
-  return Math.max(0, Math.min(1, x));
-}
-
-export function scoreScenario(
-  results: readonly CheckResult[],
-  judgeMean: number | null = null,
-): ScenarioScore {
+export function scoreScenario(results: readonly CheckResult[]): ScenarioScore {
   let satisfied = 0;
   let violated = 0;
   let unknown = 0;
@@ -40,20 +33,9 @@ export function scoreScenario(
   const decided = satisfied + violated;
   const deterministicScore = decided > 0 ? satisfied / decided : null;
   const hardCapped = violated > 0;
-  const judge = judgeMean === null ? null : clamp01(judgeMean);
 
-  let score: number | null;
-  if (hardCapped) {
-    score = 0; // a real mechanical failure cannot be rescued by the judge
-  } else {
-    // No violations: the deterministic gate is 1.0 (clean) or 1.0 by default when nothing decided.
-    const gateValue = decided > 0 ? (deterministicScore as number) : 1;
-    if (judge !== null) {
-      score = gateValue * judge;
-    } else {
-      score = decided > 0 ? gateValue : null; // no judge + nothing decided => ungraded
-    }
-  }
+  // Binary: a violation -> 0; a clean, decided scenario -> 1.0; nothing decided (all-unknown) -> null.
+  const score: number | null = hardCapped ? 0 : decided > 0 ? 1 : null;
 
-  return { satisfied, violated, unknown, decided, deterministicScore, judgeMean: judge, hardCapped, score };
+  return { satisfied, violated, unknown, decided, deterministicScore, hardCapped, score };
 }

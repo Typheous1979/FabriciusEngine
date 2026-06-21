@@ -1,14 +1,13 @@
-// CLI entrypoint for the eval harness (M2 increment 6). Wired to the `eval:*` npm scripts via
-// vite-node (no new dependency). It instantiates ONLY the deterministic stack — TrivialRecommender +
-// FixtureComponentSearchProvider + MockJudgeClient — so no live model and no network ever enter a CI
-// run. The real env-gated PinnedJudgeClient (increment 8) is deliberately NOT wired here.
+// CLI entrypoint for the eval harness. Wired to the `eval:*` npm scripts via vite-node (no new
+// dependency). It instantiates ONLY the deterministic stack — TrivialRecommender +
+// FixtureComponentSearchProvider — and scores with deterministic rules (no judge — ADR-0013), so no
+// live model and no network ever enter a run.
 
 import process from 'node:process';
 import { runEval, type EvalMode } from './run-eval';
 import { buildReport } from '../io/report';
 import { TrivialRecommender } from '../../modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../../modules/search/fixture-provider';
-import { MockJudgeClient } from '../judge/mock-judge-client';
 
 function parseMode(argv: readonly string[]): EvalMode {
   for (const token of argv) {
@@ -27,7 +26,6 @@ async function main(): Promise<void> {
     mode,
     recommender: new TrivialRecommender(),
     provider: new FixtureComponentSearchProvider(),
-    judge: new MockJudgeClient(),
   });
 
   const { json, table } = buildReport(report);
@@ -37,8 +35,8 @@ async function main(): Promise<void> {
   }
   if (mode === 'calibrate') {
     process.stdout.write(
-      'note: calibration metrics (precision/recall over evals/calibration/) land in increment 7; ' +
-        'the pinned real judge is increment 8 (env-gated, never in CI).\n',
+      'note: calibrate scores known-good positives + negative controls over evals/calibration/ with the ' +
+        'deterministic rules (NCFR); there is no judge in v1 (ADR-0013).\n',
     );
   }
   // exitCode (not exit()) so stdout flushes before the process ends.

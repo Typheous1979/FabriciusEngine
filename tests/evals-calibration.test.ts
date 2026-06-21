@@ -5,15 +5,14 @@ import path from 'node:path';
 import { computeMetrics, runCalibration } from '../src/evals';
 import { loadCalibration, oracleDir } from '../src/evals';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
-import { MockJudgeClient } from '../src/evals/judge';
 import { applyRequirementsDefaults } from '../src/shared/models';
 import type { CalibrationItem, LabeledPrediction } from '../src/evals';
 
-// M2 increment 7: the calibration-metrics machinery. The point (oracle-integrity rule 4): PROVE the
-// judge + checks FAIL deliberately-broken designs, not just pass good ones — measured as
-// precision / recall / negative-control-failure-rate. Per the plan, a mock judge tuned to a KNOWN
-// confusion matrix lets a test assert the exact metric numbers — validating the metric CODE, not a
-// model. No live judge anywhere.
+// The calibration-metrics machinery (ADR-0013): PROVE the deterministic RULE SET fails broken designs
+// and passes good ones — measured as precision / recall / negative-control-failure-rate. No judge.
+// Scoring is purely deterministic (binary {0,1.0}); the four confusion cases are constructed from
+// clean vs. broken artifacts, which also models the real blind spots: FP = a bad-labeled design that
+// passes every rule (the completeness gap); FN = a good-labeled design a rule flags.
 
 const provider = new FixtureComponentSearchProvider();
 const tmps: string[] = [];
@@ -27,8 +26,7 @@ const req = applyRequirementsDefaults({
   supply: { railVolts: 3.3, source: 'usb' },
 });
 
-// A structurally clean artifact: ESP32 with connected power + GND. No violated checks -> the score is
-// the judge mean, so the mock judge alone decides pass/fail.
+// Clean: ESP32 with connected power + GND, no requested functions -> every rule satisfied -> score 1.0.
 function clean() {
   return {
     bom: { lines: [{ mpn: 'ESP32-WROOM-32', provider: 'fixture', quantity: 1, role: 'mcu' }] },
@@ -52,8 +50,7 @@ function clean() {
   };
 }
 
-// A structurally broken artifact: references an unresolvable mpn -> parts-resolvable VIOLATED ->
-// the score hard-caps to 0 regardless of any judge mean (the negative control gets caught).
+// Broken: references an unresolvable mpn -> parts-resolvable VIOLATED -> score hard-caps to 0.
 function broken() {
   return {
     bom: { lines: [{ mpn: 'GHOST-MPN', provider: 'fixture', quantity: 1, role: 'x' }] },
@@ -97,28 +94,25 @@ describe('computeMetrics — pure confusion -> precision/recall/NCFR', () => {
   });
 });
 
-describe('runCalibration — mock judge tuned to a known confusion matrix', () => {
-  it('classifies each labeled item at a threshold and reports exact precision/recall', async () => {
+describe('runCalibration — deterministic scoring over labeled artifacts', () => {
+  it('classifies clean vs broken at a threshold and reports exact metrics', async () => {
     const items: CalibrationItem[] = [
-      { id: 'good_high', label: 'good', requirements: req, ...clean(), rubric: [{ id: 'a_good_high', statement: '?', citationRef: 'c' }] },
-      { id: 'good_low', label: 'good', requirements: req, ...clean(), rubric: [{ id: 'a_good_low', statement: '?', citationRef: 'c' }] },
-      { id: 'bad_caught', label: 'bad', requirements: req, ...broken() }, // hard-capped to 0
-      { id: 'bad_missed', label: 'bad', requirements: req, ...clean(), rubric: [{ id: 'a_bad_missed', statement: '?', citationRef: 'c' }] },
+      { id: 'good_clean', label: 'good', requirements: req, ...clean() }, // 1.0 -> pass -> TP
+      { id: 'good_broken', label: 'good', requirements: req, ...broken() }, // 0 -> fail -> FN
+      { id: 'bad_broken', label: 'bad', requirements: req, ...broken() }, // 0 -> fail -> TN
+      { id: 'bad_clean', label: 'bad', requirements: req, ...clean() }, // 1.0 -> pass -> FP (blind spot)
     ];
-    const means: Record<string, number> = { a_good_high: 0.9, a_good_low: 0.3, a_bad_missed: 0.7 };
-    const judge = new MockJudgeClient({ scoreFor: (r) => means[r.assertion.id] ?? 1 });
 
-    const run = await runCalibration({ judge, provider, items, threshold: 0.5 });
+    const run = await runCalibration({ provider, items, threshold: 0.5 });
 
-    // good_high 0.9 pass(TP); good_low 0.3 fail(FN); bad_caught 0 fail(TN); bad_missed 0.7 pass(FP)
     expect(run.metrics.confusion).toEqual({ tp: 1, fp: 1, tn: 1, fn: 1 });
     expect(run.metrics.precision).toBeCloseTo(0.5, 10);
     expect(run.metrics.recall).toBeCloseTo(0.5, 10);
     expect(run.metrics.negativeControlFailureRate).toBeCloseTo(0.5, 10);
 
     const byId = new Map(run.outcomes.map((o) => [o.id, o]));
-    expect(byId.get('bad_caught')?.score).toBe(0); // proves the structural hard-cap caught it
-    expect(byId.get('good_high')?.predicted).toBe('pass');
+    expect(byId.get('bad_broken')?.score).toBe(0); // structural hard-cap caught it
+    expect(byId.get('good_clean')?.predicted).toBe('pass');
   });
 });
 
@@ -134,9 +128,8 @@ describe('loadCalibration — from evals/calibration/ only', () => {
     const items = loadCalibration(oracleDir(root));
     expect(items.map((i) => i.id).sort()).toEqual(['b1', 'g1']);
 
-    const judge = new MockJudgeClient({ scoreFor: () => 0.9 });
-    const run = await runCalibration({ judge, provider, items, threshold: 0.5 });
-    // g1 clean+0.9 -> pass(TP); b1 broken -> 0 -> fail(TN)
+    const run = await runCalibration({ provider, items, threshold: 0.5 });
+    // g1 clean -> pass(TP); b1 broken -> fail(TN)
     expect(run.metrics.confusion).toEqual({ tp: 1, fp: 0, tn: 1, fn: 0 });
     expect(run.metrics.negativeControlFailureRate).toBe(1);
   });

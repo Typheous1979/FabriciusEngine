@@ -12,7 +12,6 @@ export function buildReport(report: EvalReport): RenderedReport {
   const machine = {
     mode: report.mode,
     status: report.status,
-    judgeModel: report.judgeModel,
     scenarioCount: report.scenarioCount,
     suiteMean: report.suite?.meanScore ?? null,
     gatePassed: report.gate?.passed ?? null,

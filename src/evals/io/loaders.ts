@@ -10,7 +10,6 @@ import path from 'node:path';
 import { validateRequirements, validateBom, validateNetlist } from '../../shared/models/validate';
 import { UNSET, type Thresholds } from '../scoring/thresholds';
 import type { Scenario, CalibrationItem } from './oracle-types';
-import type { JudgeAssertion } from '../judge/judge-client';
 
 /** The ONLY oracle directory name the runner ever reads from. */
 export const ORACLE_DIRNAME = 'evals';
@@ -71,26 +70,6 @@ export function loadScenarios(oracle: string): Scenario[] {
   return out;
 }
 
-/** Load rubrics from `<oracle>/rubrics/*.json` keyed by scenarioId. Every assertion MUST be cited. */
-export function loadRubrics(oracle: string): Map<string, JudgeAssertion[]> {
-  const map = new Map<string, JudgeAssertion[]>();
-  for (const { file, data } of readJsonFiles(path.join(oracle, 'rubrics'))) {
-    const rec = asRecord(data, file);
-    if (typeof rec.scenarioId !== 'string' || !Array.isArray(rec.assertions)) {
-      throw new Error(`oracle: rubric in ${file} needs scenarioId + assertions[]`);
-    }
-    const assertions: JudgeAssertion[] = rec.assertions.map((a, i) => {
-      const ar = asRecord(a, `${file} assertion ${i}`);
-      if (typeof ar.id !== 'string' || typeof ar.statement !== 'string' || typeof ar.citationRef !== 'string' || ar.citationRef.trim() === '') {
-        throw new Error(`oracle: rubric ${rec.scenarioId} assertion ${i} needs id + statement + non-empty citationRef`);
-      }
-      return { id: ar.id, statement: ar.statement, citationRef: ar.citationRef };
-    });
-    map.set(rec.scenarioId, assertions);
-  }
-  return map;
-}
-
 /** Load calibration items from `<oracle>/calibration/*.json`, validating requirements + artifact. */
 export function loadCalibration(oracle: string): CalibrationItem[] {
   const out: CalibrationItem[] = [];
@@ -113,9 +92,6 @@ export function loadCalibration(oracle: string): CalibrationItem[] {
       bom: rec.bom as CalibrationItem['bom'],
       netlist: rec.netlist as CalibrationItem['netlist'],
     };
-    if (Array.isArray(rec.rubric)) {
-      item.rubric = rec.rubric as JudgeAssertion[];
-    }
     if (typeof rec.mutationOf === 'string') {
       item.mutationOf = rec.mutationOf;
     }
