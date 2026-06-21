@@ -20,7 +20,7 @@ const goodReq = applyRequirementsDefaults({
   projectType: 'sensor-logger',
   mcu: { family: 'esp32' },
   supply: { railVolts: 3.3, source: 'usb' },
-  functions: ['temperature', 'display-led'],
+  functions: ['temperature', 'humidity', 'display-led'],
 });
 
 let good: GoodArtifact;
@@ -75,6 +75,21 @@ describe('each mutation trips exactly its targeted check', () => {
       expect(await statusOf(control, m.targetCheckId)).toBe('violated');
     });
   }
+});
+
+describe('wrong-category control is a clean, resolvable job-fitness violation', () => {
+  it('swaps a multi-function part for a wrong-category one: job-fitness violated, but the part still resolves', async () => {
+    const m = MUTATIONS.find((x) => x.name === 'wrong-category');
+    expect(m, 'a wrong-category mutation must exist targeting job-fitness').toBeDefined();
+    expect(m?.targetCheckId).toBe('job-fitness');
+
+    const control = m!.mutate(good);
+    // job-fitness fails (the swapped-in part cannot cover the humidity tag)...
+    expect(await statusOf(control, 'job-fitness')).toBe('violated');
+    // ...but it is a CATEGORY mismatch, not an unresolvable/structural break:
+    expect(await statusOf(control, 'parts-resolvable')).toBe('satisfied');
+    expect(await statusOf(control, 'netlist-graph')).toBe('satisfied');
+  });
 });
 
 describe('negative controls are all caught by calibration (NCFR = 1)', () => {

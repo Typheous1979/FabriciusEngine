@@ -31,6 +31,7 @@ export type PartCategory = (typeof PART_CATEGORIES)[number];
 export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
   'RF Microcontrollers': 'mcu',
   'Temperature & Humidity Sensors': 'temp-humidity-sensor',
+  'Temperature Sensors': 'temperature-sensor',
   'Through Hole Resistors': 'resistor',
   'LED Indication': 'led',
 };

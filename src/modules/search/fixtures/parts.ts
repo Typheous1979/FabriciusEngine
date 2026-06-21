@@ -70,4 +70,18 @@ export const FIXTURE_PARTS: RawPart[] = [
       { key: 'package', label: 'Package / Case', rawValue: 'Through Hole' },
     ],
   },
+  {
+    // Synthetic temperature-ONLY sensor (M2 redesign, decision-2 fixture). Distinct from the DHT22
+    // temp+humidity part: used as the negative control for job-fitness (swap it in for a humidity tag).
+    mpn: 'DS18B20',
+    manufacturer: 'Maxim',
+    description: 'DS18B20 1-Wire digital temperature sensor',
+    category: 'Temperature Sensors',
+    providerPartId: 'fx-ds18b20',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'interface', label: 'Interface', rawValue: '1-Wire' },
+      { key: 'package', label: 'Package / Case', rawValue: 'TO-92' },
+    ],
+  },
 ];

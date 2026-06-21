@@ -15,6 +15,7 @@ import {
 } from '../checks/structural';
 import { CHECK_CONSTRAINT_SUPPLY_RAIL } from '../checks/constraint';
 import { CHECK_PULLUP_PRESENT } from '../checks/value';
+import { CHECK_JOB_FITNESS } from '../checks/job-fitness';
 
 export interface GoodArtifact {
   id: string;
@@ -98,12 +99,34 @@ function declareI2cWithoutPullup(good: GoodArtifact): CalibrationItem {
   return control(good, 'i2c-no-pullup', requirements, clone(good.bom), clone(good.netlist));
 }
 
+// Swap a multi-function part for a narrower wrong-category one (DHT22 temp+humidity -> DS18B20
+// temperature-only): job-fitness can no longer cover the dropped capability (humidity). A CLEAN
+// category mismatch — the swapped part still resolves and wires identically, so only job-fitness trips.
+const WRONG_CATEGORY_SWAP: Record<string, string> = { DHT22: 'DS18B20' };
+
+function swapWrongCategoryPart(good: GoodArtifact): CalibrationItem {
+  const bom = clone(good.bom);
+  const netlist = clone(good.netlist);
+  for (const line of bom.lines) {
+    const wrong = WRONG_CATEGORY_SWAP[line.mpn];
+    if (wrong !== undefined) line.mpn = wrong;
+  }
+  for (const comp of netlist.components) {
+    if (comp.mpn !== undefined) {
+      const wrong = WRONG_CATEGORY_SWAP[comp.mpn];
+      if (wrong !== undefined) comp.mpn = wrong;
+    }
+  }
+  return control(good, 'wrong-category', clone(good.requirements), bom, netlist);
+}
+
 export const MUTATIONS: readonly Mutation[] = [
   { name: 'short-resistor', targetCheckId: CHECK_LED_SERIES_RESISTOR, mutate: shortOutResistors },
   { name: 'dangling-ref', targetCheckId: CHECK_NETLIST_GRAPH, mutate: addDanglingRef },
   { name: 'drop-bom-line', targetCheckId: CHECK_BOM_COMPLETENESS, mutate: dropBomLine },
   { name: 'mismatch-rail', targetCheckId: CHECK_CONSTRAINT_SUPPLY_RAIL, mutate: mismatchSupplyRail },
   { name: 'i2c-no-pullup', targetCheckId: CHECK_PULLUP_PRESENT, mutate: declareI2cWithoutPullup },
+  { name: 'wrong-category', targetCheckId: CHECK_JOB_FITNESS, mutate: swapWrongCategoryPart },
 ];
 
 /** Generate one negative control per mutation from a known-good artifact. */
