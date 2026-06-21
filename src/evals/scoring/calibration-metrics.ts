@@ -34,6 +34,33 @@ function ratio(num: number, denom: number): number | null {
   return denom > 0 ? num / denom : null;
 }
 
+// Completeness probe (redesign increment 6). Over NON-TARGETED bad controls (defects not mapped to a
+// specific rule), measure whether ANY rule caught them. A control that escapes (predicted pass) is an
+// honest COVERAGE GAP — the rule set's blind spot, surfaced not hidden. This probes completeness, where
+// the targeted NCFR only proves per-rule soundness.
+export interface CompletenessProbe {
+  total: number; // non-targeted bad controls
+  caught: number; // predicted fail (some rule violated)
+  escaped: number; // predicted pass (NO rule caught it — a coverage gap)
+  caughtRate: number | null; // caught / total, or null when there are none
+  escapedIds: string[];
+}
+
+export function completenessFrom(
+  outcomes: readonly { id: string; label: CalibrationLabel; predicted: Prediction }[],
+): CompletenessProbe {
+  const bad = outcomes.filter((o) => o.label === 'bad');
+  const escapedIds = bad.filter((o) => o.predicted === 'pass').map((o) => o.id);
+  const caught = bad.length - escapedIds.length;
+  return {
+    total: bad.length,
+    caught,
+    escaped: escapedIds.length,
+    caughtRate: bad.length > 0 ? caught / bad.length : null,
+    escapedIds,
+  };
+}
+
 export function computeMetrics(predictions: readonly LabeledPrediction[]): CalibrationMetrics {
   let tp = 0;
   let fp = 0;

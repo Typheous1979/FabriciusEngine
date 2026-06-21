@@ -11,7 +11,7 @@ import type { Netlist } from '../../shared/models/netlist';
 import type { Part } from '../../shared/models/part';
 import { makeCheckContext } from '../checks/context';
 import { CHECK_REGISTRY } from '../checks/registry';
-import { runRules, applicableRuleIds } from '../checks/rule';
+import { runRules, applicableRuleIds, NOT_EVALUATED_RULE_IDS } from '../checks/rule';
 import type { CheckResult } from '../checks/types';
 import { scoreScenario, type ScenarioScore } from '../scoring/scenario-score';
 import { scoreSuite, type ScenarioOutcome, type SuiteScore } from '../scoring/suite-score';
@@ -35,6 +35,7 @@ export interface EvalReport {
   suite: SuiteScore | null;
   gate: GateResult | null;
   selfConsistent: boolean;
+  notEvaluated: readonly string[]; // rules deliberately not scored in v1 (perpetual unknown)
   errors: string[];
   exitCode: number;
   banner: string;
@@ -76,6 +77,7 @@ export async function runEval(opts: RunEvalOptions): Promise<EvalReport> {
       suite: null,
       gate: null,
       selfConsistent: true,
+      notEvaluated: NOT_EVALUATED_RULE_IDS,
       errors: [],
       exitCode: 0,
       banner: `EMPTY ORACLE — no scenarios in ${oracle}. Gate wired, not green (awaiting human authoring).`,
@@ -134,6 +136,7 @@ export async function runEval(opts: RunEvalOptions): Promise<EvalReport> {
     suite,
     gate: gateResult,
     selfConsistent,
+    notEvaluated: NOT_EVALUATED_RULE_IDS,
     errors,
     exitCode,
     banner,

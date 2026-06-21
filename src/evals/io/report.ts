@@ -16,6 +16,7 @@ export function buildReport(report: EvalReport): RenderedReport {
     suiteMean: report.suite?.meanScore ?? null,
     gatePassed: report.gate?.passed ?? null,
     selfConsistent: report.selfConsistent,
+    notEvaluated: report.notEvaluated,
     exitCode: report.exitCode,
     archetypes: report.suite?.archetypes ?? [],
     outcomes: report.outcomes.map((o) => ({
@@ -47,6 +48,9 @@ export function buildReport(report: EvalReport): RenderedReport {
   }
   for (const e of report.errors) {
     lines.push(`  ! ${e}`);
+  }
+  if (report.notEvaluated.length > 0) {
+    lines.push(`  not evaluated in v1: ${report.notEvaluated.join(', ')}`);
   }
 
   return { json: JSON.stringify(machine, null, 2), table: lines.join('\n') };

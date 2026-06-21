@@ -30,8 +30,6 @@ import {
   constraintThroughHole,
   constraintMaxCurrent,
   constraintBattery,
-  constraintFormFactor,
-  constraintBudget,
   CHECK_CONSTRAINT_SUPPLY_RAIL,
   CHECK_CONSTRAINT_THROUGH_HOLE,
   CHECK_CONSTRAINT_MAX_CURRENT,
@@ -58,8 +56,7 @@ const requests =
   (ctx: CheckContext): boolean =>
     ctx.requirements.constraints.some((c) => c.kind === kind);
 
-/** The v1 rule set, in a stable order. (constraint-form-factor/budget are perpetual `unknown` and are
- * dropped from the scored set in increment 6.) */
+/** The v1 SCORED rule set, in a stable order. */
 export const RULES: readonly Rule[] = [
   { id: CHECK_PARTS_RESOLVABLE, check: partsResolvable, applies: always },
   { id: CHECK_BOM_COMPLETENESS, check: bomCompleteness, applies: always },
@@ -72,8 +69,16 @@ export const RULES: readonly Rule[] = [
   { id: CHECK_CONSTRAINT_THROUGH_HOLE, check: constraintThroughHole, applies: requests('through-hole-only') },
   { id: CHECK_CONSTRAINT_MAX_CURRENT, check: constraintMaxCurrent, applies: requests('max-current-ma') },
   { id: CHECK_CONSTRAINT_BATTERY, check: constraintBattery, applies: requests('battery-powered') },
-  { id: CHECK_CONSTRAINT_FORM_FACTOR, check: constraintFormFactor, applies: requests('form-factor') },
-  { id: CHECK_CONSTRAINT_BUDGET, check: constraintBudget, applies: requests('budget') },
+];
+
+// DROPPED from the scored rule set (redesign increment 6): these are perpetual `unknown` — free-text
+// form-factor is not mechanically decidable, and `budget` has no price field (Part carries none). They
+// would only ever contribute `unknown` (excluded from the denominator anyway), so presenting them as
+// "rules" would be a false assurance. They are surfaced in the report as "not evaluated in v1". The
+// check functions (constraintFormFactor/constraintBudget) remain in checks/ for reference but unscored.
+export const NOT_EVALUATED_RULE_IDS: readonly string[] = [
+  CHECK_CONSTRAINT_FORM_FACTOR,
+  CHECK_CONSTRAINT_BUDGET,
 ];
 
 /** Run only the rules applicable to this context. Pure. */

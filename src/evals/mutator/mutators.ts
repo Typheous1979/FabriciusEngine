@@ -133,3 +133,32 @@ export const MUTATIONS: readonly Mutation[] = [
 export function generateNegativeControls(good: GoodArtifact): CalibrationItem[] {
   return MUTATIONS.map((m) => m.mutate(good));
 }
+
+// NON-TARGETED controls: defects NOT mapped to a specific rule. The completeness probe measures whether
+// ANY rule catches them, surfacing coverage gaps — unlike the targeted mutations above (which prove
+// per-rule soundness by construction).
+
+/** A pointless extra resistor: resolvable, in the BOM, floating passive pins — NO rule catches it. */
+function addSpuriousPart(good: GoodArtifact): CalibrationItem {
+  const bom = clone(good.bom);
+  const netlist = clone(good.netlist);
+  bom.lines.push({ mpn: 'CF14JT220R', provider: 'fixture', quantity: 1, role: 'spurious' });
+  netlist.components.push({
+    ref: 'RX',
+    kind: 'resistor',
+    mpn: 'CF14JT220R',
+    pins: [
+      { id: '1', name: 'p1', role: 'passive' },
+      { id: '2', name: 'p2', role: 'passive' },
+    ],
+  });
+  return control(good, 'spurious-part', clone(good.requirements), bom, netlist);
+}
+
+/**
+ * Non-targeted controls for the completeness probe: a spurious-part defect that ESCAPES every rule (an
+ * honest coverage gap) + a structural breakage that IS caught — so the probe reads neither 0 nor 1.
+ */
+export function nonTargetedControls(good: GoodArtifact): CalibrationItem[] {
+  return [addSpuriousPart(good), addDanglingRef(good)];
+}
