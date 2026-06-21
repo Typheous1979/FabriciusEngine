@@ -4,8 +4,8 @@
 // lives in the top-level, write-locked `evals/` and is never imported from here (the runner reads it
 // from disk via the io/ layer, source-of-truth = `evals/` only).
 
-export * from './attr/attribute-access';
-export * from './checks';
+export * from '../checks/attr/attribute-access';
+export * from '../checks';
 export * from './scoring';
 export * from './io';
 export * from './runner';

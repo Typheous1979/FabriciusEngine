@@ -8,7 +8,7 @@ import {
   bomCompleteness,
   netlistGraph,
   ledSeriesResistor,
-} from '../src/evals/checks';
+} from '../src/checks';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import { applyRequirementsDefaults } from '../src/shared/models';
@@ -18,7 +18,7 @@ import type {
   Netlist,
   Requirements,
   CheckContext,
-} from '../src/evals/checks';
+} from '../src/checks';
 
 // M2 increment 2: the check framework + the 4 ALWAYS-DECIDABLE structural checks. These are pure
 // graph/set rules over (requirements, bom, netlist, resolvedParts) returning satisfied | violated

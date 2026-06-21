@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { scoreScenario, scoreSuite, gate, UNSET, DEFAULT_THRESHOLDS } from '../src/evals/scoring';
 import type { ScenarioOutcome, Thresholds } from '../src/evals/scoring';
-import type { CheckResult } from '../src/evals/checks';
+import type { CheckResult } from '../src/checks';
 
 // Scoring core — DETERMINISTIC-ONLY (ADR-0013). Load-bearing properties:
 //   1. `unknown` is EXCLUDED from the denominator — sparse data neither credits nor penalizes.

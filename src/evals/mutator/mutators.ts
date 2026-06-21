@@ -12,10 +12,10 @@ import {
   CHECK_NETLIST_GRAPH,
   CHECK_BOM_COMPLETENESS,
   CHECK_LED_SERIES_RESISTOR,
-} from '../checks/structural';
-import { CHECK_CONSTRAINT_SUPPLY_RAIL } from '../checks/constraint';
-import { CHECK_PULLUP_PRESENT } from '../checks/value';
-import { CHECK_JOB_FITNESS } from '../checks/job-fitness';
+} from '../../checks/structural';
+import { CHECK_CONSTRAINT_SUPPLY_RAIL } from '../../checks/constraint';
+import { CHECK_PULLUP_PRESENT } from '../../checks/value';
+import { CHECK_JOB_FITNESS } from '../../checks/job-fitness';
 
 export interface GoodArtifact {
   id: string;

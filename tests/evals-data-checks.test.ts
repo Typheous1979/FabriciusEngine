@@ -9,7 +9,7 @@ import {
   constraintBattery,
   constraintFormFactor,
   constraintBudget,
-} from '../src/evals/checks';
+} from '../src/checks';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import { applyRequirementsDefaults } from '../src/shared/models';
@@ -21,7 +21,7 @@ import type {
   Netlist,
   Requirements,
   CheckContext,
-} from '../src/evals/checks';
+} from '../src/checks';
 
 // M2 increment 3: the DATA-DEPENDENT checks. These are where the satisfied | violated | unknown
 // trichotomy earns its keep. The highest-value rows in each table are the two faces of `unknown`:

@@ -9,10 +9,10 @@ import type { ComponentSearchProvider } from '../../modules/search/component-sea
 import type { BillOfMaterials } from '../../shared/models/bom';
 import type { Netlist } from '../../shared/models/netlist';
 import type { Part } from '../../shared/models/part';
-import { makeCheckContext } from '../checks/context';
-import { CHECK_REGISTRY } from '../checks/registry';
-import { runRules, applicableRuleIds, NOT_EVALUATED_RULE_IDS } from '../checks/rule';
-import type { CheckResult } from '../checks/types';
+import { makeCheckContext } from '../../checks/context';
+import { CHECK_REGISTRY } from '../../checks/registry';
+import { runRules, applicableRuleIds, NOT_EVALUATED_RULE_IDS } from '../../checks/rule';
+import type { CheckResult } from '../../checks/types';
 import { scoreScenario, type ScenarioScore } from '../scoring/scenario-score';
 import { scoreSuite, type ScenarioOutcome, type SuiteScore } from '../scoring/suite-score';
 import { gate, type GateResult } from '../scoring/thresholds';

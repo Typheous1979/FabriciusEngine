@@ -14,7 +14,7 @@ export * from './job-fitness';
 export * from './rule';
 export * from './registry';
 
-export type { Part, ParametricAttribute } from '../../shared/models/part';
-export type { BillOfMaterials, BomLine } from '../../shared/models/bom';
-export type { Netlist } from '../../shared/models/netlist';
-export type { Requirements, FunctionTag } from '../../shared/models/requirements';
+export type { Part, ParametricAttribute } from '../shared/models/part';
+export type { BillOfMaterials, BomLine } from '../shared/models/bom';
+export type { Netlist } from '../shared/models/netlist';
+export type { Requirements, FunctionTag } from '../shared/models/requirements';

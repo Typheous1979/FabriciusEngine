@@ -10,8 +10,8 @@
 //     not applicable and is skipped by the rule.
 // No Part-schema change: this is a normalization layer over the existing free-text `category`.
 
-import type { Part } from '../../shared/models/part';
-import type { FunctionTag } from '../../shared/models/requirements';
+import type { Part } from '../shared/models/part';
+import type { FunctionTag } from '../shared/models/requirements';
 
 export const PART_CATEGORIES = [
   'mcu',

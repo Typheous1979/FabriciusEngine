@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findAttribute, numericAttr, boolAttr, stringAttr } from '../src/evals/attr/attribute-access';
+import { findAttribute, numericAttr, boolAttr, stringAttr } from '../src/checks/attr/attribute-access';
 import { normalizeAttributeValue } from '../src/modules/search/normalize';
 import type { Part, ParametricAttribute } from '../src/shared/models';
 

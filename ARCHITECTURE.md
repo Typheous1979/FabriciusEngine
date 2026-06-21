@@ -12,8 +12,12 @@ distribution/RPC/serialization scaffolding (SPEC §4 non-goal).
 Conversation and recommendation are separate units joined by a typed `Requirements` object:
 - `ConversationModule: (transcript) => Requirements` — extraction tested on frozen transcripts by
   equality/containment (no LLM judge).
-- `Recommender: (Requirements, catalog) => { bom: BillOfMaterials, netlist: Netlist }` — a near-pure
-  function; the eval target. Reasons in prose first, then serializes to schema (ADR-0010).
+- `Recommender: (Requirements, catalog) => { bom: BillOfMaterials, netlist: Netlist, claims: ValidationClaim[] }`
+  — a near-pure function; the eval target. Reasons in prose first, then serializes to schema (ADR-0010).
+  `claims` is the **validation seam** (ADR-0014): each claim is produced by running the shared `checks/`
+  layer over the emitted artifact. v1 carries a single tier (`'structural'`); the field is the
+  tier-labeled slot where deeper verifiers attach later. It is **structural-only** and never implies
+  electrical correctness (ADR-0013 §10; SPEC §4).
 
 ## Modules
 - `modules/conversation` — drives the dialogue, extracts `Requirements`.
@@ -21,14 +25,25 @@ Conversation and recommendation are separate units joined by a typed `Requiremen
 - `modules/recommend` — the recommender.
 - `shared/models` — data models + JSON-schema validators.
 - `shared/llm` — `LlmClient` interface.
+- `checks` (`src/checks/`) — **shared deterministic verification layer**: the structural +
+  decidable-physics rule checks (graph/topology, job-fitness, supply-rail, …) and the typed,
+  sparsity-safe Part-attribute accessor (`checks/attr/`). A peer of `shared/`, relocated from
+  `src/evals/checks/` + `src/evals/attr/` (ADR-0014). **Both `modules/` (the product — the validation
+  seam runs these checks over the emitted artifact) and `evals/` (the harness — scores with them)
+  depend DOWNWARD on `checks/`.** This direction RESOLVES the would-be product→harness import inversion
+  (the recommender must never reach up into the `evals/` namespace); it does not create one.
 - `server` — thin Node API binding the modules.
 - `web` — minimal React chat + artifact view (M1).
-- `evals` — harness runner + data (evals/README.md).
+- `evals` — harness runner + data (evals/README.md); the rule checks no longer live here — it now
+  consumes the shared `checks/` layer.
 
 ## Interface contracts (all have fixture/mock impls; tests never touch live API/creds)
 - `ComponentSearchProvider` — `search(query): Promise<Part[]>`, `getByMpn(mpn): Promise<Part | null>`.
 - `LlmClient` — provider-agnostic chat/completion + a structured-output call (used only at serialization).
-- `Recommender` — `recommend(req: Requirements, provider: ComponentSearchProvider): Promise<{bom, netlist}>`.
+- `Recommender` — `recommend(req: Requirements, provider: ComponentSearchProvider): Promise<{bom, netlist, claims}>`,
+  where `claims: ValidationClaim[]` and `ValidationClaim = { verifierId: string; tier: 'structural';
+  status: 'satisfied' | 'violated' | 'unknown'; scope: string }` (ADR-0014 validation seam; tier-labeled,
+  structural-only in v1).
 - `ConversationModule` — `extract(transcript): Requirements`.
 
 ## Data models (frozen in M0; validators in `shared/models`)

@@ -22,6 +22,7 @@ import type {
 } from '../../shared/models';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 import type { Recommender, RecommendationResult } from './recommender';
+import { validateArtifact } from './validate';
 
 /** A prose rationale plus the serialized artifacts (ADR-0010). Superset of RecommendationResult. */
 export interface RecommendationPlan extends RecommendationResult {
@@ -206,7 +207,7 @@ function toComponent(s: Selected): NetlistComponent {
 }
 
 /** Step 3 — serialize the decision into the typed BOM + Netlist schemas. */
-function serialize(sel: Selection): RecommendationResult {
+function serialize(sel: Selection): Omit<RecommendationResult, 'claims'> {
   const all = flatten(sel);
 
   // BOM: aggregate quantity by (mpn, provider); a resistor shared across LEDs sums up.
@@ -313,15 +314,16 @@ function serialize(sel: Selection): RecommendationResult {
 
 export class TrivialRecommender implements Recommender {
   async recommend(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationResult> {
-    const { bom, netlist } = await this.plan(req, provider);
-    return { bom, netlist };
+    const { bom, netlist, claims } = await this.plan(req, provider);
+    return { bom, netlist, claims };
   }
 
-  /** Prose-then-serialize (ADR-0010): decide -> reason in prose -> serialize to schema. */
+  /** Prose-then-serialize (ADR-0010): decide -> reason in prose -> serialize -> validate (ADR-0014). */
   async plan(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationPlan> {
     const sel = await select(req, provider);
     const rationale = reason(req, sel);
     const { bom, netlist } = serialize(sel);
-    return { bom, netlist, rationale };
+    const claims = await validateArtifact(req, bom, netlist, provider);
+    return { bom, netlist, claims, rationale };
   }
 }

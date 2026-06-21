@@ -8,7 +8,7 @@
 // constraint).
 
 import type { Check, CheckContext, CheckResult } from './types';
-import type { Constraint } from '../../shared/models/requirements';
+import type { Constraint } from '../shared/models/requirements';
 import {
   partsResolvable,
   bomCompleteness,

@@ -4,9 +4,9 @@
 // verdict degrades to `unknown` exactly where the sparse catalog (ADR-0006) lacks the deciding spec.
 // `constraint-budget` is `unknown` by construction: Part has no price field in v1 (decision 1).
 
-import type { Constraint, Requirements } from '../../shared/models/requirements';
-import type { Part } from '../../shared/models/part';
-import { numericAttr, stringAttr } from '../attr/attribute-access';
+import type { Constraint, Requirements } from '../shared/models/requirements';
+import type { Part } from '../shared/models/part';
+import { numericAttr, stringAttr } from './attr/attribute-access';
 import { mk } from './result';
 import type { Check, CheckContext, CheckResult } from './types';
 

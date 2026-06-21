@@ -11,10 +11,10 @@ import { applyRequirementsDefaults, type Requirements } from '../src/shared/mode
 import type { BillOfMaterials } from '../src/shared/models/bom';
 import type { Netlist } from '../src/shared/models/netlist';
 import type { Part } from '../src/shared/models/part';
-import { makeCheckContext } from '../src/evals/checks/context';
-import { runRules, applicableRuleIds } from '../src/evals/checks/rule';
+import { makeCheckContext } from '../src/checks/context';
+import { runRules, applicableRuleIds } from '../src/checks/rule';
 import { scoreScenario } from '../src/evals/scoring/scenario-score';
-import { CHECK_PULLUP_PRESENT } from '../src/evals/checks/value';
+import { CHECK_PULLUP_PRESENT } from '../src/checks/value';
 
 async function resolveParts(
   provider: ComponentSearchProvider,

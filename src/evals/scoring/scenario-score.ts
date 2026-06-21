@@ -8,7 +8,7 @@
 // binary score alone — it also reads the per-scenario `violated` count (summed across the suite) as a
 // continuous secondary signal, so within-scenario progress (3 -> 1 violations) is visible. Pure + sync.
 
-import type { CheckResult } from '../checks/types';
+import type { CheckResult } from '../../checks/types';
 
 export interface ScenarioScore {
   satisfied: number;
