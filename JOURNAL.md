@@ -1,6 +1,31 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-21 — M3 increment 2: recommender wires I²C pull-ups; gi-i2c-golden goes green (mean 0.556→0.667)
+- **M3 increment 2 COMPLETE (recommender code in `src/`, no `evals/` touched — no lock involved).** Taught
+  `TrivialRecommender` to wire I²C bus pull-ups: when `req.io.i2c > 0` and an MCU is present, it selects 2
+  catalog resistors per declared bus (SDA + SCL), ties each pull-up top to the VCC rail and its bottom to a
+  new MCU SDA/SCL signal pin — the same topology the increment-1 hand-correct design used. `pullup-present`
+  is now satisfied for I²C designs.
+- **Failing-test-first (the discriminating test promised in increment 1):** new
+  `tests/recommend-i2c-pullup.test.ts` — RED before the fix (`pullup-present` violated, expected satisfied),
+  GREEN after. Asserts the I²C design scores 1.0 / zero violations with real resolvable pull-up resistors,
+  AND that a non-I²C design (io.i2c:0) is left completely unperturbed (no pull-up, no SDA/SCL pins, still
+  1.0 — the change is gated on `io.i2c > 0`).
+- **Eval movement (`npm run eval`):** suite mean **0.556 → 0.667** (6/9); total decided-violations
+  **5 → 3**. gi-i2c-golden flips 0 → **1.0**; the 5 prior passes (sl-golden, sl-heldout, gi-golden,
+  gi-heldout, batt-golden) all hold at 1.0 (non-I²C, byte-for-byte unchanged).
+- **Violations fell to 3, NOT the estimated 4 — explained (correct, not a regression):** `oled-golden`
+  ALSO declares `io.i2c:1`, so the same fix clears its pull-up violation too (2 → 1). oled-golden stays RED
+  (score 0) on its remaining **job-fitness** violation, which is **fixture-blocked** (no OLED part — M4). So
+  all 3 remaining reds (oled/button/actuator) are once again purely fixture-blocked; no recommender-blocked
+  red remains. The extra −1 is genuine recommender progress on oled's pull-up half, visible in the
+  continuous secondary signal (ADR-0013 §7).
+- **Gate:** `npm ci`+lint+typecheck+test green; **164/164, 21 suites** (+2, the new test). No new
+  dependencies, no `evals/` write, no `Part`-schema change, no provider/live-API. Branch `m3-recommender`;
+  NOT tagged, NOT PR'd — operator reviews the eval movement before the PR decision (increments 1+2 merge
+  together so `main` never carries a deliberately-red commit in isolation).
+
 ## 2026-06-21 — M3 increment 1: first discriminating scenario promoted (gi-i2c-golden); gate now measures recommender quality
 - **M3 increment 1 COMPLETE.** Authored + promoted the first scenario the gate can use to measure
   **recommender quality, not just fixture presence**: `gi-i2c-golden` (a gpio-indicator that also exposes

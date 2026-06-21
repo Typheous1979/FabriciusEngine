@@ -2,22 +2,25 @@
 _Loop-writable working memory. Updated every run._
 
 **Current milestone:** **M3 — recommender to threshold** (M2 shipped, tagged `v0.2.0-m2`:
-deterministic-only oracle; LLM-judge DELETED; rules-as-the-unit). **M3 increment 1 COMPLETE:** the first
-**discriminating** scenario `gi-i2c-golden` is promoted into the locked `evals/` (now **9 scenarios**) —
-the gate finally measures **recommender quality, not just fixture presence**. The trivial M1 stub scores
-it **0** because it ignores `req.io.i2c` and omits the I²C bus pull-ups (`pullup-present` violated); a
-hand-correct design over the **current** fixtures (ESP32 + LED + two pull-up resistors) scores **1.0**, so
-the gap is recommender quality, not catalog coverage.
-**Gate posture: RED-and-wired by design** — full-eval suite mean **0.556** (5/9), **5** total decided-
-violations. Reds: oled/button/actuator (**fixture-blocked, M4**) + **gi-i2c-golden (recommender-blocked —
-the new discriminator)**. CI gate of record (ci/lint/typecheck/test) stays green; the eval red surfaces
-only via the non-blocking nightly.
+deterministic-only oracle; LLM-judge DELETED; rules-as-the-unit). **M3 increments 1–2 COMPLETE:** the
+first **discriminating** scenario `gi-i2c-golden` is in the locked `evals/` (now **9 scenarios**) AND the
+recommender now passes it — so the gate measures **recommender quality, not just fixture presence**, and
+the recommender has made its first real quality gain. Increment 1 added the scenario the M1 stub scored
+**0** (it ignored `req.io.i2c` → omitted the I²C pull-ups → `pullup-present` violated); increment 2 taught
+the recommender to wire SDA/SCL pull-ups to VCC when `io.i2c > 0`, flipping gi-i2c-golden (and the pull-up
+half of oled-golden) to satisfied — with **no perturbation to non-I²C designs** (the change is gated on
+`io.i2c > 0`).
+**Gate posture: still RED-and-wired by design** — full-eval suite mean **0.667** (6/9), **3** total
+decided-violations (up from 0.556 / down from 5). The 3 remaining reds — oled/button/actuator — are now
+ALL **fixture-blocked (M4)** again (no recommender-blocked red remains): each fails only job-fitness for a
+missing fixture (OLED / pushbutton / relay). CI gate of record (ci/lint/typecheck/test) stays green; the
+eval red surfaces only via the non-blocking nightly.
 **Known limit (gi-i2c-golden):** `pullup-present` is satisfied on **category-presence** (a resistor tied
 to VCC), so it discriminates on pull-up **presence, not value** — the 220Ω fixture satisfies it though real
 I²C pull-ups are ~4.7 kΩ; v1 has no pull-up-value rule (ADR-0013 §10 scope). Candidate for a value rule if
 a richer catalog lands (M4).
 **Last good tag:** `v0.2.0-m2` (M2). Prior: `v0.1.0-m1` (M1), `v0.0.2-devcontainer`, `v0.0.1-m0`.
-**Gate:** `npm ci`+lint+typecheck+test green; **test 162/162, 20 suites**. (`npm run eval` is RED by
+**Gate:** `npm ci`+lint+typecheck+test green; **test 164/164, 21 suites**. (`npm run eval` is RED by
 design — surfaced only via the non-blocking nightly, never per-push.)
 
 ## Done
@@ -119,24 +122,26 @@ design — surfaced only via the non-blocking nightly, never per-push.)
   still empty-oracle + exit 0 with 39 drafts present. Gate green; test **141/141, 17 suites**.
 
 ## In progress
-- **M3 — recommender to threshold.** Increment 1 (discriminating scenario) DONE and promoted; next is
-  recommender iteration so the stub's successor reads `req.io.i2c` and emits pull-ups (clears
-  gi-i2c-golden) — see Next.
+- **M3 — recommender to threshold.** Increments 1–2 DONE (discriminating scenario + I²C pull-up fix;
+  gi-i2c-golden green). Awaiting operator review of the eval movement before the PR decision — increments
+  1 and 2 are intended to merge **together** so `main` never carries a deliberately-red commit in
+  isolation. The 3 remaining reds are fixture-blocked (M4) — recommender gains on the current catalog are
+  exhausted; see Next.
 
 ## Next (M3 — recommender to threshold)
-- **M3 increment 1 — DONE (2026-06-21):** `gi-i2c-golden` authored in `eval-proposals/`, proven (stub 0 /
-  hand-correct 1.0 / controls), and promoted byte-for-byte into locked `evals/scenarios/`. The gate now
-  discriminates on recommender quality. Suite mean 0.556 (5/9), 5 decided-violations.
-- **M3 increment 2 (recommender iteration — first real quality gain):** evolve the recommender so it reads
-  `req.io.i2c` and emits I²C bus pull-ups — that clears gi-i2c-golden (its only violation) and is the
-  first recommender-quality improvement the gate can actually see. Track per-run aggregate score AND total
-  decided-violation count (ADR-0013 §7 secondary signal); halt on stall (ε=0) or the cost ceiling.
-- **Open v1 limit to decide at M3 start:** the **completeness-probe gap** — a spurious/redundant extra
-  part (resolvable, in the BOM, floating passive pins) passes EVERY rule and ESCAPES (NCFR proves
-  soundness, not completeness — ADR-0013 §10). Decide whether it earns a v1 rule (e.g. "no orphan/
-  unconnected part") or stays an accepted limitation. Related: a **pull-up-value** rule (gi-i2c-golden
-  discriminates on presence, not the ~4.7 kΩ value).
-- **Fixture work (M4) unblocks** oled/button/relay (the 3 remaining fixture-blocked reds).
+- **M3 increments 1–2 — DONE (2026-06-21):** discriminating scenario `gi-i2c-golden` promoted (stub 0 /
+  hand-correct 1.0 / controls), then the recommender taught to wire I²C pull-ups → gi-i2c-golden green.
+  Suite mean **0.667** (6/9), **3** decided-violations.
+- **PR decision (operator):** open the PR for increments 1+2 **together** (1 alone adds a deliberately-red
+  scenario; 2 is its fix) so `main` never carries a red-in-isolation commit. Awaiting operator review.
+- **M3 is now catalog-limited:** the 3 remaining reds (oled/button/actuator) are **fixture-blocked** —
+  job-fitness can't pass without OLED/pushbutton/relay fixtures (M4). No further recommender-quality gain
+  is measurable on the current catalog until M4 lands those fixtures (or another satisfiable-today
+  discriminator is authored). Decide: jump to M4 fixtures, or author more current-catalog discriminators.
+- **Open v1 limit:** the **completeness-probe gap** — a spurious/redundant extra part (resolvable, in the
+  BOM, floating passive pins) passes EVERY rule and ESCAPES (NCFR proves soundness, not completeness —
+  ADR-0013 §10) — plus a candidate **pull-up-value** rule (gi-i2c-golden discriminates on pull-up
+  presence, not the ~4.7 kΩ value).
 - **HARD-GATE (human-only):** authoring `evals/`; any `Part`-schema change; provider/live-API; tagging v1.
 
 ## Blockers
