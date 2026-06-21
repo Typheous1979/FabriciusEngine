@@ -19,8 +19,18 @@ eval red surfaces only via the non-blocking nightly.
 to VCC), so it discriminates on pull-up **presence, not value** — the 220Ω fixture satisfies it though real
 I²C pull-ups are ~4.7 kΩ; v1 has no pull-up-value rule (ADR-0013 §10 scope). Candidate for a value rule if
 a richer catalog lands (M4).
+**Oracle hardening (post-NUL-fix, 2026-06-21):** two source files were committed **binary** via embedded
+NUL delimiters (defeating diff-level review through PRs #1–#2); fixed to escaped-NUL source form (now
+line-diffable) and the harness NUL hazard recorded (NOTES/consulting-log.md, inline comments). Then
+`src/evals/checks/structural.ts` was reviewed line by line: **1 correctness bug FIXED** — `netlist-graph`
+now detects a **power/GND short** (a net carrying both a power and GND pin; previously scored satisfied) —
+and **2 accepted v1 limits recorded** (ADR-0013 §10 amendment drafted in
+`NOTES/m2-redesign-contract-diffs.md`): #2 floating non-power/GND pin (a spare pin is legitimate), #3
+spurious BOM part (one-directional `bomCompleteness`). Overclaiming detail strings corrected. **The oracle
+certifies structural well-formedness + power/GND short-freedom — NOT signal-pin net-role correctness or
+BOM-superset-freedom.**
 **Last good tag:** `v0.2.0-m2` (M2). Prior: `v0.1.0-m1` (M1), `v0.0.2-devcontainer`, `v0.0.1-m0`.
-**Gate:** `npm ci`+lint+typecheck+test green; **test 164/164, 21 suites**. (`npm run eval` is RED by
+**Gate:** `npm ci`+lint+typecheck+test green; **test 170/170, 23 suites**. (`npm run eval` is RED by
 design — surfaced only via the non-blocking nightly, never per-push.)
 
 ## Done

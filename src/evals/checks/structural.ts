@@ -76,6 +76,21 @@ export const netlistGraph: Check = (ctx): CheckResult => {
     }
   }
 
+  // Power/GND short: a net carrying both a power-role pin and a GND-role pin shorts the supply to ground
+  // (the floating-pin check below only verifies connectedness, not that the net's role is compatible).
+  for (const net of ctx.netlist.nets) {
+    const powerPins: string[] = [];
+    const gndPins: string[] = [];
+    for (const conn of net.connections) {
+      const role = idx.get(conn.component)?.get(conn.pin);
+      if (role === 'power') powerPins.push(`${conn.component}.${conn.pin}`);
+      else if (role === 'GND') gndPins.push(`${conn.component}.${conn.pin}`);
+    }
+    if (powerPins.length > 0 && gndPins.length > 0) {
+      problems.push(`power/GND short on net ${net.name}: ${powerPins[0]} (power) <-> ${gndPins[0]} (GND)`);
+    }
+  }
+
   for (const c of ctx.netlist.components) {
     for (const p of c.pins) {
       // \u0000 delimiter: a deliberate NUL-byte key separator. Edit ONLY via a tool-generated escape (see NOTES/consulting-log.md) -- typing \u0000 directly is converted to a raw NUL by the harness and silently re-binaries this file.
@@ -86,7 +101,7 @@ export const netlistGraph: Check = (ctx): CheckResult => {
   }
 
   return problems.length === 0
-    ? mk(CHECK_NETLIST_GRAPH, 'satisfied', 'no dangling refs; all power/GND pins connected')
+    ? mk(CHECK_NETLIST_GRAPH, 'satisfied', 'no dangling refs; no floating power/GND pin; no power/GND short')
     : mk(CHECK_NETLIST_GRAPH, 'violated', problems.join('; '));
 };
 
