@@ -1,6 +1,23 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-21 — DEFERRED (validation seam): claim `scope` strings are engineer-readable, not hobbyist-readable
+- **What:** the validation seam (ADR-0014) surfaces each structural claim to the user as
+  `Structural check — <scope>: met | not met | not determined`, where `<scope>` is currently the **raw
+  check `detail` string** — e.g. `D1: R=220Ω ≥ Rmin=65.0Ω`, `no dangling refs; no floating power/GND pin;
+  no power/GND short`, `ESP32-WROOM-32: 3.3V ok; WP7113ID: no supply_voltage; CF14JT220R: no
+  supply_voltage`. Those strings were written for the **eval log** and are now shown to a **hobbyist**.
+- **Why it's a problem (not solved now):** they are engineer-readable but not novice-readable, and some
+  read as a *problem even on a `met` claim* — e.g. `no supply_voltage` (an absent spec, not a fault) on a
+  satisfied `constraint-supply-rail` claim could alarm a beginner. Verdict wording is now honest
+  (`met`/`not met`, header names the structural-only ceiling), but the **scope text itself** is not yet
+  audience-tuned.
+- **Disposition:** **audience-adaptive claim phrasing** is already a *named deferred extension point* in
+  ADR-0014 ("audience-adaptive presentation … off the same claims data"). Deferred to a future increment
+  (likely alongside the hobbyist go/no-go vs. engineer claim-ledger split): map `verifierId` → a short,
+  plain-English scope label for display, keeping the raw `detail` available for the engineer view. Not a
+  v1 blocker; the seam + tier-labeling are the load-bearing parts and are in place.
+
 ## 2026-06-21 — Structural-check triage post-NUL-fix: power/GND short FIXED (#1); #2/#3 accepted v1 limits
 - **Context:** the NUL-byte fix (separate branch, merged via PR #3) restored line-level diffability of
   `src/evals/checks/structural.ts` and `trivial-recommender.ts` — both had been silently committed

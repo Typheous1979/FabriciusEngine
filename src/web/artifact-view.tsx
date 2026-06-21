@@ -9,11 +9,12 @@ export interface ArtifactViewProps {
 }
 
 // Render a claim's status as plain words — never a bare checkmark or the word "validated" (ADR-0014
-// tier-labeling invariant): a green verdict means "passed the structural check we ran", not "this
-// design is correct or safe".
+// tier-labeling invariant). A satisfied claim is "met" (this one structural condition holds — NOT
+// "passed", which a novice reads as endorsement/completeness); a violated claim is "not met" (a
+// structural condition that did not hold — NOT "failed", which over-alarms a hobbyist without context).
 const CLAIM_STATUS_WORD: Record<ValidationClaim['status'], string> = {
-  satisfied: 'passed',
-  violated: 'failed',
+  satisfied: 'met',
+  violated: 'not met',
   unknown: 'not determined',
 };
 
@@ -49,7 +50,7 @@ export function ArtifactView({ result }: ArtifactViewProps) {
       </p>
 
       <section aria-label="validation claims">
-        <h3>Checks run</h3>
+        <h3>Structural wiring checks (not a safety review)</h3>
         <p>
           <small>
             These are <strong>structural checks only</strong> — not an electrical-correctness or safety
