@@ -1,0 +1,34 @@
+{
+  "id": "sl-heldout",
+  "archetype": "sensor-logger",
+  "requirements": {
+    "projectType": "sensor-logger",
+    "mcu": {
+      "family": "esp32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "usb"
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "temperature"
+    ],
+    "constraints": []
+  },
+  "expectRules": [
+    "parts-resolvable",
+    "bom-completeness",
+    "netlist-graph",
+    "job-fitness",
+    "constraint-supply-rail"
+  ]
+}

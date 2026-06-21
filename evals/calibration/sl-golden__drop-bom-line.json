@@ -1,0 +1,131 @@
+{
+  "id": "sl-golden__drop-bom-line",
+  "label": "bad",
+  "mutationOf": "sl-golden",
+  "targetCheckId": "bom-completeness",
+  "requirements": {
+    "projectType": "sensor-logger",
+    "mcu": {
+      "family": "esp32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "usb"
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "temperature",
+      "humidity"
+    ],
+    "constraints": []
+  },
+  "bom": {
+    "lines": [
+      {
+        "mpn": "DHT22",
+        "provider": "fixture",
+        "quantity": 1,
+        "role": "temperature sensor"
+      }
+    ]
+  },
+  "netlist": {
+    "components": [
+      {
+        "ref": "U1",
+        "kind": "mcu",
+        "mpn": "ESP32-WROOM-32",
+        "provider": "fixture",
+        "pins": [
+          {
+            "id": "VCC",
+            "name": "VCC",
+            "role": "power"
+          },
+          {
+            "id": "GND",
+            "name": "GND",
+            "role": "GND"
+          },
+          {
+            "id": "GPIO1",
+            "name": "GPIO1",
+            "role": "GPIO"
+          }
+        ]
+      },
+      {
+        "ref": "U2",
+        "kind": "sensor",
+        "mpn": "DHT22",
+        "provider": "fixture",
+        "pins": [
+          {
+            "id": "VCC",
+            "name": "VCC",
+            "role": "power"
+          },
+          {
+            "id": "GND",
+            "name": "GND",
+            "role": "GND"
+          },
+          {
+            "id": "DATA",
+            "name": "DATA",
+            "role": "signal"
+          }
+        ]
+      }
+    ],
+    "nets": [
+      {
+        "name": "VCC",
+        "connections": [
+          {
+            "component": "U1",
+            "pin": "VCC"
+          },
+          {
+            "component": "U2",
+            "pin": "VCC"
+          }
+        ]
+      },
+      {
+        "name": "U2_DATA",
+        "connections": [
+          {
+            "component": "U1",
+            "pin": "GPIO1"
+          },
+          {
+            "component": "U2",
+            "pin": "DATA"
+          }
+        ]
+      },
+      {
+        "name": "GND",
+        "connections": [
+          {
+            "component": "U1",
+            "pin": "GND"
+          },
+          {
+            "component": "U2",
+            "pin": "GND"
+          }
+        ]
+      }
+    ]
+  }
+}

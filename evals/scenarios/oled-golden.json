@@ -1,0 +1,36 @@
+{
+  "id": "oled-golden",
+  "archetype": "i2c-oled",
+  "requirements": {
+    "projectType": "indicator-display",
+    "mcu": {
+      "family": "esp32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "usb"
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 1,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "display-oled"
+    ],
+    "constraints": []
+  },
+  "smoke": true,
+  "expectRules": [
+    "parts-resolvable",
+    "bom-completeness",
+    "netlist-graph",
+    "job-fitness",
+    "pullup-present",
+    "constraint-supply-rail"
+  ]
+}
