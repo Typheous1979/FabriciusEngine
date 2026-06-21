@@ -49,5 +49,31 @@ For v1 the oracle is **deterministic only**:
 - **NCFR proves rule soundness, not completeness** — the mutator is derived from the rules, so it can
   read 100% while the rule set misses defect classes the plain-English review (auditing what exists, not
   what is absent) also cannot surface. This is the redesign's load-bearing risk, accepted for v1.
+
+### §10 — structural-check coverage triage (2026-06-21)
+After the NUL-byte fix restored line-level diffability of `src/evals/checks/structural.ts` (it had been
+silently committed as binary, defeating diff-level review through PRs #1–#2), the structural checks were
+reviewed line by line. Three coverage points were found and triaged. **Stated plainly so "green" is not
+read as more than it means: the `netlist-graph` rule certifies structural well-formedness + power/GND
+short-freedom — NOT net-role correctness of signal pins, nor BOM-superset-freedom.**
+
+1. **Power/GND short — FIXED (closed, not a limit).** `netlistGraph` now flags a net carrying both a
+   `power`-role pin and a `GND`-role pin as `violated` ("power/GND short on net …"). This was a genuine
+   correctness bug: a VCC↔GND short previously scored `satisfied`, because the floating-pin check verified
+   only that power/GND pins were connected to *some* net, never that the net's role was compatible.
+   Guarded by `tests/netlist-power-short.test.ts`.
+2. **Floating non-power/GND pin — ACCEPTED v1 LIMIT (deliberate scope).** `netlistGraph` intentionally
+   does NOT flag a declared `GPIO`/`signal` pin that is in no net: an unused/spare pin is legitimate, so
+   flagging it would false-positive on correct designs. The floating-pin check is scoped to `power`/`GND`
+   pins by design — not a gap to fix.
+3. **Spurious BOM part — ACCEPTED v1 LIMIT (deferred).** `bomCompleteness` is intentionally one-directional
+   (netlist→BOM): every netlist part must appear in the BOM, but a phantom BOM line used by no netlist
+   component is not flagged. Low-harm (waste, not danger), and the same completeness-probe gap this §10
+   already names. Deferred, not a v1 fix.
+
+These three were found by line-level review of `structural.ts` only after the NUL fix restored
+diffability; #1 was a genuine correctness bug (now fixed), #2 and #3 are accepted v1 scope. The
+`netlist-graph` satisfied detail string was corrected to "no dangling refs; no floating power/GND pin;
+no power/GND short" so the rule's own output stops overclaiming.
 - The judge implementation is removed from the tree; ADR-0007 is retained (superseded-for-v1) as the
   architecture record, recoverable from git for the post-v1 milestone.
