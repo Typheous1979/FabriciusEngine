@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { runRules, applicableRuleIds, RULES, makeCheckContext } from '../src/evals/checks';
+import { runRules, applicableRuleIds, RULES, makeCheckContext } from '../src/checks';
 import { scoreSuite, scoreScenario } from '../src/evals/scoring';
 import { applyRequirementsDefaults } from '../src/shared/models';
 import type { Requirements, Netlist, Part, CheckContext, ScenarioOutcome } from '../src/evals';

@@ -4,8 +4,8 @@
 // GND net) and the I2C pull-up topology (VCC net = power pin + passive resistor pins) must stay clean.
 
 import { describe, it, expect } from 'vitest';
-import { netlistGraph } from '../src/evals/checks/structural';
-import { makeCheckContext } from '../src/evals/checks/context';
+import { netlistGraph } from '../src/checks/structural';
+import { makeCheckContext } from '../src/checks/context';
 import { applyRequirementsDefaults } from '../src/shared/models/requirements';
 import type { Netlist } from '../src/shared/models/netlist';
 

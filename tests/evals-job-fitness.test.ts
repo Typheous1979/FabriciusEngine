@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { jobFitness, makeCheckContext, CHECK_REGISTRY } from '../src/evals/checks';
+import { jobFitness, makeCheckContext, CHECK_REGISTRY } from '../src/checks';
 import { applyRequirementsDefaults } from '../src/shared/models';
-import type { Part, FunctionTag, BillOfMaterials, CheckContext } from '../src/evals/checks';
+import type { Part, FunctionTag, BillOfMaterials, CheckContext } from '../src/checks';
 
 // M2 oracle redesign, increment 2: the job-fitness rule. For each requested function tag that maps to a
 // discrete part category, the BOM must contain a part of an allowed category. Quantifies over TAGS only

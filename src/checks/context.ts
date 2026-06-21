@@ -3,10 +3,10 @@
 // caller awaits the provider once, builds the mpn -> Part map, and passes it here. The io/ layer
 // (increment 6) will assemble this from the provider; for now tests/callers build the map directly.
 
-import type { Requirements } from '../../shared/models/requirements';
-import type { BillOfMaterials } from '../../shared/models/bom';
-import type { Netlist } from '../../shared/models/netlist';
-import type { Part } from '../../shared/models/part';
+import type { Requirements } from '../shared/models/requirements';
+import type { BillOfMaterials } from '../shared/models/bom';
+import type { Netlist } from '../shared/models/netlist';
+import type { Part } from '../shared/models/part';
 import type { CheckContext } from './types';
 
 export interface CheckContextInput {

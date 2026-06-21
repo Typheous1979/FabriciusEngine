@@ -8,8 +8,8 @@ import type { ComponentSearchProvider } from '../../modules/search/component-sea
 import type { Part } from '../../shared/models/part';
 import type { BillOfMaterials } from '../../shared/models/bom';
 import type { Netlist } from '../../shared/models/netlist';
-import { makeCheckContext } from '../checks/context';
-import { runRules } from '../checks/rule';
+import { makeCheckContext } from '../../checks/context';
+import { runRules } from '../../checks/rule';
 import { scoreScenario } from '../scoring/scenario-score';
 import {
   computeMetrics,

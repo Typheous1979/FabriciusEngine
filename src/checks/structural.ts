@@ -5,7 +5,7 @@
 // fourth, led-series-resistor, is the canonical topology rule whose negative control (a missing
 // current-limiting resistor) the M2 calibration set will exercise.
 
-import type { PinRole, Netlist } from '../../shared/models/netlist';
+import type { PinRole, Netlist } from '../shared/models/netlist';
 import type { Check, CheckResult, CheckStatus } from './types';
 
 export const CHECK_PARTS_RESOLVABLE = 'parts-resolvable';

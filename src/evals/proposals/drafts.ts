@@ -14,9 +14,9 @@ import type { Requirements, IoCounts } from '../../shared/models/requirements';
 import type { Part } from '../../shared/models/part';
 import type { BillOfMaterials } from '../../shared/models/bom';
 import type { Netlist } from '../../shared/models/netlist';
-import { makeCheckContext } from '../checks/context';
-import { ALL_CHECKS, runChecks } from '../checks/registry';
-import { applicableRuleIds } from '../checks/rule';
+import { makeCheckContext } from '../../checks/context';
+import { ALL_CHECKS, runChecks } from '../../checks/registry';
+import { applicableRuleIds } from '../../checks/rule';
 import { MUTATIONS, type GoodArtifact } from '../mutator/mutators';
 import type { ScenarioDraft, RuleStatementDraft, NegativeControlDraft, ProposalBundle } from './draft-types';
 

@@ -5,9 +5,9 @@
 // (Adafruit/SparkFun I²C guides). The human attaches the verified citation when either graduates into
 // a judge rubric assertion; here they are mechanical rules.
 
-import type { NetlistComponent } from '../../shared/models/netlist';
-import type { Part } from '../../shared/models/part';
-import { numericAttr, findAttribute } from '../attr/attribute-access';
+import type { NetlistComponent } from '../shared/models/netlist';
+import type { Part } from '../shared/models/part';
+import { numericAttr, findAttribute } from './attr/attribute-access';
 import { toAmps, toOhms } from './units';
 import { mk } from './result';
 import type { Check, CheckContext, CheckResult } from './types';

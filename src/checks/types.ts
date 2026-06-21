@@ -7,10 +7,10 @@
 // Structural checks (increment 2) are always decidable -> they never return `unknown`. Data-dependent
 // constraint checks (increment 3) return `unknown` exactly where the sparse catalog lacks the spec.
 
-import type { Requirements } from '../../shared/models/requirements';
-import type { BillOfMaterials } from '../../shared/models/bom';
-import type { Netlist } from '../../shared/models/netlist';
-import type { Part } from '../../shared/models/part';
+import type { Requirements } from '../shared/models/requirements';
+import type { BillOfMaterials } from '../shared/models/bom';
+import type { Netlist } from '../shared/models/netlist';
+import type { Part } from '../shared/models/part';
 
 export type CheckStatus = 'satisfied' | 'violated' | 'unknown';
 
