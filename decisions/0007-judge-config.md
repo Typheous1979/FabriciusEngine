@@ -1,5 +1,11 @@
 # ADR-0007: LLM-judge configuration
-Status: Accepted (2026-06-15)
+
+> ⚠️ **DO NOT IMPLEMENT IN V1 — superseded by ADR-0013, retained as post-v1 reference only.**
+> The LLM-judge tier is CUT from v1 (ADR-0013). The N=5 / temp-0.4 / variance config in the body below
+> is **NOT live guidance** and must not be built into v1; it is kept solely as the architecture record
+> for a future post-v1 appropriateness milestone.
+
+Status: Accepted (2026-06-15); Superseded for v1 by ADR-0013.
 
 ## Context
 A "temp 0 + N-sample voting" judge config is self-contradictory: at temperature 0 the samples are

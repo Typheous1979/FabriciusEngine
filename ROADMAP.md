@@ -25,15 +25,17 @@ conversation tested on frozen transcripts (extraction, state transitions, termin
 e2e test. No quality claims.
 
 ## M2 — The oracle (eval harness)
-Decomposed deterministic-first scoring + minimized LLM-judge; three scenario sets by archetype coverage;
-judge per ADR-0007; calibration set includes deliberately-broken negative controls.
-**Accept:** runs in CI per cadence (smoke per-push, full nightly/on-demand); deterministic sub-checks
-crisp; judge precision/recall ≥ targets on the calibration set including negative controls; recommender
-NOT required to pass yet (gate wired, not green).
+**Deterministic rules only (ADR-0013); no LLM-judge in v1.** ~10 fixed rules (graph/topology + decidable
+physics + requirement checks + job-fitness); scenario sets by archetype coverage; calibration set =
+known-good positives + mutation-derived negative controls (targeted + non-targeted).
+**Accept:** runs in CI per cadence (smoke per-push, full nightly/on-demand); rules crisp; the rule
+statements ratified once in plain English; **NCFR = 1 on targeted controls AND every known-good positive
+passes** (non-targeted controls ≥ target); recommender NOT required to pass yet (gate wired, not green).
 
 ## M3 — Recommender to threshold (semantic; bulk of loop-weeks)
-Iterate until the golden set passes. Halt on stall (ADR-0009) or the cost ceiling.
-**Accept:** full eval ≥ threshold; all deterministic sub-checks green on golden set; held-out
+Iterate until the golden set passes. Halt on stall (ADR-0009; ε = 0 under the temp-0 deterministic
+oracle) or the cost ceiling.
+**Accept:** full eval ≥ threshold; all deterministic **rules** green on golden set; held-out
 generalization set ≥ threshold AND within margin X (ADR-0008); per-recommendation cost within budget.
 
 ## M4 — Search realism + adapter hardening (deterministic)
