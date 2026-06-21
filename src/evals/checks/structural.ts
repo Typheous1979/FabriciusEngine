@@ -101,7 +101,7 @@ export const netlistGraph: Check = (ctx): CheckResult => {
   }
 
   return problems.length === 0
-    ? mk(CHECK_NETLIST_GRAPH, 'satisfied', 'no dangling refs; all power/GND pins connected')
+    ? mk(CHECK_NETLIST_GRAPH, 'satisfied', 'no dangling refs; no floating power/GND pin; no power/GND short')
     : mk(CHECK_NETLIST_GRAPH, 'violated', problems.join('; '));
 };
 

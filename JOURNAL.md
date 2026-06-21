@@ -1,6 +1,38 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-21 — Structural-check triage post-NUL-fix: power/GND short FIXED (#1); #2/#3 accepted v1 limits
+- **Context:** the NUL-byte fix (separate branch, merged via PR #3) restored line-level diffability of
+  `src/evals/checks/structural.ts` and `trivial-recommender.ts` — both had been silently committed
+  **binary** via embedded NUL key-delimiters, defeating diff-review through PRs #1–#2. With structural.ts
+  readable, a line-by-line review surfaced three coverage points; this increment triages them.
+- **#1 — power/GND short — FIXED (genuine correctness bug).** `netlistGraph` scored a design with a
+  `power` pin and a `GND` pin on the SAME net (a VCC-to-GND short) as `satisfied` — the floating-pin check
+  only verified power/GND pins were connected to *some* net, never that the net's role was compatible.
+  Added a short-check: a net carrying both a power-role AND a GND-role pin is now `violated`
+  ("power/GND short on net …"). Failing-test-first `tests/netlist-power-short.test.ts` (RED→GREEN); the
+  new loop is separate from the delimiter lines, so no NUL escape was retyped.
+- **#2 — floating non-power/GND pin — ACCEPTED v1 LIMIT.** `netlistGraph` deliberately does NOT flag a
+  declared GPIO/signal pin that is in no net (a spare/unused pin is legitimate; flagging would
+  false-positive on correct designs). Scoped to power/GND pins by design.
+- **#3 — spurious BOM part — ACCEPTED v1 LIMIT (deferred).** `bomCompleteness` is one-directional
+  (netlist→BOM); a phantom BOM line used by no component is low-harm (waste, not danger) — the existing
+  ADR-0013 §10 completeness-probe gap.
+- **De-overclaiming:** the `netlist-graph` satisfied detail string now reads "no dangling refs; no
+  floating power/GND pin; no power/GND short" (was "all power/GND pins connected", which implied more than
+  it checks). `bomCompleteness`'s "every netlist part is in the BOM" is accurate (one-directional) and
+  left as-is. **The oracle certifies structural well-formedness + power/GND short-freedom — NOT signal-pin
+  net-role correctness or BOM-superset-freedom.**
+- **Contract:** the ADR-0013 §10 amendment (#1 fixed / #2–#3 accepted) is DRAFTED as a REPLACE/WITH block
+  in `NOTES/m2-redesign-contract-diffs.md` (decisions/0013 is write-locked; operator commits).
+- **Meta (recorded honestly):** updating PROGRESS.md re-introduced a single NUL byte when the escape was
+  typed into the doc — the exact hazard, in the triage doc itself — caught by a NUL-count check and
+  stripped via perl. Reinforces the standing rule (NOTES/consulting-log.md): never type the escape into
+  any tool input.
+- **Gate:** `npm ci`+lint+typecheck+test green; **170/170, 23 suites**; `npm run eval` unchanged (suite
+  mean 0.667, 3 violations, all 6 passing scenarios still 1.0 incl. gi-i2c-golden — the I²C pull-up
+  topology is not misread as a short). No raw NUL in src/. Branch `fix/netlist-power-net-role`; not tagged.
+
 ## 2026-06-21 — M3 increment 2: recommender wires I²C pull-ups; gi-i2c-golden goes green (mean 0.556→0.667)
 - **M3 increment 2 COMPLETE (recommender code in `src/`, no `evals/` touched — no lock involved).** Taught
   `TrivialRecommender` to wire I²C bus pull-ups: when `req.io.i2c > 0` and an MCU is present, it selects 2
