@@ -1,15 +1,14 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
-**Current milestone:** M2 (eval harness) — **ENGINE COMPLETE: all loop increments 1–9 built and
-gate-green.** The loop built the entire harness engine in `src/evals/` (typed-attr accessors → checks
-framework + 4 structural + data-dependent trichotomy checks → scoring core → MockJudgeClient + N=5
-aggregation → io/ loaders reading `evals/` only + empty-oracle bootstrap + wired `eval:*` scripts →
-calibration metrics → negative-control mutator + env-gated PinnedJudgeClient skeleton → proposal staging
-+ loop-drafted citation-bearing proposals in `eval-proposals/`). **STOPPED — the remaining M2 work is
-HUMAN-GATED** (citation verification → promotion into locked `evals/` → judge pin → calibration sign-off
-→ `evals/thresholds.json`), which is what turns the "wired, not green" gate green. M1 remains tagged
-`v0.1.0-m1`.
+**Current milestone:** M2 (eval harness) — **ORACLE REDESIGN underway** (approved 2026-06-21:
+deterministic-only, rules-as-the-unit; judge cut from v1; plan at
+`~/.claude/plans/plan-mode-draft-crispy-rose.md`). The first M2 build (increments 1–9, judge-based) is
+done and tagged-able in history; the redesign now restructures it. **Redesign increments 1–3 DONE +
+gate-green** (controlled vocabularies + job-fitness rule + DS18B20 fixture/`wrong-category` control).
+**PAUSED before redesign increment 4 (DELETE the judge)** — that change makes the write-locked SPEC §5 /
+`evals/README.md` / ADR-0007 factually wrong about the code, so it must be sequenced with the operator's
+contract diffs (plan §5). M1 remains tagged `v0.1.0-m1`.
 **Last good tag:** `v0.1.0-m1` (M1). Prior: `v0.0.2-devcontainer`, `v0.0.1-m0` (M0, rollback drill passed).
 **Gate:** green at every increment (`npm ci`+lint+typecheck+test), now **test 141/141, 17 suites**; the
 three `eval:*` scripts run and exit 0 (empty-oracle: gate wired, not green — even with 39 drafts staged).
@@ -113,36 +112,37 @@ three `eval:*` scripts run and exit 0 (empty-oracle: gate wired, not green — e
   still empty-oracle + exit 0 with 39 drafts present. Gate green; test **141/141, 17 suites**.
 
 ## In progress
-- **None — the M2 loop-buildable engine (increments 1–9) is COMPLETE and gate-green.** What remains is
-  HUMAN-GATED oracle-authoring + calibration (below), which the loop cannot and must not do.
+- **M2 ORACLE REDESIGN (approved 2026-06-21; plan `~/.claude/plans/plan-mode-draft-crispy-rose.md`):
+  deterministic-only, rules-as-the-unit, judge cut from v1.** The first M2 build (increments 1–9,
+  judge-based) is in git history; the redesign restructures it. **Additive core DONE + gate-green:**
+  - **R1** (`1c185d3`) controlled vocabularies — `PartCategory` enum + `CATEGORY_TO_ENUM` (exact-match,
+    **build-time coverage invariant**) + `FUNCTION_ALLOWED_CATEGORIES` (many-to-many).
+  - **R2** (`11e1428`) `job-fitness` rule — per requested function tag, ≥1 BOM part of an allowed
+    category; quantifies over tags only (support parts never trip); always-decidable via the invariant.
+  - **R3** (`99645be`) DS18B20 temperature-only fixture + `wrong-category` mutation → its control trips
+    job-fitness while staying resolvable (clean category mismatch). Test **161/161, 19 suites**.
+- **PAUSED before redesign increment 4 (DELETE the judge).** Deleting `judge/*` + `judgeMean` threading +
+  rubric loaders makes the write-locked SPEC §5 / `evals/README.md` / ADR-0007 factually wrong about the
+  code → must be sequenced with the operator's contract diffs (plan §5). Awaiting operator: commit the
+  contract diffs, or confirm "delete now, diffs after".
 
-## Next (M2 — HUMAN-GATED work only; the loop is done until M3)
-**Read the plan first:** `~/.claude/plans/plan-mode-draft-crispy-rose.md` (full architecture + rationale).
-- **Architecture:** the loop builds the runner ENGINE in `src/evals/` (deterministic checks + a mock
-  judge; gate-green; synthetic in-test fixtures). The human authors oracle DATA in the write-locked
-  `evals/`. The runner reads source-of-truth **only from `evals/`** and **never from `eval-proposals/`**
-  (loop stages drafts there; a test asserts the runner ignores it). No live judge in CI, ever; the
-  empty-`evals/` bootstrap keeps CI green before authoring ("gate wired, not green").
-- **Decisions (resolved 2026-06-20):** (1) budget = honest `unknown`, **no Part-schema change**;
-  (2) loop adds minimal synthetic shape-replica fixtures for archetypes 3–5, full realism stays M4;
-  (3) archetypes + corpus ratified; (4) judge model deferred to calibration, human-pinned **from a
-  different model family than the maker**, never in CI; (5) `eval-proposals/` staging confirmed, lock
-  **not** broadened to `eval*`; (6) firm checkpoint after the deterministic core.
-- **Loop increments 1–9: DONE** (see the Done section). The engine is complete; the loop has no further
-  M2 work until M3.
-- **Human oracle-authoring (HARD-GATE, the work that turns the wired gate green):**
-  1. **Verify citations** — for each draft in `eval-proposals/rubrics/`, open the cited `url` at its
-     `locator` and confirm it states the `claim` (a reading task; prefer the quantitative ones). 13
-     assertions across 6 archetypes await verification.
-  2. **Promote** approved scenarios/rubrics/negative-controls from `eval-proposals/` into the write-locked
-     `evals/{scenarios,rubrics,calibration}/` (the loop cannot write `evals/`; promotion is your commit).
-     Each rubric assertion's runtime shape `{id, statement, citationRef}` is pre-derived in the draft.
-  3. **Pin the judge** (model+version, different family than the maker) and run `eval:calibrate` with
-     `FABRICIUS_ENABLE_PINNED_JUDGE=1` in a human session; record precision/recall + ε; set
-     `evals/thresholds.json` (calibration sign-off). Targets per ROADMAP M2 accept criteria.
-- **Then M2 is "wired AND green"** and M3 (recommender iteration) can begin under the autonomy envelope.
-- **HARD-GATE (human-only) throughout:** authoring `evals/`, judge-calibration sign-off, provider/
-  live-API, any `Part`-schema change.
+## Next (M2 redesign — operator contract diffs, then loop increments 4–7)
+**Read the plan:** `~/.claude/plans/plan-mode-draft-crispy-rose.md` (full revised design + §5 diffs).
+- **Operator (HARD-GATE) — the contract diffs (plan §5):** new `decisions/0013` (deterministic-only v1
+  oracle + ε redefinition); amend ADR-0004 (deterministic-only), ADR-0007 (superseded-for-v1), ADR-0009
+  (**ε = 0** / suite quantum `1/N_scenarios`; jitter rationale removed), ADR-0008 (re-tune X vs
+  `1/N_archetype`); SPEC §5/§6; `evals/README.md`; ROADMAP M2/M3 accept.
+- **Loop increments 4–7 (after/with the diffs):** **4** DELETE the judge (`scoreScenario`
+  deterministic-only; remove judge from run-eval/run-calibration; delete `src/evals/judge/*` +
+  `judgeMean` + `loadRubrics`/rubric plumbing + judge tests; new CI-safety test: no judge in the v1
+  path). **5** Applicability — `applies(ctx)` per rule + optional `expectRules`; scoring excludes N/A.
+  **6** Non-targeted negative controls (completeness probe) + drop `constraint-form-factor`/
+  `constraint-budget` → "not evaluated" notes. **7** Regenerate `eval-proposals/` (scenarios +
+  applicable-rule lists + controls; no cited rubrics).
+- **Then:** one-time plain-English rule-statement ratification (operator); author golden/held-out
+  scenarios into locked `evals/`; set deterministic thresholds → M2 "wired AND green".
+- **HARD-GATE (human-only):** committing the contract diffs; authoring `evals/`; rule-statement
+  ratification; any `Part`-schema change.
 
 ## Blockers
 - None. (Resolved: Node toolchain was absent from the automation shell; Node 24 LTS now installed and pinned.)

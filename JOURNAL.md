@@ -1,6 +1,39 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-21 — M2 ORACLE REDESIGN: additive core (R1–R3) built; PAUSED before deleting the judge
+- **Plan APPROVED (2026-06-21)** with three operator corrections, all folded into the plan
+  (`~/.claude/plans/plan-mode-draft-crispy-rose.md`): deterministic-only oracle, **rules-as-the-unit**,
+  **LLM-judge cut from v1**, **+ a job-fitness rule**. Integrity stays NCFR-via-mutator (soundness) +
+  non-targeted controls (completeness probe); the only human gate becomes a one-time plain-English review
+  of the ~10 rule statements. An adversarial Plan-agent review surfaced the load-bearing risk (NCFR
+  proves soundness, not completeness — the mutator is derived from the rules) — recorded in §10.
+- **Operator corrections (CHANGE 1–3, applied):** (1) scenario scores are **binary {0,1.0}** (unknown
+  excluded + any violation hard-caps), so the suite quantum is `1/N_scenarios`, **ε = 0** under a temp-0
+  recommender (no jitter); all-unknown scenario → `null`, excluded from the suite mean. (2) a **build-time
+  invariant** (every fixture `Part.category` mapped, else build failure) makes job-fitness genuinely
+  always-decidable — no unmapped-category false-fail. (3) **DELETE** the judge (not quarantine); keep
+  ADR-0007 superseded-for-v1; recoverable from git.
+- **Additive redesign increments (each: failing→passing tests, full gate green, own commit):**
+  - **R1 (`1c185d3`)** controlled vocabularies (`checks/part-category.ts`) — `PartCategory` enum +
+    exact-match `CATEGORY_TO_ENUM` + many-to-many `FUNCTION_ALLOWED_CATEGORIES`; build-time coverage
+    invariant; `FUNCTION_TAGS` confirmed a closed literal-union enum (not a `string` alias).
+  - **R2 (`11e1428`)** `job-fitness` rule — per requested function tag, ≥1 BOM part of an allowed
+    category; quantifies over **tags only** (support parts never trip); exact enum lookup, frozen at
+    category-presence; always-decidable. Registered (new `FITNESS_CHECKS`).
+  - **R3 (`99645be`)** synthetic temperature-only fixture **DS18B20** (decision-2) + `wrong-category`
+    mutation (DHT22 temp+humidity → DS18B20 temperature-only): the control trips job-fitness while
+    staying resolvable/structurally sound — a clean single-target category mismatch (both control halves
+    satisfied: known-good passes, mutant caught).
+- **Gate:** `npm ci`+lint+typecheck+test green at every increment; **test 161/161, 19 suites** (+20 over
+  the prior 141). Typecheck caught a missing `FunctionTag` re-export; fixed. No new dependencies. The new
+  DS18B20 fixture left search/recommender behavior unchanged (DHT22 stays first for `temperature`).
+- **STOP — PAUSED before redesign increment 4 (DELETE the judge).** That change makes the write-locked
+  SPEC §5 / `evals/README.md` / ADR-0007 factually wrong about the code, so it must be sequenced with the
+  operator's contract diffs (plan §5) — I won't unilaterally create a code↔contract divergence on locked
+  files. Handing back: commit the contract diffs (or confirm "delete now, diffs after"), then I continue
+  with increments 4–7. No `evals/` authoring, no provider/live-API, no `Part`-schema change this session.
+
 ## 2026-06-20 — M2 increment 9: proposal staging + loop-drafted citation proposals → ENGINE COMPLETE
 - **Increment 9 (`7fe311f`):** `src/evals/proposals/` — the proposal-staging mechanism + the loop's
   first drafts for the ratified archetypes.
