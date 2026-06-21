@@ -1,6 +1,41 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-21 — M2 redesign increments 4–7: judge DELETED; deterministic-only oracle COMPLETE
+- **Pre-deletion gate (operator-required grep):** the M3 false-stall forward-note had not landed →
+  STOPPED, drafted it (ADR-0013 §7: binary scores hide within-scenario progress, so M3 stall-detection
+  uses a continuous secondary signal = total decided-violation count; the gate stays binary) + an
+  ADR-0007 "DO NOT IMPLEMENT IN V1" banner. Both folded into `NOTES/m2-redesign-contract-diffs.md`
+  (`1a42c0c`). Operator then directed the deletion explicitly (code leads contract; the write-locked
+  diffs land separately — they are NOT yet committed, so SPEC/evals-README/ADR-0007 temporarily describe
+  the deleted judge, by operator choice).
+- **Increment 4 (`1f6c0ab`) — DELETE the judge.** `scoreScenario` deterministic-only → score is BINARY
+  {0, 1.0} (unknown excluded; any violation hard-caps); the per-scenario `violated` count is kept as the
+  M3 secondary signal. Removed judge from run-eval/run-calibration; deleted `src/evals/judge/*`,
+  `judgeMean` threading, `loadRubrics`, `CalibrationItem.rubric`, the `Rubric` type, and the two judge
+  tests. NEW `tests/evals-no-judge.test.ts` (CI-safety, replacing `judgeModel === 'mock'`): judge dir
+  absent, no judge in the public surface, no v1 file imports judge / threads judgeMean.
+- **Increment 5 (`06845df`) — rule applicability.** `checks/rule.ts`: RULE = check + `applies(ctx)`;
+  `runRules(ctx)` runs ONLY applicable rules, so N/A is excluded from the denominator (not a vacuous
+  "satisfied"). Universal rules always apply; conditional rules on a feature (LED, I²C, mapped function
+  tag, requested constraint). `Scenario.expectRules` (optional drift check). `SuiteScore.totalViolations`
+  = the M3 secondary signal.
+- **Increment 6 (`fbbfc4b`) — completeness probe + drop perpetual-unknown rules.** `nonTargetedControls`
+  (a spurious-part defect that ESCAPES every rule = an honest coverage gap, + a caught breakage) +
+  `completenessFrom` (caught/escaped/escapedIds) — probes rule-set COMPLETENESS, where targeted NCFR only
+  proves soundness. Dropped `constraint-form-factor`/`constraint-budget` from the scored RULES
+  (`NOT_EVALUATED_RULE_IDS`; surfaced in the report).
+- **Increment 7 (`aebdb14`) — regenerate proposals.** Rules-based: `rules.json` (11 plain-English rule
+  statements + optional citations on 4), scenarios with `expectRules`, self-validated controls (mutation
+  must CAUSE the violation — drops no-op controls for not-yet-satisfiable archetypes). No cited rubrics.
+  Regenerated `eval-proposals/` (34 files) + rules-based README.
+- **Gate:** `npm ci`+lint+typecheck+test green at every increment; **test 162/162, 20 suites**;
+  `eval:smoke` empty-oracle + exit 0 with no judge and 34 drafts present. No new dependencies.
+- **DETERMINISTIC-ONLY v1 ORACLE COMPLETE (redesign R1–R3 + 4–7).** Remaining work is HUMAN-GATED:
+  commit the contract diffs (`NOTES/m2-redesign-contract-diffs.md`); ratify the rule statements; promote
+  scenarios/controls into locked `evals/`; set `evals/thresholds.json`. No `evals/` authoring, provider/
+  live-API, or `Part`-schema change by the loop.
+
 ## 2026-06-21 — M2 ORACLE REDESIGN: additive core (R1–R3) built; PAUSED before deleting the judge
 - **Plan APPROVED (2026-06-21)** with three operator corrections, all folded into the plan
   (`~/.claude/plans/plan-mode-draft-crispy-rose.md`): deterministic-only oracle, **rules-as-the-unit**,
