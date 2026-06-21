@@ -68,3 +68,26 @@ data* and calibration sign-off.
   react, react-dom) = 0 vulnerabilities. None of the advisories is reachable in our flow (no Vitest UI
   server, no Vite dev server, Linux container). Deferred to a maintenance increment, not silenced. See
   PROGRESS.md "Known issues / deferred".
+
+## 2026-06-21 — Harness NUL-conversion hazard (root cause of the binary-source incident)
+- **The harness converts the escape \u0000 (and other NUL-producing escapes, e.g. \x00) in Write / Edit /
+  Bash tool inputs into a raw NUL byte (0x00).** Typing \u0000 directly anywhere in a tool input writes a
+  literal NUL, not the six-character escape text. Observed repeatedly this session (Write of a test file,
+  a heredoc, and a commit message all gained raw NULs from a typed \u0000).
+- **Impact (the incident this caused):** raw NUL bytes were embedded as composite-key delimiters in
+  `src/evals/checks/structural.ts` (netlistGraph connectivity) and
+  `src/modules/recommend/trivial-recommender.ts` (BOM aggregation, ~line 215) at authoring time. A raw NUL
+  makes git classify the file as **binary**, so **line-level review was disabled** — the oracle's
+  connectivity check (PR #1 / M2) and the recommender's I2C logic (PR #2 / M3 inc 2) were both approved
+  from summaries and tables, never from a line diff.
+- **Correct technique (keep \u0000 out of tool inputs):** emit it via tooling. `perl -i -pe 's/\x00/\u0000/g'`
+  with the replacement written using a doubled backslash so perl outputs the six-char escape, not a NUL.
+  For new text, put an ASCII placeholder in Write/Edit, then perl-substitute the placeholder to \u0000.
+  **Never type \u0000 / \x00 directly into Write, Edit, or a Bash command string.**
+- **Why a green suite did NOT catch it:** an earlier "fix" used `tr -d` to DELETE the NULs instead of
+  escaping them. It passed all 164 tests yet introduced a silent key-collision regression — without the
+  delimiter, 'R1'+'23' and 'R12'+'3' both key to 'R123', masking a floating power pin in netlistGraph or
+  merging BOM lines. The suite was green AND wrong. `tests/composite-key-delimiter.test.ts` now guards
+  this: it drives the real netlistGraph with a colliding pair and FAILS on a delimiter-deleted source.
+- **Standing rule:** any edit to a composite-key delimiter site must use the perl/placeholder technique and
+  end with `grep -rlP '\x00' src/` empty (no raw NUL). The three sites carry an inline comment pointing here.
