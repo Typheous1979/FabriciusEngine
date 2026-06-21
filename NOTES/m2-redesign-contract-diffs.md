@@ -39,10 +39,22 @@ For v1 the oracle is **deterministic only**:
    new rule when added) — no EE expertise, no per-scenario work.
 6. **ε is redefined** (see ADR-0009): the recommender is pinned to temp 0 for eval runs, so eval scoring
    is fully deterministic; ε = 0 (or a tiny guard strictly < the suite quantum `1/N_scenarios`).
+7. **M3 stall-detection uses a continuous SECONDARY signal (forward-note).** Because v1 scenario scores
+   are binary {0, 1.0} (any-violation hard-caps), a recommender that reduces violations *within* a
+   scenario (e.g. 3 → 1 decided-violations) produces **zero** suite-score delta — the scenario stays at 0
+   until the *last* violation clears. The binary gate score is therefore **blind to within-scenario
+   progress** and would trigger a **false stall** (ADR-0009) while the recommender is genuinely
+   improving. So M3 stall-detection consumes a **continuous secondary signal = the total decided-
+   violation count across the suite** (monotone-decreasing as the recommender improves): a run counts as
+   progress if the aggregate gate score RISES **or** the total decided-violation count FALLS. The
+   **gate/pass score itself stays binary {0, 1.0}** — the secondary signal is for stall-detection ONLY,
+   never for the pass/fail gate.
 
 ## Consequences
 - The non-EE operator's only ongoing duty is verifying that written rule statements read correctly —
   never circuit judgment.
+- **M3 must record, per run, the total decided-violation count alongside the aggregate score** (ADR-0009)
+  so within-scenario progress is visible to stall-detection and a false stall is avoided.
 - **Cost (accepted): appropriateness / fitness-for-purpose beyond category-presence is unscored in v1.**
   A design can pass every deterministic rule and still be unfit (an electrically-valid but over-specced
   or stylistically poor choice). Consistent with SPEC §1 "v1 output is an *unverified suggestion*." The
@@ -75,16 +87,23 @@ For v1 the oracle is **deterministic only**:
 
 ---
 
-## 3. `decisions/0007-judge-config.md`
+## 3. `decisions/0007-judge-config.md` — DO-NOT-IMPLEMENT banner
 
-**REPLACE** the Status line:
+**REPLACE** the title + Status line:
+> # ADR-0007: LLM-judge configuration
 > Status: Accepted (2026-06-15)
 
 **WITH:**
-> Status: Accepted (2026-06-15); **Superseded for v1 by ADR-0013** (judge cut from v1) — retained as the
-> architecture record for the post-v1 appropriateness milestone.
+> # ADR-0007: LLM-judge configuration
+>
+> > ⚠️ **DO NOT IMPLEMENT IN V1 — superseded by ADR-0013, retained as post-v1 reference only.**
+> > The LLM-judge tier is CUT from v1 (ADR-0013). The N=5 / temp-0.4 / variance config in the body below
+> > is **NOT live guidance** and must not be built into v1; it is kept solely as the architecture record
+> > for a future post-v1 appropriateness milestone.
+>
+> Status: Accepted (2026-06-15); Superseded for v1 by ADR-0013.
 
-(No other change; the body stays as the future-milestone reference.)
+(The body — Context / Decision / Consequences — is retained verbatim as the post-v1 reference.)
 
 ---
 
@@ -107,12 +126,16 @@ For v1 the oracle is **deterministic only**:
 >    noise floor measured in calibration, ADR-0007) → halt and hand back.
 
 **WITH:**
-> 1. **Stall-detection:** N = 3 consecutive full-eval runs with aggregate-score gain ≤ ε → halt and hand
->    back. **ε (ADR-0013):** the recommender is pinned to temp 0 for eval runs, so eval scoring is fully
->    deterministic — a no-progress iteration yields delta **exactly 0**. Scenario scores are binary
->    {0, 1.0}, so the suite/archetype mean is quantized at `1/N_scenarios_in_archetype`; **ε = 0** (or a
->    tiny guard strictly < `1/N_archetype`). (The old "judge noise floor (ADR-0007)" definition no longer
->    applies — there is no judge and no jitter.)
+> 1. **Stall-detection:** N = 3 consecutive full-eval runs with **no progress** → halt and hand back.
+>    **ε (ADR-0013):** the recommender is pinned to temp 0 for eval runs, so eval scoring is fully
+>    deterministic — a no-progress iteration yields aggregate-score delta **exactly 0**. Scenario scores
+>    are binary {0, 1.0}, so the suite/archetype mean is quantized at `1/N_scenarios_in_archetype`;
+>    **ε = 0** (or a tiny guard strictly < `1/N_archetype`). (The old "judge noise floor (ADR-0007)"
+>    definition no longer applies — there is no judge and no jitter.) **Secondary signal (ADR-0013 §7):**
+>    because the binary score hides within-scenario progress (3 → 1 decided-violations = zero score
+>    delta = a **false stall**), "progress" means the aggregate score rises **OR** the suite's total
+>    decided-violation count falls. The pass/fail gate stays binary {0, 1.0}; the violation count is for
+>    stall-detection only.
 
 **REPLACE** (in `## Consequences`):
 > - N and ε are pinned/measured during M2.
