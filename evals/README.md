@@ -6,7 +6,7 @@ The eval scores the **recommender's artifacts** (`BillOfMaterials` + `Netlist`) 
 **frozen `Requirements` input** (ADR-0005). It does NOT score live multi-turn conversations. The
 conversation module is tested separately by extracting `Requirements` from frozen transcripts.
 
-## Scoring model — deterministic-first (ADR-0004)
+## Scoring model — deterministic-only (ADR-0004, ADR-0013)
 A scenario's score decomposes into **orthogonal sub-checks**, maximizing the deterministic fraction:
 
 **Deterministic (code, not judge):**
@@ -17,31 +17,37 @@ A scenario's score decomposes into **orthogonal sub-checks**, maximizing the det
   components exist; etc.).
 - BOM completeness (every netlist component appears in the BOM with a quantity).
 
-**LLM-judge tier (minimized):** only for what cannot be checked mechanically (e.g., "is this the
-*appropriate* sensor for the stated job?"), against rubric assertions each grounded in a **named
-reference design** (datasheet / Adafruit / SparkFun). A rubric assertion with **no citation is a hard
-failure of the harness**.
+**No LLM-judge tier in v1 (ADR-0013):** the oracle is deterministic rules only; the deterministic RULE
+is the validation unit. Appropriateness scoring beyond category-presence is out of v1 scope (deferred
+post-v1). Citations are OPTIONAL audit metadata on a rule, not a gate. "Is this the appropriate part
+for the job?" is approximated deterministically by the **job-fitness** rule (each requested function
+tag has a BOM part of an allowed category — exact enum match, category-presence only).
 
-## Judge config (ADR-0007)
-temp ≈ 0.4, **N = 5** samples, aggregate by **mean** and report **variance**. Judge model + version
-pinned. The measured variance defines **ε** (the stall-detection noise floor — ADR-0009).
+## Determinism + ε (ADR-0013, ADR-0009)
+The recommender is pinned to temp 0 for eval runs, so eval scoring is fully deterministic. Scenario
+scores are binary {0, 1.0} (any-violation hard-caps; unknown excluded), so the suite mean is quantized
+at `1/N_scenarios`. **ε = 0** (or a tiny guard strictly < the suite quantum) — there is no judge and
+no jitter.
 
 ## Scenario sets — sized by ARCHETYPE COVERAGE, not a pooled count
 - **golden / training** — the primary regression set; deterministic-heavy.
 - **held-out generalization** — never used to tune; gates M3 via "within margin" (ADR-0008).
-- **calibration** — for judge calibration; **MUST include deliberately-broken circuits as negative
-  controls** to prove the judge *fails* bad designs, not just passes good ones.
+- **calibration** — known-good positives **+ deliberately-broken negative controls** (mutation-derived)
+  to prove the **rule set** *fails* bad designs, not just passes good ones (NCFR). Includes
+  **non-targeted** controls (target rule undeclared) to probe rule-set completeness, not just per-rule
+  soundness.
 
 ## CI cadence
 Smoke subset per push; full set nightly/on-demand (`npm run eval:smoke` / `npm run eval` /
 `npm run eval:calibrate`).
 
-## Thresholds (set during M2 calibration — intentionally unset until the score scale exists)
+## Thresholds (set during M2 — intentionally UNSET until the operator ratifies rules + authors scenarios)
 - Aggregate pass threshold: **TBD (M2).**
-- Generalization margin X: **0.10 initial** (ADR-0008), revisit post-M2.
-- Judge precision/recall targets on calibration incl. negatives: **TBD (M2).**
+- Generalization margin X: **0.10 initial** (ADR-0008), re-tune vs the suite quantum `1/N_scenarios`.
+- Rule integrity: **NCFR = 1 on targeted controls AND every known-good positive passes** (non-targeted
+  controls ≥ target). No judge precision/recall (ADR-0013).
 
 ## Layout
-- `scenarios/` — frozen `Requirements` inputs (golden + generalization).
-- `rubrics/` — assertions + reference-design citations.
-- `calibration/` — held-out judged set incl. negative controls.
+- `scenarios/` — frozen `Requirements` inputs (golden + generalization), optionally declaring applicable rules.
+- `rules/` — rule statements (the one-time human-ratified surface) + optional audit citations.
+- `calibration/` — known-good positives + mutation-derived negative controls (targeted + non-targeted).

@@ -1,0 +1,41 @@
+# Nightly full-eval REPORT — non-blocking by construction.
+#
+# Triggers are schedule + manual ONLY: there is deliberately NO `push`/`pull_request` trigger, so this
+# workflow can never run as a status check on a push or PR to main, and therefore can never gate a
+# merge. Keep it OUT of branch protection's "required status checks" — it is a report, not a gate.
+#
+# The full eval may be RED while M2 is "wired, not green" (all 8 scenarios + a zero-violations
+# threshold, with fixture-blocked archetypes). A red run here is the INTENDED surfacing of that state;
+# it must never break a per-push build (the gate of record stays .github/workflows/ci.yml).
+
+name: eval-nightly
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # 06:00 UTC daily
+  workflow_dispatch:
+
+# No elevated permissions needed; read-only checkout.
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - name: Full eval (report; may exit non-zero while wired-not-green)
+        env:
+          EVAL_JSON: '1' # also emit the machine-readable JSON report
+        run: npm run eval | tee eval-report.txt
+      - name: Upload eval report artifact
+        if: always() # upload even when the eval gate is red
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: eval-report.txt

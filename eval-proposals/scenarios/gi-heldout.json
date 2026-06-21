@@ -1,0 +1,36 @@
+{
+  "id": "gi-heldout",
+  "archetype": "gpio-indicator",
+  "requirements": {
+    "projectType": "indicator-display",
+    "mcu": {
+      "family": "esp32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "usb"
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 1,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "display-led"
+    ],
+    "constraints": []
+  },
+  "expectRules": [
+    "parts-resolvable",
+    "bom-completeness",
+    "netlist-graph",
+    "job-fitness",
+    "led-series-resistor",
+    "led-resistor-value",
+    "constraint-supply-rail"
+  ]
+}

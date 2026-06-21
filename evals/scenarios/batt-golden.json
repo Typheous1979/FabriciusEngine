@@ -1,0 +1,40 @@
+{
+  "id": "batt-golden",
+  "archetype": "battery-sensor",
+  "requirements": {
+    "projectType": "sensor-logger",
+    "mcu": {
+      "family": "esp32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery"
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "temperature"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ]
+  },
+  "expectRules": [
+    "parts-resolvable",
+    "bom-completeness",
+    "netlist-graph",
+    "job-fitness",
+    "constraint-supply-rail",
+    "constraint-battery"
+  ]
+}

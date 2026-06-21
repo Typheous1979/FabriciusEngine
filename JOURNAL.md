@@ -1,6 +1,271 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-21 — M2 COMPLETE: deterministic-only oracle wired + promoted; tagged v0.2.0-m2 (red-and-wired)
+- **M2 oracle redesign complete:** deterministic-only, **LLM-judge DELETED**, rules-as-the-unit. The
+  ~10 deterministic rules are the whole oracle; integrity = NCFR (targeted soundness) + non-targeted
+  completeness probe; the only human gate is a one-time plain-English rule-statement ratification.
+- **Contract realigned** (lock lifted, diffs applied verbatim, lock restored — `git diff` of
+  `.claude/settings.json` empty; never staged/committed): new **ADR-0013** (deterministic-only v1 oracle;
+  ε=0; §7 M3 false-stall secondary-signal note) + amendments to ADR-0004/0007 (DO-NOT-IMPLEMENT
+  banner)/0008/0009, SPEC §5/§6, `evals/README.md`, ROADMAP M2/M3. Commit `50bd0e7`.
+- **Promoted into locked `evals/` (copy, not authored — `diff` byte-identical to `eval-proposals/`):**
+  `rules.json` (11 statements, citations stripped as unverified), all **8 scenarios** (with `expectRules`),
+  **25 negative controls**, and `thresholds.json` = **zero-violations gate `{minScenarioScore:1.0,
+  minSuiteMean:1.0}`**. Commit `cfea906`. Nightly **non-blocking** eval (`.github/workflows/eval.yml`,
+  schedule + manual only, no push/PR trigger) committed `812e898`.
+- **Gate posture: RED-and-wired by design** — full-eval suite mean **0.625** (5/8 pass). The 3 red
+  archetypes (oled / button / actuator) are **fixture-blocked (M4), NOT recommender-blocked**; the gate
+  of record (`ci.yml`: ci/lint/typecheck/test, **162/162**) stays green and the red surfaces only via the
+  non-blocking nightly.
+- **M3 increment 1 (BEFORE recommender tuning):** add at least one scenario that is **satisfiable with
+  current fixtures AND failed by the M1 stub** — today's gate measures **fixture presence, not
+  recommender quality** (no scenario is both satisfiable-now and stub-failing; see the dry-run finding
+  below).
+- **Open v1 limit (decide at M3 start):** the **spurious-part defect escapes every rule**
+  (completeness-probe gap, ADR-0013 §10) — decide whether it earns a v1 rule (e.g. "no orphan/unconnected
+  part") or stays an accepted limitation.
+- **Tag `v0.2.0-m2`** on the M2-complete commit. (Worked on `main` directly this session, contrary to the
+  "branch first" guidance; recovered by creating branch `m2-oracle-redesign-rules-unit` at HEAD for the
+  push — `main` is not pushed.)
+
+## 2026-06-21 — M2 dry-run finding: the eval set does not yet isolate recommender quality (recorded, not buried)
+**Finding (verbatim, the real result of the stub dry-run against the 8 proposal scenarios):** M2 eval set
+does not yet isolate recommender quality. All 5 currently-satisfiable scenarios are already passed by the
+trivial M1 stub; the only red scenarios (oled/button/actuator) are fixture-blocked (M4), not
+recommender-blocked. The gate today measures fixture presence, not recommender quality. No scenario is
+both satisfiable-with-current-fixtures and stub-failing. M3's FIRST task, before recommender tuning, is
+to add at least one such discriminating scenario (or strengthen a rule so the stub's output fails
+something it currently passes); its absence is also a signal the rule set may under-constrain
+(ADR-0013 §10).
+
+- **Dry-run data:** trivial M1 stub scored by the implemented rules over the 8 `eval-proposals/`
+  scenarios → suite mean **0.625**, **4 total decided-violations**. Pass (1.0): sl-golden, sl-heldout,
+  gi-golden, gi-heldout, batt-golden. Fail (0): oled-golden (job-fitness + pullup-present), btn-golden
+  (job-fitness), act-golden (job-fitness) — all fixture-blocked.
+- **Posture (operator-directed):** promote ALL 8 scenarios with a zero-violations gate
+  (`thresholds.json {minScenarioScore:1.0, minSuiteMean:1.0}`); **M2 ends RED-and-wired**, not green —
+  the red surfaces only via the non-blocking full eval (CI `ci.yml` runs only ci/lint/typecheck/test;
+  no eval is per-push). The 4 unverified rule citations were STRIPPED from `eval-proposals/rules.json`
+  (must not ship in the locked oracle looking authoritative; the deterministic check is the gate).
+- **Completeness-probe gap (also on the record):** a spurious redundant part (resolvable, in the BOM,
+  floating passive pins) passes EVERY deterministic rule and escapes — NCFR proves rule soundness, not
+  completeness (ADR-0013 §10); surfaced + recorded, not gated.
+
+## 2026-06-21 — M2 redesign increments 4–7: judge DELETED; deterministic-only oracle COMPLETE
+- **Pre-deletion gate (operator-required grep):** the M3 false-stall forward-note had not landed →
+  STOPPED, drafted it (ADR-0013 §7: binary scores hide within-scenario progress, so M3 stall-detection
+  uses a continuous secondary signal = total decided-violation count; the gate stays binary) + an
+  ADR-0007 "DO NOT IMPLEMENT IN V1" banner. Both folded into `NOTES/m2-redesign-contract-diffs.md`
+  (`1a42c0c`). Operator then directed the deletion explicitly (code leads contract; the write-locked
+  diffs land separately — they are NOT yet committed, so SPEC/evals-README/ADR-0007 temporarily describe
+  the deleted judge, by operator choice).
+- **Increment 4 (`1f6c0ab`) — DELETE the judge.** `scoreScenario` deterministic-only → score is BINARY
+  {0, 1.0} (unknown excluded; any violation hard-caps); the per-scenario `violated` count is kept as the
+  M3 secondary signal. Removed judge from run-eval/run-calibration; deleted `src/evals/judge/*`,
+  `judgeMean` threading, `loadRubrics`, `CalibrationItem.rubric`, the `Rubric` type, and the two judge
+  tests. NEW `tests/evals-no-judge.test.ts` (CI-safety, replacing `judgeModel === 'mock'`): judge dir
+  absent, no judge in the public surface, no v1 file imports judge / threads judgeMean.
+- **Increment 5 (`06845df`) — rule applicability.** `checks/rule.ts`: RULE = check + `applies(ctx)`;
+  `runRules(ctx)` runs ONLY applicable rules, so N/A is excluded from the denominator (not a vacuous
+  "satisfied"). Universal rules always apply; conditional rules on a feature (LED, I²C, mapped function
+  tag, requested constraint). `Scenario.expectRules` (optional drift check). `SuiteScore.totalViolations`
+  = the M3 secondary signal.
+- **Increment 6 (`fbbfc4b`) — completeness probe + drop perpetual-unknown rules.** `nonTargetedControls`
+  (a spurious-part defect that ESCAPES every rule = an honest coverage gap, + a caught breakage) +
+  `completenessFrom` (caught/escaped/escapedIds) — probes rule-set COMPLETENESS, where targeted NCFR only
+  proves soundness. Dropped `constraint-form-factor`/`constraint-budget` from the scored RULES
+  (`NOT_EVALUATED_RULE_IDS`; surfaced in the report).
+- **Increment 7 (`aebdb14`) — regenerate proposals.** Rules-based: `rules.json` (11 plain-English rule
+  statements + optional citations on 4), scenarios with `expectRules`, self-validated controls (mutation
+  must CAUSE the violation — drops no-op controls for not-yet-satisfiable archetypes). No cited rubrics.
+  Regenerated `eval-proposals/` (34 files) + rules-based README.
+- **Gate:** `npm ci`+lint+typecheck+test green at every increment; **test 162/162, 20 suites**;
+  `eval:smoke` empty-oracle + exit 0 with no judge and 34 drafts present. No new dependencies.
+- **DETERMINISTIC-ONLY v1 ORACLE COMPLETE (redesign R1–R3 + 4–7).** Remaining work is HUMAN-GATED:
+  commit the contract diffs (`NOTES/m2-redesign-contract-diffs.md`); ratify the rule statements; promote
+  scenarios/controls into locked `evals/`; set `evals/thresholds.json`. No `evals/` authoring, provider/
+  live-API, or `Part`-schema change by the loop.
+
+## 2026-06-21 — M2 ORACLE REDESIGN: additive core (R1–R3) built; PAUSED before deleting the judge
+- **Plan APPROVED (2026-06-21)** with three operator corrections, all folded into the plan
+  (`~/.claude/plans/plan-mode-draft-crispy-rose.md`): deterministic-only oracle, **rules-as-the-unit**,
+  **LLM-judge cut from v1**, **+ a job-fitness rule**. Integrity stays NCFR-via-mutator (soundness) +
+  non-targeted controls (completeness probe); the only human gate becomes a one-time plain-English review
+  of the ~10 rule statements. An adversarial Plan-agent review surfaced the load-bearing risk (NCFR
+  proves soundness, not completeness — the mutator is derived from the rules) — recorded in §10.
+- **Operator corrections (CHANGE 1–3, applied):** (1) scenario scores are **binary {0,1.0}** (unknown
+  excluded + any violation hard-caps), so the suite quantum is `1/N_scenarios`, **ε = 0** under a temp-0
+  recommender (no jitter); all-unknown scenario → `null`, excluded from the suite mean. (2) a **build-time
+  invariant** (every fixture `Part.category` mapped, else build failure) makes job-fitness genuinely
+  always-decidable — no unmapped-category false-fail. (3) **DELETE** the judge (not quarantine); keep
+  ADR-0007 superseded-for-v1; recoverable from git.
+- **Additive redesign increments (each: failing→passing tests, full gate green, own commit):**
+  - **R1 (`1c185d3`)** controlled vocabularies (`checks/part-category.ts`) — `PartCategory` enum +
+    exact-match `CATEGORY_TO_ENUM` + many-to-many `FUNCTION_ALLOWED_CATEGORIES`; build-time coverage
+    invariant; `FUNCTION_TAGS` confirmed a closed literal-union enum (not a `string` alias).
+  - **R2 (`11e1428`)** `job-fitness` rule — per requested function tag, ≥1 BOM part of an allowed
+    category; quantifies over **tags only** (support parts never trip); exact enum lookup, frozen at
+    category-presence; always-decidable. Registered (new `FITNESS_CHECKS`).
+  - **R3 (`99645be`)** synthetic temperature-only fixture **DS18B20** (decision-2) + `wrong-category`
+    mutation (DHT22 temp+humidity → DS18B20 temperature-only): the control trips job-fitness while
+    staying resolvable/structurally sound — a clean single-target category mismatch (both control halves
+    satisfied: known-good passes, mutant caught).
+- **Gate:** `npm ci`+lint+typecheck+test green at every increment; **test 161/161, 19 suites** (+20 over
+  the prior 141). Typecheck caught a missing `FunctionTag` re-export; fixed. No new dependencies. The new
+  DS18B20 fixture left search/recommender behavior unchanged (DHT22 stays first for `temperature`).
+- **STOP — PAUSED before redesign increment 4 (DELETE the judge).** That change makes the write-locked
+  SPEC §5 / `evals/README.md` / ADR-0007 factually wrong about the code, so it must be sequenced with the
+  operator's contract diffs (plan §5) — I won't unilaterally create a code↔contract divergence on locked
+  files. Handing back: commit the contract diffs (or confirm "delete now, diffs after"), then I continue
+  with increments 4–7. No `evals/` authoring, no provider/live-API, no `Part`-schema change this session.
+
+## 2026-06-20 — M2 increment 9: proposal staging + loop-drafted citation proposals → ENGINE COMPLETE
+- **Increment 9 (`7fe311f`):** `src/evals/proposals/` — the proposal-staging mechanism + the loop's
+  first drafts for the ratified archetypes.
+  - **Citation is type-level mandatory:** `RubricAssertionDraft.citation` is required; `Citation.verified`
+    is the literal `false`, so the LOOP can never self-certify a citation — only a human flips it on
+    promotion. Citations name source + url + locator + a specific, preferably quantitative claim
+    (Ohm's law, Vf/If, operating voltage) so a non-EE can verify by reading.
+  - **Writer targets `eval-proposals/` ONLY:** Node fs is NOT permission-gated, so the writer has a
+    defensive basename guard and a test asserts nothing is ever written under `evals/`.
+  - **Self-validated negative controls:** only mutations whose target check actually flips to `violated`
+    are kept (e.g. `short-resistor` is dropped for the resistor-less sensor-logger).
+  - **Generated 39 drafts** for 6 archetypes (sensor-logger, gpio-indicator, i2c-oled, button-input,
+    actuator-control, battery-sensor): 8 scenarios, 13 cited assertions (Adafruit/SparkFun/Arduino/
+    datasheet), 25 negative controls + `eval-proposals/README.md` (the human promotion workflow).
+  - **Zero score effect re-verified:** with all 39 drafts present, `eval:smoke` STILL reports
+    empty-oracle + exit 0 — the runner reads `evals/` only; drafts are inert until promoted.
+- **Gate (run, not assumed):** `npm ci`+lint green; **typecheck caught a real error** (a partial `io`
+  not satisfying the full `IoCounts` type — runtime worked via type-stripping, tsc did not), fixed
+  before commit; test **141/141 across 17 suites** (+7). No new dependencies.
+- **M2 ENGINE COMPLETE (loop increments 1–9).** Everything loop-buildable in the autonomy envelope is
+  built and gate-green. **STOP — the rest is HARD-GATE human work:** verify the 13 drafted citations →
+  promote approved scenarios/rubrics/negatives into the write-locked `evals/` → pin the judge (different
+  family than the maker) + run `eval:calibrate` with `FABRICIUS_ENABLE_PINNED_JUDGE=1` → record
+  precision/recall + ε → set `evals/thresholds.json`. That calibration sign-off is what turns the wired
+  gate green and unblocks M3. The loop did NOT author `evals/`, pin a judge, touch a provider/live-API,
+  or change the `Part` schema.
+
+## 2026-06-20 — M2 increments 5–8 built (judge tier · runner · calibration · mutator); STOPPED before increment 9
+- **Pre-work — two standalone housekeeping commits (operator-directed):**
+  - **Permission-allow widening (`c554271`):** added `npx vitest|tsc|eslint|prettier *` and
+    `git push|fetch|pull *` to `permissions.allow`; removed the now-shadowing `git push *` / `npx *`
+    from `permissions.ask` (ask > allow, so they'd have shadowed the new allows; arbitrary npx still
+    falls to a default-mode prompt → safety unchanged). **Deny rules UNCHANGED** (force-push, rm -rf,
+    sudo, secret reads, anchored contract locks). Verified: SPEC.md write still DENIED; the four npx
+    dev commands run un-prompted.
+  - **ROADMAP M1→M2 (`190be5c`):** committed the operator's own `Current milestone: M2` edit, staged
+    alone.
+- **Increments (each: failing→passing tests, full gate green in-container, own commit):**
+  - **5 (`de1aec2`)** `src/evals/judge/` — `JudgeClient` + `MockJudgeClient` (the CI judge;
+    `descriptor.model === 'mock'` is the CI-safety invariant, asserted) + `aggregateAssertion/
+    aggregateScenario`: N=5 mean + **unbiased sample variance** (ε for M3 stall-detection). ADR-0007.
+  - **6 (`9b031d9`)** `src/evals/io/` + `src/evals/runner/` — loaders read source-of-truth **only from
+    `evals/`**; there is **no** function that reads `eval-proposals/` (a test asserts the runner AND the
+    loader ignore a well-formed draft staged there). **Empty-oracle bootstrap** → `status:'empty-oracle'`
+    + exit 0 ("gate wired, not green") keeps CI green before any human authoring. Report emitter (pure
+    JSON + table). **Wired `eval:smoke|eval|eval:calibrate`** to the real runner via **vite-node** (no
+    new dep); the CLI instantiates ONLY Trivial+Fixture+Mock — no live model/network. Verified in-
+    container: all three scripts emit the banner and exit 0.
+  - **7 (`4da4207`)** `calibration-metrics.ts` (PURE confusion → precision/recall/**negative-control-
+    failure-rate** = TN/(TN+FP)) + `loadCalibration` + `runCalibration`. A mock judge tuned to a KNOWN
+    confusion matrix lets the test assert EXACT metrics (0.5/0.5/0.5; NCFR=1 when all bad caught) —
+    validating the metric code, not a model.
+  - **8 (`a83ee21`)** `mutator/` — 5 deterministic mutations, each mechanically breaking a good artifact
+    to target ONE check (short-resistor→led-series-resistor, dangling-ref→netlist-graph, drop-bom-line→
+    bom-completeness, mismatch-rail→constraint-supply-rail, i2c-no-pullup→pullup-present); a test proves
+    each target flips satisfied→violated and end-to-end NCFR=1. **Env-gated `PinnedJudgeClient` skeleton**
+    — constructor throws unless `FABRICIUS_ENABLE_PINNED_JUDGE=1`, injected transport, no provider/
+    credentials/network shipped; re-confirmed `eval:smoke` exits 0 with the env unset.
+- **Gates (run, not assumed):** `npm ci`+lint+typecheck+test green at every increment; test **134/134
+  across 16 suites** (+30 over the checkpoint's 104). Typecheck/test caught real errors mid-build (e.g.
+  a `normalizeAttributeValue` import path), fixed before commit. No new dependencies. Attended/
+  supervised session; well within the per-increment cap; no unattended metered run → no dollar figure.
+- **Scope discipline / CI-safety:** the loop built ONLY the engine in `src/evals/`. **No live judge in
+  CI** (MockJudgeClient everywhere; PinnedJudgeClient env-gated and never instantiated). **No `evals/`
+  authoring, no provider/live-API, no `Part`-schema change.** Synthetic in-test fixtures only.
+- **STOP — operator-directed hard stop after increment 8.** Increment 9 (proposal staging / draft
+  generation) **NOT built**; handing back so the operator reviews the proposal mechanism first. Then:
+  increment 9, then the human oracle-authoring + judge calibration that turns the wired gate green.
+
+## 2026-06-20 — M2 deterministic core (increments 1–4) built; STOPPED at the firm checkpoint
+- **Pre-work — permission-lock fix (commit `3f3903b`, standalone, operator-directed):** the contract
+  write-lock globs used a `./` prefix that matched the `evals`/`decisions` path segment ANYWHERE, so
+  `src/evals/**` (the loop-buildable engine, per the approved plan) was wrongly denied. Re-anchored
+  every contract deny rule to repo root with a leading slash (`/evals/**`, `/decisions/**`, `/SPEC.md`
+  …). **Verified empirically in-session:** write to `src/evals/` ALLOWED; writes to top-level `evals/`,
+  `decisions/`, and SPEC/ARCHITECTURE/ROADMAP/CLAUDE.md all DENIED. Protection of oracle data + contract
+  docs unchanged; only the over-broad `src/evals/` false-positive removed. (ROADMAP M1→M2 status update
+  was the operator's own edit, left untouched — my probe write to it was correctly denied.)
+- **Increments (each: failing→passing tests, full gate green in-container, own commit):**
+  - **1 (`985a931`)** `src/evals/attr/attribute-access.ts` — typed sparsity-safe accessors
+    (`findAttribute/numericAttr/boolAttr/stringAttr`); contract **`undefined === data-absent`** (→
+    `unknown`). Implements the `numericAttr` helper ARCHITECTURE.md named but had no code for.
+  - **2 (`ee834bb`)** `src/evals/checks/` — pure check framework (`(ctx) => {id,status,detail}`,
+    single-source registry, runner) + the **4 always-decidable structural checks** (`parts-resolvable`,
+    `bom-completeness`, `netlist-graph`, `led-series-resistor`). First three PROMOTE the structural
+    assertions formerly inlined in `tests/recommend.test.ts` into reusable, registry-backed checks
+    (that M1 test keeps its own copy — different role, intentional).
+  - **3 (`2c6986e`)** data-dependent **value + constraint checks**, where the `satisfied|violated|
+    unknown` trichotomy is load-bearing: `led-resistor-value` (Ohm's law; unknown on absent Vf/If/R/
+    rail), `pullup-present` (I²C-scoped graph rule), and 6 `constraint-*` checks. An UNREQUESTED
+    constraint returns `unknown` (excluded from the denominator, not a free pass); `constraint-budget`
+    is `unknown` by construction — Part has no price field (decision 1). `units.ts` returns `undefined`
+    (→ unknown) for unrecognized units rather than guessing a scale.
+  - **4 (`41df041`)** `src/evals/scoring/` — `unknown` EXCLUDED from the denominator; any `violated`
+    **hard-caps** the scenario to 0 (a high judge mean cannot rescue a real mechanical failure,
+    ADR-0004); per-archetype suite rollups (ungraded scenarios excluded from means); `UNSET` thresholds
+    ⇒ `gate.passed = null` ("wired, not green"). Judge mean is a plain param ⇒ fully testable before any
+    judge exists.
+- **Gates (run, not assumed):** `npm ci` green every increment; lint green; **typecheck caught 3 real
+  errors across the build** (a dead import, a mis-homed `CheckResult` import, an over-narrow inferred
+  param type) — all fixed before commit; test green ending at **104/104 across 11 suites** (+67 over
+  M1's 37). No new dependencies. Attended/supervised session under human watch, well within the
+  per-increment cap (≪ 30 turns); no unattended metered run → no dollar-ceiling figure.
+- **Scope discipline:** the loop built ONLY the engine in `src/evals/` (deterministic harness plumbing).
+  **HARD-GATE items untouched:** no `evals/` authoring, no judge model, no provider/live-API, no
+  `Part`-schema change. Synthetic in-test parts only (no fixture-catalog change yet — archetype-3–5
+  fixtures, decision 2, deferred to the increment that needs them).
+- **STOP — firm checkpoint (decision 6).** Increments 1–4 done; handing back for human review before
+  the judge/runner (increments **5–9**: MockJudgeClient + N=5 aggregation → io/ loaders (evals/-only)
+  + empty-oracle bootstrap + wire `eval:*` scripts → calibration metrics → mutator + env-gated pinned
+  judge → proposal staging). **Not tagging, not proceeding past the checkpoint.**
+
+## 2026-06-20 — M1 tagged v0.1.0-m1; M2 eval-harness plan APPROVED (persistence-only, no build)
+- **M1 tagged** `v0.1.0-m1` by the operator between sessions — M1 milestone complete.
+- **M2 plan** drafted in plan mode (grounded by explore + design agents), reviewed, and **APPROVED**
+  with one correction + six resolved decisions. Full plan saved at
+  `~/.claude/plans/plan-mode-draft-crispy-rose.md` (NOT auto-loaded on resume — read it first next time).
+- **Correction (operator):** the runner reads scenarios/rubrics/calibration/thresholds **only from
+  `evals/`**, **never from `eval-proposals/`**. Drafts staged in `eval-proposals/` have zero effect on
+  any score until a human promotes them into the write-locked `evals/`. A test will assert the runner
+  ignores `eval-proposals/`. Baked into the plan (§3/§5/§6).
+- **Decisions:** (1) `constraint-budget` ships as honest `unknown` — **no Part-schema change**; (2) loop
+  adds minimal synthetic shape-replica fixtures for archetypes 3–5, full realism stays M4; (3) archetypes
+  + grounding corpus (Adafruit/SparkFun/Arduino/datasheets) ratified; (4) judge model deferred to
+  calibration, human-pinned **from a different model family than the maker**, never in CI; (5)
+  `eval-proposals/` staging confirmed, write-lock not broadened to `eval*`; (6) **firm checkpoint** after
+  the deterministic core.
+- **Architecture (recap):** loop builds the runner ENGINE in `src/evals/` (deterministic-first checks +
+  a mock judge; gate-green; synthetic in-test fixtures); the human authors oracle DATA in locked
+  `evals/`. No live judge in CI ever; empty-`evals/` bootstrap keeps CI green pre-authoring ("gate wired,
+  not green"). **Build entry point: increments 1–4 (deterministic core), full gate green per increment,
+  then STOP for review** before the judge/runner (5–9).
+- **This session = persistence-only (operator directive):** recorded the approved plan into PROGRESS.md +
+  JOURNAL.md; wrote standing guidance to **`NOTES/consulting-log.md`** (deliberately NOT an ADR — the
+  `decisions/` write-lock was left **untouched**, no lock lifted). **No build started; no contract-file
+  edits.**
+- **Standing-cleanup verified (read-only):** the operator's flagged stale `/opt/homebrew/bin/gh` git
+  credential helpers are **confirmed present** as per-host entries in `~/.gitconfig`
+  (`credential.https://github.com.helper` and `…gist.github.com.helper`) — a macOS Homebrew path absent
+  in this Linux container (leaked from the host gitconfig). Harmless today (git falls through to the
+  VS Code remote-containers helper; `gh auth status` green), but stale. Recorded in NOTES for cleanup.
+- **Eval delta / token spend:** n/a (no build this session).
+- **Handoff:** next session — read the plan file, then build M2 increments 1–4 under the autonomy
+  envelope (deterministic harness plumbing only); HARD-GATE items (authoring `evals/`, judge calibration,
+  provider/live-API, `Part`-schema change) stay human-only.
+
 ## 2026-06-20 — M1 increment 2: conversation state machine → all M1 ROADMAP criteria met (gate green)
 - **Increment (ADR-0005, structural):** `ConversationStateMachine` — a deterministic, pure-over-frozen-
   transcript control-flow unit kept DISTINCT from extraction. States `gathering→ready→complete`

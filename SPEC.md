@@ -40,20 +40,23 @@ any one and v1 is pointless:
 Two tiers:
 1. **Deterministic plumbing** (chat state, search adapter, data models, contracts): standard TDD. A
    failing behavioral test → the loop makes it pass. Safe to run unattended.
-2. **Semantic quality** (are the picks appropriate? is the wiring sensible?): no cheap unit test exists,
-   so quality is governed by the **evaluation harness** — golden scenarios scored by decomposed,
-   deterministic-first sub-checks plus a minimized LLM-judge tier, with rubrics grounded in documented
-   reference designs. See evals/README.md.
+2. **Semantic quality** (are the picks usable? is the wiring sound?): governed by the **evaluation
+   harness** as a set of **deterministic RULES** (graph/topology + decidable physics + requirement
+   checks + job-fitness; ~10, fixed), each returning {satisfied | violated | unknown}. **There is no
+   LLM-judge tier in v1** (ADR-0013) — appropriateness/fitness scoring beyond category-presence is
+   **out of v1 scope**, deferred to a post-v1 milestone (with a one-time expert review then). Rule
+   integrity is proven mechanically by the negative-control mutator (NCFR). See evals/README.md.
 
-Human judgment is reserved for exactly two places: authoring/validating rubrics against reference
-designs, and calibrating the judge. Everything else is governed by tests + the harness.
+Human judgment is reserved for exactly one place: a **one-time, plain-English ratification of the rule
+statements** (and any new rule when added) — never circuit judgment. Everything else is governed by
+tests + the harness.
 
 ## 6. Definition of v1 "complete"
 - Chat flow works end-to-end (conversation → `Requirements` → artifacts).
 - Component search returns real, structurally valid results (tested against fixtures).
 - Recommender produces a `BillOfMaterials` + a structured `Netlist`.
-- Eval harness exists, runs in CI, and passes its threshold on the golden set (including all
-  deterministic sub-checks).
+- Eval harness exists, runs in CI, and passes its threshold on the golden set (all deterministic
+  rules; **no judge** — ADR-0013).
 - Held-out generalization set passes within margin (ADR-0008).
 - All tests green; clean rollback to any tagged release.
 

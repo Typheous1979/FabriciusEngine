@@ -1,0 +1,173 @@
+{
+  "id": "gi-golden__dangling-ref",
+  "label": "bad",
+  "mutationOf": "gi-golden",
+  "targetCheckId": "netlist-graph",
+  "requirements": {
+    "projectType": "indicator-display",
+    "mcu": {
+      "family": "esp32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "usb"
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "display-led"
+    ],
+    "constraints": []
+  },
+  "bom": {
+    "lines": [
+      {
+        "mpn": "ESP32-WROOM-32",
+        "provider": "fixture",
+        "quantity": 1,
+        "role": "microcontroller"
+      },
+      {
+        "mpn": "WP7113ID",
+        "provider": "fixture",
+        "quantity": 1,
+        "role": "indicator LED"
+      },
+      {
+        "mpn": "CF14JT220R",
+        "provider": "fixture",
+        "quantity": 1,
+        "role": "current-limiting resistor"
+      }
+    ]
+  },
+  "netlist": {
+    "components": [
+      {
+        "ref": "U1",
+        "kind": "mcu",
+        "mpn": "ESP32-WROOM-32",
+        "provider": "fixture",
+        "pins": [
+          {
+            "id": "VCC",
+            "name": "VCC",
+            "role": "power"
+          },
+          {
+            "id": "GND",
+            "name": "GND",
+            "role": "GND"
+          },
+          {
+            "id": "GPIO1",
+            "name": "GPIO1",
+            "role": "GPIO"
+          }
+        ]
+      },
+      {
+        "ref": "D1",
+        "kind": "led",
+        "mpn": "WP7113ID",
+        "provider": "fixture",
+        "pins": [
+          {
+            "id": "A",
+            "name": "anode",
+            "role": "signal"
+          },
+          {
+            "id": "K",
+            "name": "cathode",
+            "role": "passive"
+          }
+        ]
+      },
+      {
+        "ref": "R1",
+        "kind": "resistor",
+        "mpn": "CF14JT220R",
+        "provider": "fixture",
+        "pins": [
+          {
+            "id": "1",
+            "name": "pin1",
+            "role": "passive"
+          },
+          {
+            "id": "2",
+            "name": "pin2",
+            "role": "passive"
+          }
+        ]
+      }
+    ],
+    "nets": [
+      {
+        "name": "VCC",
+        "connections": [
+          {
+            "component": "U1",
+            "pin": "VCC"
+          }
+        ]
+      },
+      {
+        "name": "D1_DRIVE",
+        "connections": [
+          {
+            "component": "U1",
+            "pin": "GPIO1"
+          },
+          {
+            "component": "R1",
+            "pin": "1"
+          }
+        ]
+      },
+      {
+        "name": "D1_ANODE",
+        "connections": [
+          {
+            "component": "R1",
+            "pin": "2"
+          },
+          {
+            "component": "D1",
+            "pin": "A"
+          }
+        ]
+      },
+      {
+        "name": "GND",
+        "connections": [
+          {
+            "component": "U1",
+            "pin": "GND"
+          },
+          {
+            "component": "D1",
+            "pin": "K"
+          }
+        ]
+      },
+      {
+        "name": "DANGLE",
+        "connections": [
+          {
+            "component": "NONEXISTENT",
+            "pin": "NOPE"
+          }
+        ]
+      }
+    ]
+  }
+}
