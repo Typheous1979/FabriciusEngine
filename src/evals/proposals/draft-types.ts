@@ -1,7 +1,8 @@
-// Draft shapes the loop stages into eval-proposals/. They are DELIBERATELY distinct from the runtime
-// oracle types (io/oracle-types): a draft makes its Citation mandatory at the TYPE LEVEL — a rubric
-// assertion draft cannot be constructed without one. The human verifies each citation and transcribes
-// the approved item into the runtime shape inside the write-locked evals/.
+// Draft shapes the loop stages into eval-proposals/ (redesign increment 7). Scenarios carry an
+// applicable-rule list (expectRules); the one-time human-review surface is the RULE STATEMENTS file
+// (plain-English, with OPTIONAL citations as audit metadata). There are NO cited rubrics — the judge
+// is gone (ADR-0013). The human verifies the (few) rule citations once and promotes approved items
+// into the write-locked evals/.
 
 import type { Requirements } from '../../shared/models/requirements';
 import type { BillOfMaterials } from '../../shared/models/bom';
@@ -13,17 +14,15 @@ export interface ScenarioDraft {
   archetype: string;
   requirements: Requirements;
   smoke?: boolean;
+  expectRules?: string[]; // the rule ids expected to apply to this scenario's recommended artifact
 }
 
-export interface RubricAssertionDraft {
+// A rule statement is the plain-English text the operator ratifies once. Citation is OPTIONAL audit
+// metadata (present only for the few rules with a clean external grounding); `verified: false` always.
+export interface RuleStatementDraft {
   id: string;
-  statement: string; // an appropriateness question (never a holistic "is it correct?")
-  citation: Citation; // MANDATORY — no assertion draft without a citation
-}
-
-export interface RubricDraft {
-  scenarioId: string;
-  assertions: RubricAssertionDraft[];
+  statement: string;
+  citation?: Citation;
 }
 
 export interface NegativeControlDraft {
@@ -39,6 +38,5 @@ export interface NegativeControlDraft {
 export interface ProposalBundle {
   archetype: string;
   scenarios: ScenarioDraft[];
-  rubrics: RubricDraft[];
   negativeControls: NegativeControlDraft[];
 }

@@ -25,5 +25,12 @@
     ],
     "constraints": []
   },
-  "smoke": true
+  "smoke": true,
+  "expectRules": [
+    "parts-resolvable",
+    "bom-completeness",
+    "netlist-graph",
+    "job-fitness",
+    "constraint-supply-rail"
+  ]
 }

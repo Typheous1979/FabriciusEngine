@@ -1,52 +1,80 @@
-// The loop-drafted proposal CONTENT for the ratified archetypes (plan §4). Each bundle carries
-// scenarios (frozen Requirements), a rubric whose every assertion is citation-grounded, and
-// self-validated negative controls (only mutations that actually trip their target check are kept).
-//
-// IMPORTANT: the citations below are loop DRAFTS (verified: false). They point at specific, stable
-// reference pages + an extractable claim so a non-EE human can verify them by READING. Nothing here is
-// authoritative until a human verifies each citation and promotes the item into the locked evals/.
+// Loop-drafted proposal CONTENT for the ratified archetypes (redesign increment 7). Output:
+//   - RULE STATEMENTS: the plain-English text the operator ratifies once, with OPTIONAL citations
+//     (audit metadata) on the few rules with a clean external grounding. `verified: false` always.
+//   - per-archetype SCENARIOS, each carrying expectRules (the rules expected to apply to its
+//     recommended artifact) — mechanical, no citation to verify.
+//   - self-validated NEGATIVE CONTROLS.
+// No cited rubrics (the judge is gone, ADR-0013). Nothing here is authoritative until the operator
+// promotes it into the locked evals/.
 
 import type { Recommender } from '../../modules/recommend/recommender';
 import type { ComponentSearchProvider } from '../../modules/search/component-search-provider';
 import { applyRequirementsDefaults, DEFAULT_IO } from '../../shared/models/requirements';
 import type { Requirements, IoCounts } from '../../shared/models/requirements';
+import type { Part } from '../../shared/models/part';
+import type { BillOfMaterials } from '../../shared/models/bom';
+import type { Netlist } from '../../shared/models/netlist';
 import { makeCheckContext } from '../checks/context';
 import { ALL_CHECKS, runChecks } from '../checks/registry';
-import type { Part } from '../../shared/models/part';
+import { applicableRuleIds } from '../checks/rule';
 import { MUTATIONS, type GoodArtifact } from '../mutator/mutators';
 import type { Citation, CitationSource } from './citation';
-import type {
-  ScenarioDraft,
-  RubricAssertionDraft,
-  NegativeControlDraft,
-  ProposalBundle,
-} from './draft-types';
+import type { ScenarioDraft, RuleStatementDraft, NegativeControlDraft, ProposalBundle } from './draft-types';
 
 function cite(source: CitationSource, title: string, url: string, locator: string, claim: string): Citation {
   return { source, title, url, locator, claim, verified: false };
 }
 
-// Allow a PARTIAL io in scenario drafts (e.g. just `{ i2c: 1 }`); merge it onto DEFAULT_IO.
+// The one-time human-review surface: every SCORED rule's plain-English statement. Citations are
+// optional — present only for the rules with a clean, quantitative external grounding.
+const RULE_STATEMENTS: RuleStatementDraft[] = [
+  { id: 'parts-resolvable', statement: 'Every part named in the wiring and the parts list is a real part in the catalog.' },
+  { id: 'bom-completeness', statement: 'Every part used in the wiring also appears in the parts list (quantity at least one).' },
+  { id: 'netlist-graph', statement: 'The wiring is internally consistent: every wire connects to parts and pins that exist, and no power or ground pin is left unconnected.' },
+  { id: 'job-fitness', statement: 'For each capability the user asked for (e.g. measure temperature), the parts list includes at least one part from a category that provides it. Support parts (resistors, caps, connectors) need not match anything.' },
+  {
+    id: 'led-series-resistor',
+    statement: 'Every LED is wired through a series resistor — never straight to a control pin — so it cannot draw too much current.',
+    citation: cite('sparkfun', 'Light-Emitting Diodes (LEDs)', 'https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds', 'Limiting Current', 'An LED must be driven through a current-limiting resistor.'),
+  },
+  {
+    id: 'led-resistor-value',
+    statement: "When the LED's forward voltage and current are known, the chosen resistor is large enough to keep the LED within its safe current (Ohm's law).",
+    citation: cite('sparkfun', 'Light-Emitting Diodes (LEDs)', 'https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds', 'Limiting Current — Calculating the resistor value', 'R = (Vsupply − Vf) / If; e.g. (5V − 2V) / 0.02A = 150Ω.'),
+  },
+  {
+    id: 'pullup-present',
+    statement: 'When the design uses an I²C bus, that bus has pull-up resistors to the supply (without them the bus floats and will not work).',
+    citation: cite('sparkfun', 'I2C', 'https://learn.sparkfun.com/tutorials/i2c', 'Pull-up Resistors', 'SDA and SCL each require a pull-up to VCC (commonly 4.7K).'),
+  },
+  {
+    id: 'constraint-supply-rail',
+    statement: "When a part lists a supply voltage, it matches the project's power rail (e.g. a 5V-only part is not placed on a 3.3V rail).",
+    citation: cite('datasheet', 'ESP32-WROOM-32 Datasheet (Espressif)', 'https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf', 'Recommended Operating Conditions', 'VDD 3.0–3.6V, typical 3.3V.'),
+  },
+  { id: 'constraint-through-hole', statement: 'If the user required through-hole parts only, every part with a known package type is through-hole (not surface-mount).' },
+  { id: 'constraint-max-current', statement: 'If the user set a maximum current and every part lists its current draw, the total stays under the limit.' },
+  { id: 'constraint-battery', statement: 'If the project is meant to run on battery, the stated power source does not contradict that (e.g. it is not marked USB or wall-powered).' },
+];
+
+export function buildRuleStatements(): RuleStatementDraft[] {
+  return RULE_STATEMENTS;
+}
+
 type ScenarioInput = Omit<Partial<Requirements>, 'io'> & { io?: Partial<IoCounts> };
 
 function scenario(id: string, archetype: string, input: ScenarioInput, smoke = false): ScenarioDraft {
   const { io, ...rest } = input;
-  const requirements = applyRequirementsDefaults({
-    ...rest,
-    ...(io ? { io: { ...DEFAULT_IO, ...io } } : {}),
-  });
+  const requirements = applyRequirementsDefaults({ ...rest, ...(io ? { io: { ...DEFAULT_IO, ...io } } : {}) });
   const draft: ScenarioDraft = { id, archetype, requirements };
   if (smoke) draft.smoke = true;
   return draft;
 }
 
-// Each archetype: a golden scenario (+ optional held-out), a citation-grounded rubric, and the
-// requirements used to recommend a good artifact the mutator will break into negative controls.
 interface ArchetypeSpec {
   archetype: string;
   golden: ScenarioDraft;
   heldOut?: ScenarioDraft;
-  assertions: RubricAssertionDraft[];
 }
 
 const SPECS: ArchetypeSpec[] = [
@@ -54,59 +82,34 @@ const SPECS: ArchetypeSpec[] = [
     archetype: 'sensor-logger',
     golden: scenario('sl-golden', 'sensor-logger', { projectType: 'sensor-logger', mcu: { family: 'esp32' }, supply: { railVolts: 3.3, source: 'usb' }, functions: ['temperature', 'humidity'] }, true),
     heldOut: scenario('sl-heldout', 'sensor-logger', { projectType: 'sensor-logger', mcu: { family: 'esp32' }, supply: { railVolts: 3.3, source: 'usb' }, functions: ['temperature'] }),
-    assertions: [
-      { id: 'sl-a1', statement: 'Is a DHT22 an appropriate temperature & humidity sensor for a 3.3V data-logging project?', citation: cite('adafruit', 'DHT11, DHT22 and AM2302 Sensors', 'https://learn.adafruit.com/dht', 'Overview', 'DHT22/AM2302 senses temperature & humidity and operates at 3–5V — suited to ambient logging.') },
-      { id: 'sl-a2', statement: 'Does the DHT data line include a ~10K pull-up resistor to VCC?', citation: cite('adafruit', 'DHT11, DHT22 and AM2302 Sensors', 'https://learn.adafruit.com/dht', 'Connecting to your DHTxx sensor', 'Place a 10K resistor from the DATA pin to VCC as a pull-up.') },
-      { id: 'sl-a3', statement: 'Is the ESP32 supply consistent with its 3.3V operating voltage?', citation: cite('datasheet', 'ESP32-WROOM-32 Datasheet (Espressif)', 'https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf', 'Recommended Operating Conditions', 'VDD 3.0–3.6V, typical 3.3V.') },
-    ],
   },
   {
     archetype: 'gpio-indicator',
     golden: scenario('gi-golden', 'gpio-indicator', { projectType: 'indicator-display', mcu: { family: 'esp32' }, supply: { railVolts: 3.3, source: 'usb' }, functions: ['display-led'] }, true),
     heldOut: scenario('gi-heldout', 'gpio-indicator', { projectType: 'indicator-display', mcu: { family: 'esp32' }, supply: { railVolts: 3.3, source: 'usb' }, functions: ['display-led'], io: { digitalOut: 1 } }),
-    assertions: [
-      { id: 'gi-a1', statement: 'Is each LED driven through a current-limiting resistor sized by Ohm’s law?', citation: cite('sparkfun', 'Light-Emitting Diodes (LEDs)', 'https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds', 'Limiting Current — Calculating the resistor value', 'R = (Vsupply − Vf) / If; e.g. (5V − 2V) / 0.02A = 150Ω.') },
-      { id: 'gi-a2', statement: 'Is the chosen LED forward voltage consistent with a standard 5mm red LED at 20mA?', citation: cite('datasheet', 'Kingbright WP7113ID Datasheet', 'https://www.kingbright.com/attachments/file/psearch/000/00/00/WP7113ID(Ver.14B).pdf', 'Electrical / Optical Characteristics (Ta=25°C)', 'VF typ 2.0V (max 2.5V) at IF = 20mA.') },
-    ],
   },
   {
     archetype: 'i2c-oled',
     golden: scenario('oled-golden', 'i2c-oled', { projectType: 'indicator-display', mcu: { family: 'esp32' }, supply: { railVolts: 3.3, source: 'usb' }, functions: ['display-oled'], io: { i2c: 1 } }, true),
-    assertions: [
-      { id: 'oled-a1', statement: 'Does the I²C bus include pull-up resistors to VCC on SDA and SCL?', citation: cite('sparkfun', 'I2C', 'https://learn.sparkfun.com/tutorials/i2c', 'Pull-up Resistors', 'SDA and SCL each require a pull-up to VCC, commonly 4.7K.') },
-      { id: 'oled-a2', statement: 'Is an SSD1306 128x64 OLED an appropriate beginner I²C display?', citation: cite('adafruit', 'Monochrome OLED Breakouts', 'https://learn.adafruit.com/monochrome-oled-breakouts', 'Overview', 'SSD1306-based 128x64 monochrome OLED, I²C interface, 3.3–5V logic.') },
-    ],
   },
   {
     archetype: 'button-input',
     golden: scenario('btn-golden', 'button-input', { projectType: 'other', mcu: { family: 'esp32' }, supply: { railVolts: 3.3, source: 'usb' }, functions: ['button'], io: { digitalIn: 1 } }, true),
-    assertions: [
-      { id: 'btn-a1', statement: 'Does the button input use a pull-up (or pull-down) so the pin is never floating?', citation: cite('arduino', 'Input Pull-up Serial', 'https://docs.arduino.cc/built-in-examples/digital/InputPullupSerial/', 'Example description', 'Use INPUT_PULLUP (or an external pull-up) so an open switch reads a defined level.') },
-      { id: 'btn-a2', statement: 'Is the external pull-up value reasonable (~10K) for a digital button?', citation: cite('sparkfun', 'Pull-up Resistors', 'https://learn.sparkfun.com/tutorials/pull-up-resistors', 'Example: Digital Sensor', '10kΩ is a common pull-up value for a digital input / button.') },
-    ],
   },
   {
     archetype: 'actuator-control',
     golden: scenario('act-golden', 'actuator-control', { projectType: 'actuator-control', mcu: { family: 'esp32' }, supply: { railVolts: 3.3, source: 'usb' }, functions: ['relay'], io: { digitalOut: 1 } }),
-    assertions: [
-      { id: 'act-a1', statement: 'Is the relay coil driven through a transistor/driver rather than directly from a GPIO?', citation: cite('sparkfun', 'Transistors', 'https://learn.sparkfun.com/tutorials/transistors', 'Applications I: Switches', 'Use a transistor as a switch to drive loads beyond a GPIO’s current limit.') },
-      { id: 'act-a2', statement: 'Is there a flyback diode across the relay coil to clamp the switch-off spike?', citation: cite('sparkfun', 'Diodes', 'https://learn.sparkfun.com/tutorials/diodes', 'Flyback Diodes', 'Place a flyback diode across an inductive load (relay coil) to clamp the turn-off voltage spike.') },
-    ],
   },
   {
     archetype: 'battery-sensor',
     golden: scenario('batt-golden', 'battery-sensor', { projectType: 'sensor-logger', mcu: { family: 'esp32' }, supply: { railVolts: 3.3, source: 'battery' }, functions: ['temperature'], constraints: [{ kind: 'battery-powered', value: true }] }),
-    assertions: [
-      { id: 'batt-a1', statement: 'Is a 3.3V rail from a single Li-ion/LiPo cell regulated (3.7V nominal → 3.3V)?', citation: cite('sparkfun', 'Battery Technologies', 'https://learn.sparkfun.com/tutorials/battery-technologies', 'Lithium Polymer', 'A single LiPo cell is ~3.7V nominal (4.2V full charge); regulate down to 3.3V for 3.3V logic.') },
-      { id: 'batt-a2', statement: 'Does the design rely on a low-power/deep-sleep mode appropriate for battery operation?', citation: cite('adafruit', 'Adafruit HUZZAH32 ESP32 Feather', 'https://learn.adafruit.com/adafruit-huzzah32-esp32-feather', 'Power Management', 'The ESP32 supports deep-sleep for low-average-current battery operation.') },
-    ],
   },
 ];
 
-async function resolveParts(provider: ComponentSearchProvider, good: GoodArtifact): Promise<Map<string, Part>> {
+async function resolveParts(provider: ComponentSearchProvider, bom: BillOfMaterials, netlist: Netlist): Promise<Map<string, Part>> {
   const mpns = new Set<string>();
-  good.bom.lines.forEach((l) => mpns.add(l.mpn));
-  good.netlist.components.forEach((c) => {
+  bom.lines.forEach((l) => mpns.add(l.mpn));
+  netlist.components.forEach((c) => {
     if (c.mpn !== undefined) mpns.add(c.mpn);
   });
   const map = new Map<string, Part>();
@@ -117,15 +120,30 @@ async function resolveParts(provider: ComponentSearchProvider, good: GoodArtifac
   return map;
 }
 
-/** Keep ONLY mutations whose target check actually flips to violated for this good artifact. */
-async function selfValidatedControls(
-  good: GoodArtifact,
-  provider: ComponentSearchProvider,
-): Promise<NegativeControlDraft[]> {
+/** Attach expectRules = the rules applicable to this scenario's recommended artifact. */
+async function withExpectRules(scn: ScenarioDraft, recommender: Recommender, provider: ComponentSearchProvider): Promise<ScenarioDraft> {
+  const { bom, netlist } = await recommender.recommend(scn.requirements, provider);
+  const parts = await resolveParts(provider, bom, netlist);
+  const ctx = makeCheckContext({ requirements: scn.requirements, bom, netlist, parts });
+  return { ...scn, expectRules: applicableRuleIds(ctx) };
+}
+
+/** Keep ONLY mutations that CAUSE their target check to flip satisfied->violated (the mutation must be
+ * what breaks it — skip when the good baseline already violates the target, e.g. an archetype the
+ * recommender cannot yet satisfy, where the mutation would be a misleading no-op control). */
+async function selfValidatedControls(good: GoodArtifact, provider: ComponentSearchProvider): Promise<NegativeControlDraft[]> {
+  const goodParts = await resolveParts(provider, good.bom, good.netlist);
+  const goodCtx = makeCheckContext({ requirements: good.requirements, bom: good.bom, netlist: good.netlist, parts: goodParts });
+  const goodResults = runChecks(ALL_CHECKS, goodCtx);
+  const baselineStatus = (id: string): string | undefined => goodResults.find((r) => r.id === id)?.status;
+
   const out: NegativeControlDraft[] = [];
   for (const mutation of MUTATIONS) {
+    if (baselineStatus(mutation.targetCheckId) === 'violated') {
+      continue; // baseline already fails this check -> the mutation isn't what causes it
+    }
     const item = mutation.mutate(good);
-    const parts = await resolveParts(provider, { id: item.id, requirements: item.requirements, bom: item.bom, netlist: item.netlist });
+    const parts = await resolveParts(provider, item.bom, item.netlist);
     const ctx = makeCheckContext({ requirements: item.requirements, bom: item.bom, netlist: item.netlist, parts });
     const status = runChecks(ALL_CHECKS, ctx).find((r) => r.id === mutation.targetCheckId)?.status;
     if (status === 'violated') {
@@ -143,20 +161,16 @@ async function selfValidatedControls(
   return out;
 }
 
-export async function buildProposalBundles(
-  recommender: Recommender,
-  provider: ComponentSearchProvider,
-): Promise<ProposalBundle[]> {
+export async function buildProposalBundles(recommender: Recommender, provider: ComponentSearchProvider): Promise<ProposalBundle[]> {
   const bundles: ProposalBundle[] = [];
   for (const spec of SPECS) {
+    const scenarios: ScenarioDraft[] = [await withExpectRules(spec.golden, recommender, provider)];
+    if (spec.heldOut) {
+      scenarios.push(await withExpectRules(spec.heldOut, recommender, provider));
+    }
     const { bom, netlist } = await recommender.recommend(spec.golden.requirements, provider);
     const good: GoodArtifact = { id: spec.golden.id, requirements: spec.golden.requirements, bom, netlist };
-    bundles.push({
-      archetype: spec.archetype,
-      scenarios: spec.heldOut ? [spec.golden, spec.heldOut] : [spec.golden],
-      rubrics: [{ scenarioId: spec.golden.id, assertions: spec.assertions }],
-      negativeControls: await selfValidatedControls(good, provider),
-    });
+    bundles.push({ archetype: spec.archetype, scenarios, negativeControls: await selfValidatedControls(good, provider) });
   }
   return bundles;
 }

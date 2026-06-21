@@ -23,5 +23,12 @@
       "relay"
     ],
     "constraints": []
-  }
+  },
+  "expectRules": [
+    "parts-resolvable",
+    "bom-completeness",
+    "netlist-graph",
+    "job-fitness",
+    "constraint-supply-rail"
+  ]
 }

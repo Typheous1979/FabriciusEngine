@@ -23,5 +23,14 @@
       "display-led"
     ],
     "constraints": []
-  }
+  },
+  "expectRules": [
+    "parts-resolvable",
+    "bom-completeness",
+    "netlist-graph",
+    "job-fitness",
+    "led-series-resistor",
+    "led-resistor-value",
+    "constraint-supply-rail"
+  ]
 }
