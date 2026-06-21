@@ -17,51 +17,19 @@
   },
   {
     "id": "led-series-resistor",
-    "statement": "Every LED is wired through a series resistor — never straight to a control pin — so it cannot draw too much current.",
-    "citation": {
-      "source": "sparkfun",
-      "title": "Light-Emitting Diodes (LEDs)",
-      "url": "https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds",
-      "locator": "Limiting Current",
-      "claim": "An LED must be driven through a current-limiting resistor.",
-      "verified": false
-    }
+    "statement": "Every LED is wired through a series resistor — never straight to a control pin — so it cannot draw too much current."
   },
   {
     "id": "led-resistor-value",
-    "statement": "When the LED's forward voltage and current are known, the chosen resistor is large enough to keep the LED within its safe current (Ohm's law).",
-    "citation": {
-      "source": "sparkfun",
-      "title": "Light-Emitting Diodes (LEDs)",
-      "url": "https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds",
-      "locator": "Limiting Current — Calculating the resistor value",
-      "claim": "R = (Vsupply − Vf) / If; e.g. (5V − 2V) / 0.02A = 150Ω.",
-      "verified": false
-    }
+    "statement": "When the LED's forward voltage and current are known, the chosen resistor is large enough to keep the LED within its safe current (Ohm's law)."
   },
   {
     "id": "pullup-present",
-    "statement": "When the design uses an I²C bus, that bus has pull-up resistors to the supply (without them the bus floats and will not work).",
-    "citation": {
-      "source": "sparkfun",
-      "title": "I2C",
-      "url": "https://learn.sparkfun.com/tutorials/i2c",
-      "locator": "Pull-up Resistors",
-      "claim": "SDA and SCL each require a pull-up to VCC (commonly 4.7K).",
-      "verified": false
-    }
+    "statement": "When the design uses an I²C bus, that bus has pull-up resistors to the supply (without them the bus floats and will not work)."
   },
   {
     "id": "constraint-supply-rail",
-    "statement": "When a part lists a supply voltage, it matches the project's power rail (e.g. a 5V-only part is not placed on a 3.3V rail).",
-    "citation": {
-      "source": "datasheet",
-      "title": "ESP32-WROOM-32 Datasheet (Espressif)",
-      "url": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf",
-      "locator": "Recommended Operating Conditions",
-      "claim": "VDD 3.0–3.6V, typical 3.3V.",
-      "verified": false
-    }
+    "statement": "When a part lists a supply voltage, it matches the project's power rail (e.g. a 5V-only part is not placed on a 3.3V rail)."
   },
   {
     "id": "constraint-through-hole",

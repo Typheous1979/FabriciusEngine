@@ -1,6 +1,29 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-21 — M2 dry-run finding: the eval set does not yet isolate recommender quality (recorded, not buried)
+**Finding (verbatim, the real result of the stub dry-run against the 8 proposal scenarios):** M2 eval set
+does not yet isolate recommender quality. All 5 currently-satisfiable scenarios are already passed by the
+trivial M1 stub; the only red scenarios (oled/button/actuator) are fixture-blocked (M4), not
+recommender-blocked. The gate today measures fixture presence, not recommender quality. No scenario is
+both satisfiable-with-current-fixtures and stub-failing. M3's FIRST task, before recommender tuning, is
+to add at least one such discriminating scenario (or strengthen a rule so the stub's output fails
+something it currently passes); its absence is also a signal the rule set may under-constrain
+(ADR-0013 §10).
+
+- **Dry-run data:** trivial M1 stub scored by the implemented rules over the 8 `eval-proposals/`
+  scenarios → suite mean **0.625**, **4 total decided-violations**. Pass (1.0): sl-golden, sl-heldout,
+  gi-golden, gi-heldout, batt-golden. Fail (0): oled-golden (job-fitness + pullup-present), btn-golden
+  (job-fitness), act-golden (job-fitness) — all fixture-blocked.
+- **Posture (operator-directed):** promote ALL 8 scenarios with a zero-violations gate
+  (`thresholds.json {minScenarioScore:1.0, minSuiteMean:1.0}`); **M2 ends RED-and-wired**, not green —
+  the red surfaces only via the non-blocking full eval (CI `ci.yml` runs only ci/lint/typecheck/test;
+  no eval is per-push). The 4 unverified rule citations were STRIPPED from `eval-proposals/rules.json`
+  (must not ship in the locked oracle looking authoritative; the deterministic check is the gate).
+- **Completeness-probe gap (also on the record):** a spurious redundant part (resolvable, in the BOM,
+  floating passive pins) passes EVERY deterministic rule and escapes — NCFR proves rule soundness, not
+  completeness (ADR-0013 §10); surfaced + recorded, not gated.
+
 ## 2026-06-21 — M2 redesign increments 4–7: judge DELETED; deterministic-only oracle COMPLETE
 - **Pre-deletion gate (operator-required grep):** the M3 false-stall forward-note had not landed →
   STOPPED, drafted it (ADR-0013 §7: binary scores hide within-scenario progress, so M3 stall-detection

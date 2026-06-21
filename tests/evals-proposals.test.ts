@@ -63,14 +63,9 @@ describe('rule statements — the one-time human-review surface', () => {
     }
   });
 
-  it('citations are OPTIONAL; where present they are unverified drafts with a real source', () => {
-    const allowed = new Set(['adafruit', 'sparkfun', 'arduino', 'datasheet']);
+  it('rule statements ship WITHOUT citations (the 4 candidates were unverified — stripped)', () => {
     for (const r of rules) {
-      if (r.citation) {
-        expect(allowed.has(r.citation.source)).toBe(true);
-        expect(r.citation.claim.length).toBeGreaterThan(0);
-        expect(r.citation.verified).toBe(false);
-      }
+      expect(r.citation, `${r.id} unexpectedly carries a citation`).toBeUndefined();
     }
   });
 });

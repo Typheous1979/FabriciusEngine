@@ -18,15 +18,13 @@ import { makeCheckContext } from '../checks/context';
 import { ALL_CHECKS, runChecks } from '../checks/registry';
 import { applicableRuleIds } from '../checks/rule';
 import { MUTATIONS, type GoodArtifact } from '../mutator/mutators';
-import type { Citation, CitationSource } from './citation';
 import type { ScenarioDraft, RuleStatementDraft, NegativeControlDraft, ProposalBundle } from './draft-types';
 
-function cite(source: CitationSource, title: string, url: string, locator: string, claim: string): Citation {
-  return { source, title, url, locator, claim, verified: false };
-}
-
 // The one-time human-review surface: every SCORED rule's plain-English statement. Citations are
-// optional — present only for the rules with a clean, quantitative external grounding.
+// DELIBERATELY ABSENT — the four candidate citations were loop-drafted from model knowledge and
+// UNVERIFIED, so they must not ship in the locked oracle looking authoritative. The deterministic
+// check is the gate; a rule statement needs no citation. (RuleStatementDraft.citation stays optional
+// for a future human-supplied, verified citation.)
 const RULE_STATEMENTS: RuleStatementDraft[] = [
   { id: 'parts-resolvable', statement: 'Every part named in the wiring and the parts list is a real part in the catalog.' },
   { id: 'bom-completeness', statement: 'Every part used in the wiring also appears in the parts list (quantity at least one).' },
@@ -35,22 +33,18 @@ const RULE_STATEMENTS: RuleStatementDraft[] = [
   {
     id: 'led-series-resistor',
     statement: 'Every LED is wired through a series resistor — never straight to a control pin — so it cannot draw too much current.',
-    citation: cite('sparkfun', 'Light-Emitting Diodes (LEDs)', 'https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds', 'Limiting Current', 'An LED must be driven through a current-limiting resistor.'),
   },
   {
     id: 'led-resistor-value',
     statement: "When the LED's forward voltage and current are known, the chosen resistor is large enough to keep the LED within its safe current (Ohm's law).",
-    citation: cite('sparkfun', 'Light-Emitting Diodes (LEDs)', 'https://learn.sparkfun.com/tutorials/light-emitting-diodes-leds', 'Limiting Current — Calculating the resistor value', 'R = (Vsupply − Vf) / If; e.g. (5V − 2V) / 0.02A = 150Ω.'),
   },
   {
     id: 'pullup-present',
     statement: 'When the design uses an I²C bus, that bus has pull-up resistors to the supply (without them the bus floats and will not work).',
-    citation: cite('sparkfun', 'I2C', 'https://learn.sparkfun.com/tutorials/i2c', 'Pull-up Resistors', 'SDA and SCL each require a pull-up to VCC (commonly 4.7K).'),
   },
   {
     id: 'constraint-supply-rail',
     statement: "When a part lists a supply voltage, it matches the project's power rail (e.g. a 5V-only part is not placed on a 3.3V rail).",
-    citation: cite('datasheet', 'ESP32-WROOM-32 Datasheet (Espressif)', 'https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf', 'Recommended Operating Conditions', 'VDD 3.0–3.6V, typical 3.3V.'),
   },
   { id: 'constraint-through-hole', statement: 'If the user required through-hole parts only, every part with a known package type is through-hole (not surface-mount).' },
   { id: 'constraint-max-current', statement: 'If the user set a maximum current and every part lists its current draw, the total stays under the limit.' },
