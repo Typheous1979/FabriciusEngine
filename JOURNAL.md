@@ -1,6 +1,34 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-21 — M2 COMPLETE: deterministic-only oracle wired + promoted; tagged v0.2.0-m2 (red-and-wired)
+- **M2 oracle redesign complete:** deterministic-only, **LLM-judge DELETED**, rules-as-the-unit. The
+  ~10 deterministic rules are the whole oracle; integrity = NCFR (targeted soundness) + non-targeted
+  completeness probe; the only human gate is a one-time plain-English rule-statement ratification.
+- **Contract realigned** (lock lifted, diffs applied verbatim, lock restored — `git diff` of
+  `.claude/settings.json` empty; never staged/committed): new **ADR-0013** (deterministic-only v1 oracle;
+  ε=0; §7 M3 false-stall secondary-signal note) + amendments to ADR-0004/0007 (DO-NOT-IMPLEMENT
+  banner)/0008/0009, SPEC §5/§6, `evals/README.md`, ROADMAP M2/M3. Commit `50bd0e7`.
+- **Promoted into locked `evals/` (copy, not authored — `diff` byte-identical to `eval-proposals/`):**
+  `rules.json` (11 statements, citations stripped as unverified), all **8 scenarios** (with `expectRules`),
+  **25 negative controls**, and `thresholds.json` = **zero-violations gate `{minScenarioScore:1.0,
+  minSuiteMean:1.0}`**. Commit `cfea906`. Nightly **non-blocking** eval (`.github/workflows/eval.yml`,
+  schedule + manual only, no push/PR trigger) committed `812e898`.
+- **Gate posture: RED-and-wired by design** — full-eval suite mean **0.625** (5/8 pass). The 3 red
+  archetypes (oled / button / actuator) are **fixture-blocked (M4), NOT recommender-blocked**; the gate
+  of record (`ci.yml`: ci/lint/typecheck/test, **162/162**) stays green and the red surfaces only via the
+  non-blocking nightly.
+- **M3 increment 1 (BEFORE recommender tuning):** add at least one scenario that is **satisfiable with
+  current fixtures AND failed by the M1 stub** — today's gate measures **fixture presence, not
+  recommender quality** (no scenario is both satisfiable-now and stub-failing; see the dry-run finding
+  below).
+- **Open v1 limit (decide at M3 start):** the **spurious-part defect escapes every rule**
+  (completeness-probe gap, ADR-0013 §10) — decide whether it earns a v1 rule (e.g. "no orphan/unconnected
+  part") or stays an accepted limitation.
+- **Tag `v0.2.0-m2`** on the M2-complete commit. (Worked on `main` directly this session, contrary to the
+  "branch first" guidance; recovered by creating branch `m2-oracle-redesign-rules-unit` at HEAD for the
+  push — `main` is not pushed.)
+
 ## 2026-06-21 — M2 dry-run finding: the eval set does not yet isolate recommender quality (recorded, not buried)
 **Finding (verbatim, the real result of the stub dry-run against the 8 proposal scenarios):** M2 eval set
 does not yet isolate recommender quality. All 5 currently-satisfiable scenarios are already passed by the

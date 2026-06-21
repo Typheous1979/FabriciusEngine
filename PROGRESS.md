@@ -1,18 +1,16 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
-**Current milestone:** M2 (eval harness) — **ORACLE REDESIGN COMPLETE (loop side): deterministic-only,
-rules-as-the-unit, judge cut** (approved 2026-06-21; plan `~/.claude/plans/plan-mode-draft-crispy-rose.md`).
-All redesign increments (R1–R3 + 4–7) built + gate-green: controlled vocabularies + job-fitness rule +
-DS18B20/`wrong-category` control → **judge DELETED** (binary scoring) → rule applicability + M3 violation
-count → completeness probe + dropped perpetual-unknown rules → regenerated rules-based proposals. **Test
-162/162, 20 suites; eval:smoke empty-oracle exit 0, no judge.** The write-locked contract diffs
-(`NOTES/m2-redesign-contract-diffs.md`) are **NOT yet committed** (operator-chosen sequencing: code led
-contract), so SPEC/evals-README/ADR-0007 temporarily describe the deleted judge. M1 remains tagged
-`v0.1.0-m1`.
-**Last good tag:** `v0.1.0-m1` (M1). Prior: `v0.0.2-devcontainer`, `v0.0.1-m0` (M0, rollback drill passed).
-**Gate:** green at every increment (`npm ci`+lint+typecheck+test), now **test 141/141, 17 suites**; the
-three `eval:*` scripts run and exit 0 (empty-oracle: gate wired, not green — even with 39 drafts staged).
+**Current milestone:** **M2 COMPLETE — tagged `v0.2.0-m2`** (deterministic-only oracle; LLM-judge
+DELETED; rules-as-the-unit). Contract realigned (new ADR-0013 + amendments to ADR-0004/0007/0008/0009,
+SPEC §5/§6, evals/README, ROADMAP M2/M3); all 8 scenarios + the zero-violations threshold
+`{minScenarioScore:1.0, minSuiteMean:1.0}` promoted into the locked `evals/`; nightly **non-blocking**
+eval report committed (`.github/workflows/eval.yml`). **Gate posture: RED-and-wired by design** —
+full-eval suite mean **0.625**; the 3 red archetypes (oled/button/actuator) are **fixture-blocked (M4),
+not recommender-blocked**. Next: M3.
+**Last good tag:** `v0.2.0-m2` (M2). Prior: `v0.1.0-m1` (M1), `v0.0.2-devcontainer`, `v0.0.1-m0`.
+**Gate:** `npm ci`+lint+typecheck+test green; **test 162/162, 20 suites**. (`npm run eval` is RED by
+design — surfaced only via the non-blocking nightly, never per-push.)
 
 ## Done
 - Repo initialized (git, `main`); `.claude/settings.local.json` untracked, `.claude/settings.json` tracked.
@@ -113,27 +111,24 @@ three `eval:*` scripts run and exit 0 (empty-oracle: gate wired, not green — e
   still empty-oracle + exit 0 with 39 drafts present. Gate green; test **141/141, 17 suites**.
 
 ## In progress
-- **None on the loop side — the deterministic-only oracle redesign (R1–R3 + increments 4–7) is COMPLETE
-  + gate-green.** Loop increments (each own commit): R1 vocabularies (`1c185d3`), R2 job-fitness
-  (`11e1428`), R3 DS18B20/`wrong-category` (`99645be`); **4 judge DELETED** (`1f6c0ab`), **5 rule
-  applicability + M3 violation count** (`06845df`), **6 completeness probe + dropped perpetual-unknown
-  rules** (`fbbfc4b`), **7 regenerated rules-based proposals** (`aebdb14`). Test **162/162, 20 suites**.
+- **None — M2 is COMPLETE, promoted into locked `evals/`, and tagged `v0.2.0-m2`.** The eval gate is
+  RED-and-wired by design (full-eval suite mean 0.625); the 3 red archetypes are fixture-blocked (M4).
 
-## Next (M2 — HUMAN-GATED work only; the loop is done until M3)
-- **Commit the contract diffs** (`NOTES/m2-redesign-contract-diffs.md`, drafts `43767fa`+`1a42c0c`): new
-  `decisions/0013` (deterministic-only v1 oracle; ε=0 + the M3 false-stall secondary-signal note §7);
-  amend ADR-0004 (deterministic-only), ADR-0007 (DO-NOT-IMPLEMENT banner / superseded-for-v1), ADR-0009
-  (ε=0, suite quantum), ADR-0008 (re-tune X vs `1/N_archetype`); SPEC §5/§6; `evals/README.md`; ROADMAP
-  M2/M3. **Until committed, SPEC/evals-README/ADR-0007 describe the deleted judge** (operator-chosen
-  sequencing — code led contract).
-- **Ratify the rule statements** — `eval-proposals/rules.json` (11 plain-English statements; verify the
-  4 optional citations). This is the only recurring human gate.
-- **Promote** approved rule statements + scenarios (with `expectRules`) + negative controls from
-  `eval-proposals/` into the write-locked `evals/{rules,scenarios,calibration}/`; set
-  `evals/thresholds.json` (deterministic thresholds; NCFR=1 + known-good-pass + completeness probe).
-  That turns the wired gate green → M3.
-- **HARD-GATE (human-only):** committing the contract diffs; authoring `evals/`; rule-statement
-  ratification; any `Part`-schema change.
+## Next (M3 — recommender to threshold; the FIRST increment is a discriminating scenario)
+- **M3 increment 1 (BEFORE any recommender tuning):** add at least one scenario that is **satisfiable
+  with current fixtures AND failed by the trivial M1 stub** (or strengthen a rule so the stub's current
+  output fails something it now passes). Rationale (JOURNAL 2026-06-21): today's gate measures **fixture
+  presence, not recommender quality** — all 5 currently-satisfiable scenarios already pass the stub, and
+  the only red scenarios are fixture-blocked. Without a discriminating scenario, stall-detection +
+  threshold can't actually move on recommender improvements.
+- **Open v1 limit to decide at M3 start:** the **completeness-probe gap** — a spurious/redundant extra
+  part (resolvable, in the BOM, floating passive pins) passes EVERY rule and ESCAPES (NCFR proves
+  soundness, not completeness — ADR-0013 §10). Decide whether it earns a v1 rule (e.g. "no orphan/
+  unconnected part") or stays an accepted limitation.
+- **Then M3 proper:** iterate the recommender until the golden set passes the zero-violations gate; halt
+  on stall (ADR-0009; ε=0 + the decided-violation secondary signal) or the cost ceiling. Fixture work
+  for oled/button/relay (M4) unblocks those archetypes.
+- **HARD-GATE (human-only):** authoring `evals/`; any `Part`-schema change; provider/live-API; tagging v1.
 
 ## Blockers
 - None. (Resolved: Node toolchain was absent from the automation shell; Node 24 LTS now installed and pinned.)
