@@ -6,7 +6,7 @@ export * from './types';
 export * from './context';
 export * from './result';
 export * from './units';
-export * from './part-category';
+export * from '../shared/models/part-category';
 export * from './structural';
 export * from './value';
 export * from './constraint';
