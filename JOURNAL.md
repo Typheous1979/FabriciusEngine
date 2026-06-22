@@ -1,6 +1,27 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-22 — Cost-cap amendment: attended operation is v1's cost control; numeric instrumentation deferred to multi-user (ADR-0015)
+- **Decision (operator-gated, ADR-0015):** v1 (single-operator, attended, local) cost control = supervised
+  operation under the ~30-turn per-increment cap (ADR-0011), observed and honored. Numeric per-budget token
+  instrumentation, the dollar ceiling as an enforced figure, and per-run spend recording are DEFERRED to
+  the multi-user / unattended milestone.
+- **Why:** read-only audit found the three named budgets have no numeric caps and no instrumentation, and
+  the per-run dollar ceiling was never recorded — because every run was attended and within the turn cap,
+  and the dollar ceiling is scoped to unattended runs. Building metering now instruments a cost-scaling mode
+  v1 does not have.
+- **Trigger (hard prerequisite-gate):** the deferred instrumentation MUST exist and be green before crossing
+  SPEC §2's "no accounts/auth/multi-tenancy" boundary — i.e. before any multi-user, hosted, or
+  unattended-at-scale operation. The trigger is the operating-mode change, not a date.
+- **Honesty note:** the per-run spend-note discipline lapsed for the 2026-06-21/-22 runs (M2-redesign → M5).
+  Under ADR-0015 that discipline is explicitly deferred (not silently dropped) until multi-user makes it
+  load-bearing; attended turn-observation is the v1 control of record.
+- **Scope vs ADR-0011:** supersedes only the *implication* that v1 closure needs numeric per-budget caps;
+  ADR-0011's per-increment cap, model tiers, stop/stall conditions, and dollar-ceiling *policy* stand. Cap
+  changes remain HARD-GATE.
+- **Applied:** ADR-0015 created (`decisions/`), ROADMAP M5 Accept + Status amended, CLAUDE.md token-budgets
+  pointer added. The proposed SPEC §6 cost bullet was REJECTED by the operator — SPEC.md untouched.
+
 ## 2026-06-22 — M5 button + OLED: the {1.0, 1.0} eval gate is REACHED (all 9 golden green)
 - **What landed:** the last two archetypes — **button** and **OLED** — on the proven wiring registry.
   Each is a fixture + a `CATEGORY_TO_ENUM` entry + a `WIRING_REGISTRY` template. `btn-golden` and

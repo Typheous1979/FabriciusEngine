@@ -51,8 +51,9 @@ three formerly-red archetypes flipped green by adding **fixture + category + tem
 bus-infrastructure extension (the first I²C peripheral to meet the pull-up pass). M3's `{1.0, 1.0}`
 all-9-green acceptance — re-chartered into M4 + M5 because the M2-ratified golden set outran the catalog —
 is now satisfied **at the eval-gate level**. Remaining to CLOSE the M5 milestone (beyond the eval gate,
-per M5 Accept): the SPEC §6 v1-"done" checklist, the three token budgets instrumented + within caps, and
-a rollback drill.
+per M5 Accept): the SPEC §6 v1-"done" checklist and a rollback drill. (The three token budgets are
+honored by **attended operation** under the ~30-turn per-increment cap; numeric per-budget instrumentation
+is **deferred to the multi-user milestone** — ADR-0015.)
 
 ## Cross-cutting — Validation seam (foundational increment; slotted NEXT, ahead of M4)
 **Not a milestone — a small foundational change that unblocks honest framing now and deeper verification
@@ -106,6 +107,8 @@ template registry** so a new archetype is addable as **fixture + category + temp
 recommender code. Recommender and oracle **unified on one `PartCategory` vocabulary**. The 3 red
 archetypes — **oled / button / relay** — are M5's **first proof**: add their fixtures + categories +
 wiring templates and the gate goes green with no recommender-core change.
-**Accept:** the SPEC §6 checklist all green; three token budgets instrumented and within caps; rollback
+**Accept:** the SPEC §6 checklist all green; the three token budgets honored via attended operation under
+the ~30-turn per-increment cap (numeric per-budget instrumentation deferred to the multi-user milestone —
+ADR-0015); rollback
 drill passed; **the eval gate reaches `{1.0, 1.0}` (all 9 golden scenarios green)**; and **adding an
 archetype requires no recommender-core code change — only data (fixture + category) + a wiring template.**

@@ -58,6 +58,7 @@ check, NOT the gate of record (host installs of Node/gh are not required or trus
 
 ### Token budgets (track separately)
 `loop-build` · `eval-harness` · `product-runtime`.
+v1 (attended, single-operator) honors these by supervised operation under the per-increment cap; numeric per-budget instrumentation + the enforced dollar ceiling are deferred to the multi-user / unattended milestone (ADR-0015).
 
 ### Model tiers
 Maker on a cheaper model (Sonnet/Haiku). Reserve the strongest model for planning and the verifier/judge.
