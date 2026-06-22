@@ -1,0 +1,68 @@
+// M4 increment 1: ComponentSearchProvider.searchByCategory — a structured category query that matches
+// the CONTROLLED PartCategory (via partCategoryOf / CATEGORY_TO_ENUM), an EXACT enum match, not a
+// substring on the raw category string. This is the capability that unblocks catalog-driven selection.
+
+import { describe, it, expect } from 'vitest';
+import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
+import { partCategoryOf } from '../src/shared/models/part-category';
+
+const provider = new FixtureComponentSearchProvider();
+const mpns = (parts: { mpn: string }[]) => parts.map((p) => p.mpn).sort();
+
+describe('searchByCategory — exact controlled-category match', () => {
+  it('returns exactly the parts whose NORMALIZED category equals the query', async () => {
+    expect(mpns(await provider.searchByCategory('resistor'))).toEqual(['CF14JT220R']);
+    expect(mpns(await provider.searchByCategory('temp-humidity-sensor'))).toEqual(['DHT22']);
+    expect(mpns(await provider.searchByCategory('temperature-sensor'))).toEqual(['DS18B20']);
+    expect(mpns(await provider.searchByCategory('mcu'))).toEqual(['ESP32-WROOM-32']);
+    expect(mpns(await provider.searchByCategory('led'))).toEqual(['WP7113ID']);
+  });
+
+  it('is exact-enum, NOT a substring match (where free-text and the controlled query diverge)', async () => {
+    // Free-text "temperature" substring-hits BOTH the temp+humidity part and the temperature-only part...
+    expect(mpns(await provider.search('temperature'))).toEqual(['DHT22', 'DS18B20']);
+    // ...but the controlled 'temperature-sensor' query returns ONLY the temperature-only sensor.
+    expect(mpns(await provider.searchByCategory('temperature-sensor'))).toEqual(['DS18B20']);
+    // And 'mcu' (enum) finds the ESP32 even though its raw category "RF Microcontrollers" has no "mcu"
+    // substring — free-text "mcu" misses it; the controlled query does not.
+    expect(mpns(await provider.search('mcu'))).toEqual([]);
+    expect(mpns(await provider.searchByCategory('mcu'))).toEqual(['ESP32-WROOM-32']);
+  });
+
+  it('returns [] for a controlled category no fixture provides (not an error, not a substring guess)', async () => {
+    expect(await provider.searchByCategory('oled-display')).toEqual([]);
+    expect(await provider.searchByCategory('relay')).toEqual([]);
+    expect(await provider.searchByCategory('pushbutton')).toEqual([]);
+    expect(await provider.searchByCategory('humidity-sensor')).toEqual([]); // DHT22 is temp-humidity-sensor, not humidity-sensor
+  });
+});
+
+describe('searchByCategory — relies on the build-time coverage invariant (no silent miss)', () => {
+  it('EVERY fixture part normalizes to a controlled category (unmapped = build failure, not a silent miss)', async () => {
+    // searchByCategory excludes any part whose raw category is unmapped (partCategoryOf -> undefined).
+    // Its correctness (a real fixture is never silently missed for its category) therefore depends on
+    // every fixture category being mapped — the same invariant tests/evals-part-category enforces as a
+    // BUILD FAILURE. Re-assert it here at the search layer: no fixture normalizes to undefined.
+    const all = await provider.search(''); // empty query returns the whole catalog
+    expect(all.length).toBeGreaterThan(0);
+    for (const part of all) {
+      expect(
+        partCategoryOf(part),
+        `fixture ${part.mpn} category "${part.category}" is unmapped — would be silently missed; extend CATEGORY_TO_ENUM`,
+      ).not.toBeUndefined();
+    }
+  });
+});
+
+describe('searchByCategory — additive: existing methods unchanged (regression)', () => {
+  it('search(string) free-text behavior is unchanged', async () => {
+    expect(mpns(await provider.search('resistor'))).toEqual(['CF14JT220R']);
+    expect(mpns(await provider.search('led'))).toEqual(['WP7113ID']);
+    expect((await provider.search('')).length).toBe(5); // empty query returns all 5 fixtures
+  });
+
+  it('getByMpn is unchanged', async () => {
+    expect((await provider.getByMpn('DHT22'))?.mpn).toBe('DHT22');
+    expect(await provider.getByMpn('NONEXISTENT')).toBeNull();
+  });
+});

@@ -4,6 +4,7 @@
 
 import type { ComponentSearchProvider } from './component-search-provider';
 import type { Part, ParametricAttribute } from '../../shared/models/part';
+import { partCategoryOf, type PartCategory } from '../../shared/models/part-category';
 import { normalizeAttributeValue } from './normalize';
 import { FIXTURE_PARTS, type RawPart } from './fixtures/parts';
 
@@ -59,5 +60,14 @@ export class FixtureComponentSearchProvider implements ComponentSearchProvider {
 
   getByMpn(mpn: string): Promise<Part | null> {
     return Promise.resolve(ALL_PARTS.find((p) => p.mpn === mpn) ?? null);
+  }
+
+  // EXACT controlled-category match: normalize each Part's free-text category via partCategoryOf and
+  // keep the ones whose controlled category equals the query. Unmapped categories normalize to
+  // undefined and are excluded — and the build-time CATEGORY_TO_ENUM coverage invariant
+  // (tests/evals-part-category) guarantees no fixture category is unmapped, so a real part is never
+  // silently missed. This is NOT a substring match on the raw category string.
+  searchByCategory(category: PartCategory): Promise<Part[]> {
+    return Promise.resolve(ALL_PARTS.filter((p) => partCategoryOf(p) === category));
   }
 }
