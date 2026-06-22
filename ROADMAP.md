@@ -42,7 +42,7 @@ oracle) or the cost ceiling.
 **Accept:** full eval ≥ threshold; all deterministic **rules** green on golden set; held-out
 generalization set ≥ threshold AND within margin X (ADR-0008); per-recommendation cost within budget.
 
-**Status (2026-06-22) — the `{1.0, 1.0}` eval gate is REACHED: all 9 golden scenarios green (suite mean
+**Status (2026-06-22) — M5 CLOSED (tag `v0.3.0-m5`); the `{1.0, 1.0}` eval gate is REACHED: all 9 golden scenarios green (suite mean
 1.0, 0 violations).** Catalog-driven selection (M4/M5) and the category → wiring-template registry (M5)
 are complete: the recommender selects via `FUNCTION_ALLOWED_CATEGORIES` → `searchByCategory` and wires
 every peripheral through `WIRING_REGISTRY`, with **sensor / led / relay / button / OLED** all live. The
@@ -50,8 +50,9 @@ three formerly-red archetypes flipped green by adding **fixture + category + tem
 **button** with **zero recommender-core change**; the **OLED** additionally needed a **one-time**
 bus-infrastructure extension (the first I²C peripheral to meet the pull-up pass). M3's `{1.0, 1.0}`
 all-9-green acceptance — re-chartered into M4 + M5 because the M2-ratified golden set outran the catalog —
-is now satisfied **at the eval-gate level**. Remaining to CLOSE the M5 milestone (beyond the eval gate,
-per M5 Accept): the SPEC §6 v1-"done" checklist and a rollback drill. (The three token budgets are
+is now satisfied. **M5 is CLOSED at tag `v0.3.0-m5` (2026-06-22):** the SPEC §6 v1-"done" checklist is met
+and the rollback-to-tip drill passed (clean `c461693`: `npm ci` + lint + typecheck + test 202/202 + full
+eval 9/9, 0 violations). (The three token budgets are
 honored by **attended operation** under the ~30-turn per-increment cap; numeric per-budget instrumentation
 is **deferred to the multi-user milestone** — ADR-0015.)
 
