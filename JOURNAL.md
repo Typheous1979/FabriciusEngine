@@ -1,6 +1,39 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-22 — M5 button + OLED: the {1.0, 1.0} eval gate is REACHED (all 9 golden green)
+- **What landed:** the last two archetypes — **button** and **OLED** — on the proven wiring registry.
+  Each is a fixture + a `CATEGORY_TO_ENUM` entry + a `WIRING_REGISTRY` template. `btn-golden` and
+  `oled-golden` flip green; eval **0.778 → 1.000 (9/9), 0 violations, selfConsistent**. Prior 7 scenarios
+  **byte-identical** (before/after snapshot diff). Gate green (**202/202**, 28 suites). This satisfies the
+  M5 / ADR-0014 `{1.0, 1.0}` eval-gate criterion. (Full M5 milestone closure — SPEC §6 checklist, token
+  budgets, rollback drill — is still pending; the eval gate ≠ the whole milestone.)
+- **Button = active-low with an EXPLICIT external pull-up (chosen, with rationale).** `SW1.term2 → GND`;
+  `term1 + a fresh GPIO + the pull-up bottom` share one signal net; `pull-up top → VCC`. Chosen over the
+  GPIO-direct internal-pull-up topology because the internal pull-up is a **firmware** config invisible to
+  the netlist, and a fully-floating input (no pull) is a real hobbyist bug `netlist-graph` cannot catch
+  (signal pins may float; ADR-0013 §10). The explicit resistor keeps the pull **visible and reviewable**,
+  reuses the LED's proven support-part mechanism, and the catalog already has `resistor`. (Degraded
+  GPIO-direct fallback only if no resistor exists — then the internal pull-up is relied on, documented in
+  the template.)
+
+### RECORD — OLED ↔ I²C pass: the registry meets the bus-infrastructure pass (composition PROVEN)
+- **The integration:** the OLED is the **first I²C peripheral**, so it must share the bus the existing
+  pull-up pass ties. The OLED template wires VCC/GND→rails and calls a NEW `ctx.joinI2c(ref, 'SDA','SCL')`;
+  the I²C pass (in `serialize()`) then ties registered devices onto the SAME `I2C{n}_SDA/SCL` net as the
+  pull-ups — between the MCU master and the pull-up. **Proven, not asserted** (snapshot): `I2C1_SDA =
+  U1.SDA1 — DS1.SDA — R1.2`, `I2C1_SCL = U1.SCL1 — DS1.SCL — R2.2`. One shared bus line per signal; **no
+  double-wire, no stub** (a test asserts the OLED's SDA/SCL each appear in exactly one net). For an I²C
+  design with **no** peripheral device (gi-i2c-golden), the device list is empty → bus nets **byte-identical**.
+- **The "zero recommender-core change" nuance (honest):** relay + button added with **zero** lines of
+  `trivial-recommender.ts`. The **OLED** additionally needed a **one-time** edit to the I²C
+  bus-infrastructure pass (`WireContext.joinI2c` + the pass collecting I²C devices) — this is exactly the
+  **"bus-infrastructure dimension" the relay-increment JOURNAL flagged as a future seam**, now realized.
+  It is NOT a per-archetype core change: **subsequent I²C peripherals are template-only** (they just call
+  `joinI2c`). So the registry's "addable as data + template" property holds, with the bus seam being a
+  one-time foundational add (in the same spirit as the registry itself; ADR-0014 says wiring is not
+  data-only). Charter **fulfilled, not amended** — see `NOTES/roadmap-status-m5-complete-button-oled.md`.
+
 ## 2026-06-22 — M5 wiring registry + relay archetype (act-golden GREEN; eval 0.667 → 0.778, 7/9)
 - **What landed:** a **category → wiring-template registry** (`src/modules/recommend/wiring.ts`:
   `WIRING_REGISTRY: PartCategory → WiringTemplate`; each template owns its pins, support parts, and a

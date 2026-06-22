@@ -17,6 +17,8 @@ describe('searchByCategory — exact controlled-category match', () => {
     expect(mpns(await provider.searchByCategory('mcu'))).toEqual(['ESP32-WROOM-32']);
     expect(mpns(await provider.searchByCategory('led'))).toEqual(['WP7113ID']);
     expect(mpns(await provider.searchByCategory('relay'))).toEqual(['RELAY-1CH-3V3-MOD']);
+    expect(mpns(await provider.searchByCategory('pushbutton'))).toEqual(['TS-1187A-B']);
+    expect(mpns(await provider.searchByCategory('oled-display'))).toEqual(['OLED-096-I2C']);
   });
 
   it('is exact-enum, NOT a substring match (where free-text and the controlled query diverge)', async () => {
@@ -31,8 +33,6 @@ describe('searchByCategory — exact controlled-category match', () => {
   });
 
   it('returns [] for a controlled category no fixture provides (not an error, not a substring guess)', async () => {
-    expect(await provider.searchByCategory('oled-display')).toEqual([]);
-    expect(await provider.searchByCategory('pushbutton')).toEqual([]);
     expect(await provider.searchByCategory('humidity-sensor')).toEqual([]); // DHT22 is temp-humidity-sensor, not humidity-sensor
   });
 });
@@ -57,8 +57,11 @@ describe('searchByCategory — relies on the build-time coverage invariant (no s
 describe('searchByCategory — additive: existing methods unchanged (regression)', () => {
   it('search(string) free-text behavior is unchanged', async () => {
     expect(mpns(await provider.search('resistor'))).toEqual(['CF14JT220R']);
-    expect(mpns(await provider.search('led'))).toEqual(['WP7113ID']);
-    expect((await provider.search('')).length).toBe(6); // empty query returns all 6 fixtures (incl. the relay module)
+    // free-text 'led' now ALSO substring-hits 'OLED' (o-LED) — exactly the imprecision the controlled
+    // searchByCategory('led') avoids (it returns only the real LED via exact 'LED Indication' -> 'led').
+    expect(mpns(await provider.search('led'))).toEqual(['OLED-096-I2C', 'WP7113ID']);
+    expect(mpns(await provider.searchByCategory('led'))).toEqual(['WP7113ID']);
+    expect((await provider.search('')).length).toBe(8); // empty query returns all 8 fixtures (incl. relay, button, OLED)
   });
 
   it('getByMpn is unchanged', async () => {

@@ -289,7 +289,20 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims'> {
 
   // Peripheral wiring is uniformly registry-driven: each peripheral's template wires its main +
   // support components into the netlist through the shared WireContext (rails + GPIO allocator + nets).
-  const ctx: WireContext = { mcuRef: sel.mcu?.ref ?? null, allocGpio, vcc, gnd, nets };
+  // I²C peripherals (the OLED) register their bus pins via ctx.joinI2c; the I²C pass below ties them onto
+  // the bus net alongside the pull-ups (this list is empty for designs with no I²C device, keeping their
+  // bus nets byte-identical).
+  const i2cDevices: { ref: string; sdaPin: string; sclPin: string }[] = [];
+  const ctx: WireContext = {
+    mcuRef: sel.mcu?.ref ?? null,
+    allocGpio,
+    vcc,
+    gnd,
+    nets,
+    joinI2c: (deviceRef, sdaPin, sclPin) => {
+      i2cDevices.push({ ref: deviceRef, sdaPin, sclPin });
+    },
+  };
   for (const p of sel.peripherals) {
     const template = WIRING_REGISTRY[p.category];
     if (!template) {
@@ -318,13 +331,25 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims'> {
     // power pin and the pull-up resistors, which is what pullup-present looks for.
     vcc.push({ component: bus.sdaPullup.ref, pin: '1' });
     vcc.push({ component: bus.sclPullup.ref, pin: '1' });
+    // I²C peripherals (e.g. the OLED) join the PRIMARY bus, wired between the MCU master and the pull-up
+    // on the SAME net — so SDA/SCL is one shared bus, not a per-device stub. Empty list => byte-identical
+    // bus nets for I²C designs with no peripheral device (e.g. gi-i2c-golden).
+    const devices = bus.index === 1 ? i2cDevices : [];
     nets.push({
       name: `I2C${bus.index}_SDA`,
-      connections: [{ component: sel.mcu.ref, pin: sdaPin }, { component: bus.sdaPullup.ref, pin: '2' }],
+      connections: [
+        { component: sel.mcu.ref, pin: sdaPin },
+        ...devices.map((d) => ({ component: d.ref, pin: d.sdaPin })),
+        { component: bus.sdaPullup.ref, pin: '2' },
+      ],
     });
     nets.push({
       name: `I2C${bus.index}_SCL`,
-      connections: [{ component: sel.mcu.ref, pin: sclPin }, { component: bus.sclPullup.ref, pin: '2' }],
+      connections: [
+        { component: sel.mcu.ref, pin: sclPin },
+        ...devices.map((d) => ({ component: d.ref, pin: d.sclPin })),
+        { component: bus.sclPullup.ref, pin: '2' },
+      ],
     });
   }
 

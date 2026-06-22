@@ -10,13 +10,14 @@ the recommender has made its first real quality gain. Increment 1 added the scen
 the recommender to wire SDA/SCL pull-ups to VCC when `io.i2c > 0`, flipping gi-i2c-golden (and the pull-up
 half of oled-golden) to satisfied — with **no perturbation to non-I²C designs** (the change is gated on
 `io.i2c > 0`).
-**Gate posture (2026-06-22, after the M5 wiring registry + relay): RED-and-wired, now 0.778** — full-eval
-suite mean **0.778** (7/9), **2** total decided-violations (up from 0.667). `act-golden` (the **relay**
-archetype) flipped **green** via the new **category → wiring-template registry**: the relay landed as a
-**fixture + category + template with ZERO recommender-core change** — the M5 / ADR-0014 first-proof claim,
-demonstrated. The **2** remaining reds — **oled / button** — stay **fixture-blocked (M5)**: each fails only
-job-fitness for a missing fixture (`oled-display` / `pushbutton`). CI gate of record
-(ci/lint/typecheck/test) stays green; the eval red surfaces only via the non-blocking nightly.
+**Gate posture (2026-06-22, after M5 button + OLED): GREEN — the `{1.0, 1.0}` eval gate is REACHED.**
+Full-eval suite mean **1.000 (9/9)**, **0** decided-violations, selfConsistent — **all golden scenarios
+green** (up from 0.778). The last two reds flipped: **button** (active-low with an explicit external
+pull-up) and **OLED** (I²C — its SDA/SCL join the SAME bus net as the pull-ups, the registry meeting the
+bus pass). All five archetype families — sensor / led / relay / button / OLED — are registry-driven.
+(M5 milestone CLOSURE — SPEC §6 checklist, token budgets, rollback drill — is still pending; the eval gate
+is met, the whole milestone is not yet closed.) CI gate of record
+(ci/lint/typecheck/test) stays green; the full eval now also passes (1.0) — no longer a deliberate red.
 **Known limit (gi-i2c-golden):** `pullup-present` is satisfied on **category-presence** (a resistor tied
 to VCC), so it discriminates on pull-up **presence, not value** — the 220Ω fixture satisfies it though real
 I²C pull-ups are ~4.7 kΩ; v1 has no pull-up-value rule (ADR-0013 §10 scope). Candidate for a value rule if
@@ -32,8 +33,8 @@ spurious BOM part (one-directional `bomCompleteness`). Overclaiming detail strin
 certifies structural well-formedness + power/GND short-freedom — NOT signal-pin net-role correctness or
 BOM-superset-freedom.**
 **Last good tag:** `v0.2.0-m2` (M2). Prior: `v0.1.0-m1` (M1), `v0.0.2-devcontainer`, `v0.0.1-m0`.
-**Gate:** `npm ci`+lint+typecheck+test green; **test 197/197, 28 suites**. (`npm run eval` is RED by
-design at **0.778** / 7-of-9 — surfaced only via the non-blocking nightly, never per-push.)
+**Gate:** `npm ci`+lint+typecheck+test green; **test 202/202, 28 suites**. (`npm run eval` now **GREEN at
+1.000 / 9-of-9, 0 violations** — the `{1.0, 1.0}` eval gate is reached.)
 
 ## Done
 - Repo initialized (git, `main`); `.claude/settings.local.json` untracked, `.claude/settings.json` tracked.
@@ -134,20 +135,20 @@ design at **0.778** / 7-of-9 — surfaced only via the non-blocking nightly, nev
   still empty-oracle + exit 0 with 39 drafts present. Gate green; test **141/141, 17 suites**.
 
 ## In progress
-- **M5 — catalog-driven selection + wiring registry.** The **category → wiring-template registry**
-  (`src/modules/recommend/wiring.ts`) has landed: **all peripheral wiring (sensor/led/relay) is
-  registry-driven**, the sensor/led migration is **byte-identical** (snapshot-proven, eval held at
-  0.667/3), and the **relay** archetype — the first of M5's three first-proof archetypes — is added as
-  **fixture + category + template with zero recommender-core change**, flipping `act-golden` green (eval
-  **0.667 → 0.778**). On branch `feat/m5-wiring-registry-relay`, **not yet PR'd** — awaiting operator
-  review. The two required records (relay-MODULE-is-a-safety-decision-the-oracle-can't-enforce; the
-  I²C-pull-up pass stays framework) are in JOURNAL; the locked-doc check found **no wiring-mechanism
-  divergence** (ADR-0014 Decision 2 + ROADMAP M5 charter it exactly), only a dated-Status-block drift
-  drafted to `NOTES/roadmap-status-m5-wiring-registry-relay.md`.
-- **Remaining for M5:** the other two first-proof archetypes (**oled**, **button**) on the now-proven
-  registry → unblocks the last 2 reds → `{1.0, 1.0}` (all-9-green). M3's re-chartered work (M4 inc 1 +
-  M4/M5 inc 2: category query, shared `PartCategory`, catalog-driven selection, `FUNCTION_QUERIES`
-  retired) already merged (PRs #7, #8).
+- **M5 — catalog-driven selection + wiring registry: the `{1.0, 1.0}` eval gate is REACHED.** All three
+  first-proof archetypes are live on the registry: **relay** (PR #9, merged), then **button** + **OLED**
+  (this increment) → eval **0.778 → 1.000 (9/9), 0 violations, all green**. Each archetype = fixture +
+  category + template; **relay + button needed ZERO recommender-core change**, the **OLED** additionally
+  needed a **one-time** I²C bus-infrastructure extension (`WireContext.joinI2c` + the pull-up pass now ties
+  I²C peripherals onto the bus net — the "registry meets the bus pass" seam the relay JOURNAL flagged;
+  future I²C peripherals are template-only). Prior 7 scenarios **byte-identical** through both increments.
+  Button is active-low with an **explicit external pull-up** (chosen over an invisible internal pull-up;
+  rationale in JOURNAL/template). On branch `feat/m5-button-oled`, **not yet PR'd** — awaiting operator
+  review. Charter **fulfilled, not amended** (ADR-0014 Decision 2 + ROADMAP M5); status delta drafted to
+  `NOTES/roadmap-status-m5-complete-button-oled.md`.
+- **Remaining to CLOSE M5 (beyond the eval gate, per M5 Accept):** the SPEC §6 v1-"done" checklist all
+  green; the three token budgets instrumented + within caps; a rollback drill. The eval gate is met; the
+  full milestone is not yet closed.
 
 ## Next (M3 — recommender to threshold)
 - **M3 increments 1–2 — DONE (2026-06-21):** discriminating scenario `gi-i2c-golden` promoted (stub 0 /
