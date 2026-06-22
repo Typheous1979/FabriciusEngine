@@ -45,10 +45,11 @@ generalization set ≥ threshold AND within margin X (ADR-0008); per-recommendat
 **Status (2026-06-21) — original acceptance is unsatisfiable on the current catalog; the golden set
 outran the milestone plan.** The recommender now correctly handles **every archetype the current fixture
 catalog supports** (sensor-logger, gpio-indicator, gpio-indicator+I²C, battery-sensor — all 1.0). The eval
-gate is **red-and-wired by design** at suite mean 0.667 (6/9). The 3 remaining reds — **oled / button /
-relay** — fail only `job-fitness`, for a missing part **category** (`oled-display` / `pushbutton` /
-`relay`) that no fixture provides **and** that the hardcoded `FUNCTION_QUERIES` selection path would not
-select even if the part existed. That is **catalog + selection** work the original M4 charter
+gate is **red-and-wired by design** at suite mean 0.778 (7/9). The 2 remaining reds — **oled / button** —
+fail only `job-fitness`, for a missing part **category** (`oled-display` / `pushbutton`) that no fixture
+provides yet. (The former third red, **relay**, flipped green in M5: a 3.3 V-logic relay MODULE fixture
+now provides the `relay` category and the category → wiring-template registry wires it — added as fixture
++ category + template with no recommender-core change.) That is **catalog + selection** work the original M4 charter
 ("search/adapter realism") did not cover. Consequence: **M3's `{1.0, 1.0}` all-9-green acceptance cannot
 be reached until that work lands** — re-chartered into M4 + M5. The M2-ratified golden set (locked,
 9 scenarios) deliberately encodes archetypes ahead of the catalog: it **outran the milestone plan**, which

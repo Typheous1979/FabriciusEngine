@@ -84,4 +84,22 @@ export const FIXTURE_PARTS: RawPart[] = [
       { key: 'package', label: 'Package / Case', rawValue: 'TO-92' },
     ],
   },
+  {
+    // Synthetic relay-MODULE fixture (decision-2 shape-replica). Modeled as a MODULE with an integrated
+    // driver (transistor + flyback diode + optocoupler), NOT a bare coil: a bare relay coil cannot be
+    // driven directly from a 3.3 V GPIO (coil current exceeds GPIO source; inductive kickback needs a
+    // flyback diode). The module exposes a logic-level IN a GPIO drives directly, plus VCC/GND and the
+    // switched contacts. 3.3 V supply so it matches a 3.3 V rail (constraint-supply-rail). The structural
+    // oracle CANNOT enforce the module-vs-bare-coil safety choice — see JOURNAL / ADR-0014 safety pack.
+    mpn: 'RELAY-1CH-3V3-MOD',
+    manufacturer: 'Generic',
+    description: '1-channel 3.3 V-logic relay module with integrated driver + flyback diode',
+    category: 'Relay Modules',
+    providerPartId: 'fx-relay-1ch',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'channels', label: 'Channels', rawValue: '1' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
 ];
