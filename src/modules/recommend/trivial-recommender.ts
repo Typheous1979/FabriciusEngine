@@ -10,7 +10,6 @@
 
 import type {
   Requirements,
-  FunctionTag,
   McuFamily,
   Part,
   BillOfMaterials,
@@ -20,6 +19,7 @@ import type {
   Net,
   NetConnection,
 } from '../../shared/models';
+import { FUNCTION_ALLOWED_CATEGORIES, type PartCategory } from '../../shared/models/part-category';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 import type { Recommender, RecommendationResult } from './recommender';
 import { validateArtifact } from './validate';
@@ -29,17 +29,19 @@ export interface RecommendationPlan extends RecommendationResult {
   rationale: string;
 }
 
-// Deterministic intent -> catalog-query maps. Kept intentionally small: the M1 fixture catalog only
-// covers a handful of archetypal parts. Unmapped intents are skipped (sparsity is first-class).
+// Selection (catalog-driven, ADR-0014). Function tags resolve through the controlled PartCategory
+// vocabulary (FUNCTION_ALLOWED_CATEGORIES -> provider.searchByCategory), retiring the old free-text
+// FUNCTION_QUERIES; resistors likewise via the 'resistor' category. A tag with no category mapping is
+// not-applicable and skipped (sparsity first-class).
+//
+// MCU selection deliberately stays a FAMILY-keyed free-text query: the PartCategory 'mcu' is too coarse
+// to honor `req.mcu.family` (it would return the one MCU fixture for ANY family, mis-selecting e.g. an
+// ESP32 for an rp2040 request, where the family-keyed path correctly selects nothing). Not a clean
+// category conversion — left as-is, not forced. A clean version needs a family->part resolution.
 const MCU_QUERIES: Partial<Record<McuFamily, string>> = {
   esp32: 'esp32',
 };
-const FUNCTION_QUERIES: Partial<Record<FunctionTag, string>> = {
-  temperature: 'temperature',
-  humidity: 'humidity',
-  'display-led': 'led',
-};
-const RESISTOR_QUERY = 'resistor';
+const RESISTOR_CATEGORY: PartCategory = 'resistor';
 
 interface Selected {
   ref: string;
@@ -77,6 +79,25 @@ async function first(provider: ComponentSearchProvider, query: string): Promise<
   return hits[0] ?? null;
 }
 
+/**
+ * First catalog part in ANY of the allowed categories (many-to-many), via the structured category
+ * query. Categories are tried in order; the first one with a hit wins (e.g. temperature ->
+ * ['temperature-sensor','temp-humidity-sensor'] takes a temperature-only sensor if present, else a
+ * temp+humidity part). Exact controlled-vocabulary match — not free-text.
+ */
+async function firstInCategory(
+  provider: ComponentSearchProvider,
+  categories: readonly PartCategory[],
+): Promise<Part | null> {
+  for (const category of categories) {
+    const hits = await provider.searchByCategory(category);
+    if (hits[0]) {
+      return hits[0];
+    }
+  }
+  return null;
+}
+
 /** Step 1 — the decision: deterministically resolve real parts from the catalog. */
 async function select(req: Requirements, provider: ComponentSearchProvider): Promise<Selection> {
   const ref = refAllocator();
@@ -101,18 +122,18 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
   const sensors: Selected[] = [];
   const leds: LedGroup[] = [];
   for (const fn of req.functions) {
-    const q = FUNCTION_QUERIES[fn];
-    if (!q) {
-      continue;
+    const categories = FUNCTION_ALLOWED_CATEGORIES[fn];
+    if (!categories) {
+      continue; // tag with no category mapping (MCU-intrinsic wifi/ble, or not-yet-in-catalog) — N/A
     }
-    const part = await first(provider, q);
+    const part = await firstInCategory(provider, categories);
     if (!part || seen.has(part.mpn)) {
-      continue;
+      continue; // no catalog part in any allowed category, or this part already covers an earlier tag
     }
     seen.add(part.mpn);
 
     if (fn === 'display-led') {
-      const resistorPart = await first(provider, RESISTOR_QUERY);
+      const resistorPart = await firstInCategory(provider, [RESISTOR_CATEGORY]);
       const led: Selected = { ref: ref('D'), kind: 'led', part, role: 'indicator LED' };
       const resistor: Selected | null = resistorPart
         ? { ref: ref('R'), kind: 'resistor', part: resistorPart, role: 'current-limiting resistor' }
@@ -127,7 +148,7 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
   // floats (the pullup-present rule). Needs an MCU (the VCC source / bus master) and a catalog resistor.
   const i2cBuses: I2cBus[] = [];
   if (mcu && req.io.i2c > 0) {
-    const resistorPart = await first(provider, RESISTOR_QUERY);
+    const resistorPart = await firstInCategory(provider, [RESISTOR_CATEGORY]);
     if (resistorPart) {
       for (let i = 0; i < req.io.i2c; i += 1) {
         i2cBuses.push({

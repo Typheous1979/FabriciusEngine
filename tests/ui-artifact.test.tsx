@@ -37,9 +37,11 @@ describe('ChatApp UI -> artifact (M1 end-to-end)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /generate artifacts/i }));
 
-    // After the async seam resolves, the BOM table shows the real, catalog-resolved parts.
+    // After the async seam resolves, the BOM table shows the real, catalog-resolved parts. Temperature
+    // resolves via the controlled vocabulary to the temperature-sensor DS18B20 (exact-fit), not the old
+    // free-text-first DHT22.
     expect(await screen.findByText('ESP32-WROOM-32')).toBeTruthy();
-    expect(screen.getByText('DHT22')).toBeTruthy();
+    expect(screen.getByText('DS18B20')).toBeTruthy();
     expect(screen.getByText('CF14JT220R')).toBeTruthy();
 
     // The wiring suggestion rendered with at least one net.
