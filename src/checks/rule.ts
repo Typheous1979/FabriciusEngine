@@ -38,7 +38,7 @@ import {
   CHECK_CONSTRAINT_BUDGET,
 } from './constraint';
 import { jobFitness, CHECK_JOB_FITNESS } from './job-fitness';
-import { FUNCTION_ALLOWED_CATEGORIES } from './part-category';
+import { FUNCTION_ALLOWED_CATEGORIES } from '../shared/models/part-category';
 
 export interface Rule {
   id: string;

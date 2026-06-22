@@ -4,8 +4,8 @@ import {
   CATEGORY_TO_ENUM,
   FUNCTION_ALLOWED_CATEGORIES,
   partCategoryOf,
-} from '../src/checks/part-category';
-import type { PartCategory } from '../src/checks/part-category';
+} from '../src/shared/models/part-category';
+import type { PartCategory } from '../src/shared/models/part-category';
 import { FIXTURE_PARTS } from '../src/modules/search/fixtures/parts';
 import { FUNCTION_TAGS } from '../src/shared/models';
 import type { Part } from '../src/shared/models';

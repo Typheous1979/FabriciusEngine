@@ -9,7 +9,7 @@
 // entry (MCU-intrinsic like wifi/ble, or not-yet-in-catalog) is not applicable and is skipped.
 
 import { mk } from './result';
-import { FUNCTION_ALLOWED_CATEGORIES, partCategoryOf, type PartCategory } from './part-category';
+import { FUNCTION_ALLOWED_CATEGORIES, partCategoryOf, type PartCategory } from '../shared/models/part-category';
 import type { Check, CheckResult } from './types';
 
 export const CHECK_JOB_FITNESS = 'job-fitness';
