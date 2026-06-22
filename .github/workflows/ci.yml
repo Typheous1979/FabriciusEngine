@@ -20,3 +20,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # Per-push blocking eval gate: the smoke subset of the golden set. Blocking (no continue-on-error /
+      # if: always()) so a real archetype regression fails the push/PR. The full set runs nightly (eval.yml).
+      - run: npm run eval:smoke

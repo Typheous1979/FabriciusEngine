@@ -29,6 +29,7 @@
       }
     ]
   },
+  "smoke": true,
   "expectRules": [
     "parts-resolvable",
     "bom-completeness",

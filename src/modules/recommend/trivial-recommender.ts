@@ -186,14 +186,14 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
             ref: ref('R'),
             kind: 'resistor',
             part: resistorPart,
-            role: 'I²C SDA pull-up',
+            role: 'I²C bus pull-up',
             pins: RESISTOR_PINS,
           },
           sclPullup: {
             ref: ref('R'),
             kind: 'resistor',
             part: resistorPart,
-            role: 'I²C SCL pull-up',
+            role: 'I²C bus pull-up',
             pins: RESISTOR_PINS,
           },
         });
@@ -255,11 +255,17 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims'> {
   for (const s of all) {
     // \u0000 delimiter: a deliberate NUL-byte key separator. Edit ONLY via a tool-generated escape (see NOTES/consulting-log.md) -- typing \u0000 directly is converted to a raw NUL by the harness and silently re-binaries this file.
     const key = `${s.part.mpn}\u0000${s.part.provider}`;
-    const existing = bomByKey.get(key);
+    // Aggregate by (mpn, provider, ROLE) — not just (mpn, provider). The same MPN serving two roles (an
+    // LED series resistor and an I²C pull-up of the same part, say) must stay distinct, accurately-labelled
+    // BOM lines instead of collapsing into one whose role is whichever was seen first. Extend the key with
+    // the role behind a runtime NUL (String.fromCharCode(0) yields the separator at runtime, so the source
+    // carries no NUL escape — same "can't appear in the data" guarantee as the mpn/provider key above).
+    const lineKey = `${key}${String.fromCharCode(0)}${s.role}`;
+    const existing = bomByKey.get(lineKey);
     if (existing) {
       existing.quantity += 1;
     } else {
-      bomByKey.set(key, { mpn: s.part.mpn, provider: s.part.provider, quantity: 1, role: s.role });
+      bomByKey.set(lineKey, { mpn: s.part.mpn, provider: s.part.provider, quantity: 1, role: s.role });
     }
   }
   const bom: BillOfMaterials = { lines: [...bomByKey.values()] };
