@@ -35,6 +35,8 @@ export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
   'Through Hole Resistors': 'resistor',
   'LED Indication': 'led',
   'Relay Modules': 'relay',
+  'Tactile Switches': 'pushbutton',
+  'OLED Displays': 'oled-display',
 };
 
 // Many-to-many: function tag -> the categories that satisfy it. Omitted tags are not applicable.

@@ -4,14 +4,17 @@
 //  (b) the MIGRATED archetypes (sensor/led) wire identically to the pre-registry topology (regression);
 //  (c) the relay MODULE wires correctly — VCC/GND to the rails, IN to a GPIO, contacts float as passive;
 //  (d) act-golden's Requirements produce a job-fitness-satisfying, structurally-valid, supply-rail-
-//      matching design — proven against the real oracle rules, not just shape.
+//      matching design — proven against the real oracle rules, not just shape;
+//  (e) the BUTTON wires active-low through an explicit external pull-up (the pull is visible, not firmware);
+//  (f) the OLED joins the I²C bus — its SDA/SCL share the SAME bus net as the pull-ups (the registry
+//      meets the bus-infrastructure pass) — and btn-golden + oled-golden are each green on the real oracle.
 
 import { describe, it, expect } from 'vitest';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { WIRING_REGISTRY } from '../src/modules/recommend/wiring';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import type { ComponentSearchProvider } from '../src/modules/search/component-search-provider';
-import { applyRequirementsDefaults } from '../src/shared/models/requirements';
+import { applyRequirementsDefaults, type Requirements } from '../src/shared/models/requirements';
 import type { Net, Netlist } from '../src/shared/models/netlist';
 import type { Part } from '../src/shared/models/part';
 import { validateNetlist } from '../src/shared/models';
@@ -25,6 +28,7 @@ import {
 } from '../src/checks/structural';
 import { CHECK_JOB_FITNESS } from '../src/checks/job-fitness';
 import { CHECK_CONSTRAINT_SUPPLY_RAIL } from '../src/checks/constraint';
+import { CHECK_PULLUP_PRESENT } from '../src/checks/value';
 
 const ESP = { mcu: { family: 'esp32' as const }, supply: { railVolts: 3.3, source: 'usb' as const } };
 const recommender = new TrivialRecommender();
@@ -42,6 +46,40 @@ const relayReq = applyRequirementsDefaults({
   functions: ['relay'],
   constraints: [],
 });
+
+// btn-golden / oled-golden exact Requirements (the last two M5 proof targets).
+const btnReq = applyRequirementsDefaults({
+  projectType: 'other',
+  ...ESP,
+  io: { digitalIn: 1 } as Requirements['io'],
+  functions: ['button'],
+  constraints: [],
+});
+const oledReq = applyRequirementsDefaults({
+  projectType: 'indicator-display',
+  ...ESP,
+  io: { i2c: 1 } as Requirements['io'],
+  functions: ['display-oled'],
+  constraints: [],
+});
+
+// Run the REAL oracle rules over a recommended design (the oracle, not shape).
+async function runOracle(req: Requirements) {
+  const { bom, netlist } = await recommender.recommend(req, provider);
+  const mpns = new Set<string>();
+  bom.lines.forEach((l) => mpns.add(l.mpn));
+  netlist.components.forEach((c) => {
+    if (c.mpn !== undefined) mpns.add(c.mpn);
+  });
+  const parts = new Map<string, Part>();
+  for (const mpn of mpns) {
+    const part = await (provider as ComponentSearchProvider).getByMpn(mpn);
+    if (part) parts.set(mpn, part);
+  }
+  const ctx = makeCheckContext({ requirements: req, bom, netlist, parts });
+  const results = runRules(ctx);
+  return { bom, netlist, results, applicable: applicableRuleIds(ctx), score: scoreScenario(results) };
+}
 
 describe('wiring registry — category → template map', () => {
   it('maps each peripheral category to its template kind', () => {
@@ -65,6 +103,14 @@ describe('wiring registry — category → template map', () => {
   it('the LED template declares a resistor support part; the relay declares none', () => {
     expect(WIRING_REGISTRY['led']?.support?.map((s) => s.category)).toEqual(['resistor']);
     expect(WIRING_REGISTRY['relay']?.support ?? []).toEqual([]);
+  });
+
+  it('maps button and OLED to their templates (the M5-final archetypes)', () => {
+    expect(WIRING_REGISTRY['pushbutton']?.kind).toBe('button');
+    expect(WIRING_REGISTRY['oled-display']?.kind).toBe('oled');
+    // the button declares a pull-up resistor support; the OLED declares none (it joins the bus via ctx)
+    expect(WIRING_REGISTRY['pushbutton']?.support?.map((s) => s.category)).toEqual(['resistor']);
+    expect(WIRING_REGISTRY['oled-display']?.support ?? []).toEqual([]);
   });
 });
 
@@ -165,6 +211,93 @@ describe('wiring registry — act-golden is job-fit + structurally valid (real o
     for (const id of expected) {
       expect(results.find((r) => r.id === id)?.status, `${id} should be satisfied`).toBe('satisfied');
     }
+    expect(score.violated).toBe(0);
+    expect(score.score).toBe(1);
+  });
+});
+
+describe('wiring registry — the button archetype (active-low, explicit external pull-up)', () => {
+  it('wires GPIO + button.term1 + pull-up.bottom on one signal net; pull-up.top→VCC, button.term2→GND', async () => {
+    const { netlist } = await recommender.recommend(btnReq, provider);
+    const mcu = netlist.components.find((c) => c.kind === 'mcu')!;
+    const button = netlist.components.find((c) => c.kind === 'button')!;
+    const resistor = netlist.components.find((c) => c.kind === 'resistor')!;
+    expect(button.mpn).toBe('TS-1187A-B');
+    // term2 to GND; pull-up top to VCC
+    expect(onNet(netByName(netlist, 'GND'), button.ref, '2')).toBe(true);
+    expect(onNet(netByName(netlist, 'VCC'), resistor.ref, '1')).toBe(true);
+    // the signal node: GPIO + button.term1 + pull-up.bottom all on ONE net
+    const sig = netByName(netlist, `${button.ref}_SIGNAL`)!;
+    expect(onNet(sig, button.ref, '1')).toBe(true);
+    expect(onNet(sig, resistor.ref, '2')).toBe(true);
+    const mcuConn = sig.connections.find((c) => c.component === mcu.ref)!;
+    expect(mcu.pins.find((p) => p.id === mcuConn.pin)?.role).toBe('GPIO');
+  });
+
+  it('btn-golden: exactly the 5 expected rules apply, all satisfied, score 1.0 (real oracle)', async () => {
+    const { netlist, results, applicable, score } = await runOracle(btnReq);
+    expect(validateNetlist(netlist).valid).toBe(true);
+    const expected = [
+      CHECK_PARTS_RESOLVABLE,
+      CHECK_BOM_COMPLETENESS,
+      CHECK_NETLIST_GRAPH,
+      CHECK_JOB_FITNESS,
+      CHECK_CONSTRAINT_SUPPLY_RAIL,
+    ];
+    expect([...applicable].sort()).toEqual([...expected].sort());
+    for (const id of expected) {
+      expect(results.find((r) => r.id === id)?.status, `${id} should be satisfied`).toBe('satisfied');
+    }
+    expect(score.violated).toBe(0);
+    expect(score.score).toBe(1);
+  });
+});
+
+describe('wiring registry — the OLED archetype (I²C; meets the bus-infrastructure pass)', () => {
+  it('puts the OLED SDA/SCL on the SAME bus net as the MCU master AND the pull-ups (no double-wire)', async () => {
+    const { netlist } = await recommender.recommend(oledReq, provider);
+    const mcu = netlist.components.find((c) => c.kind === 'mcu')!;
+    const oled = netlist.components.find((c) => c.kind === 'oled')!;
+    const resistors = netlist.components.filter((c) => c.kind === 'resistor');
+    expect(oled.mpn).toBe('OLED-096-I2C');
+    // VCC/GND to the rails
+    expect(onNet(netByName(netlist, 'VCC'), oled.ref, 'VCC')).toBe(true);
+    expect(onNet(netByName(netlist, 'GND'), oled.ref, 'GND')).toBe(true);
+
+    // the SAME SDA net carries the MCU master, the OLED, and a pull-up (one shared bus line)
+    const sda = netByName(netlist, 'I2C1_SDA')!;
+    expect(onNet(sda, mcu.ref, 'SDA1')).toBe(true);
+    expect(onNet(sda, oled.ref, 'SDA')).toBe(true);
+    expect(resistors.some((r) => onNet(sda, r.ref, '2'))).toBe(true);
+    const scl = netByName(netlist, 'I2C1_SCL')!;
+    expect(onNet(scl, mcu.ref, 'SCL1')).toBe(true);
+    expect(onNet(scl, oled.ref, 'SCL')).toBe(true);
+    expect(resistors.some((r) => onNet(scl, r.ref, '2'))).toBe(true);
+
+    // NO double-wire: the OLED's SDA/SCL each appear in EXACTLY one net (the bus), never a separate stub
+    expect(netlist.nets.filter((n) => onNet(n, oled.ref, 'SDA')).map((n) => n.name)).toEqual(['I2C1_SDA']);
+    expect(netlist.nets.filter((n) => onNet(n, oled.ref, 'SCL')).map((n) => n.name)).toEqual(['I2C1_SCL']);
+  });
+
+  it('oled-golden: pullup-present satisfied AND the OLED on the bus — 6 rules, score 1.0 (real oracle)', async () => {
+    const { netlist, results, applicable, score } = await runOracle(oledReq);
+    expect(validateNetlist(netlist).valid).toBe(true);
+    const expected = [
+      CHECK_PARTS_RESOLVABLE,
+      CHECK_BOM_COMPLETENESS,
+      CHECK_NETLIST_GRAPH,
+      CHECK_JOB_FITNESS,
+      CHECK_PULLUP_PRESENT,
+      CHECK_CONSTRAINT_SUPPLY_RAIL,
+    ];
+    expect([...applicable].sort()).toEqual([...expected].sort());
+    for (const id of expected) {
+      expect(results.find((r) => r.id === id)?.status, `${id} should be satisfied`).toBe('satisfied');
+    }
+    // pullup-present passing alone wouldn't prove the OLED is on the bus (its SDA/SCL could float and
+    // still satisfy netlist-graph, §10) — so assert the OLED is actually wired onto the SDA line.
+    const oledRef = netlist.components.find((c) => c.kind === 'oled')!.ref;
+    expect(onNet(netByName(netlist, 'I2C1_SDA'), oledRef, 'SDA')).toBe(true);
     expect(score.violated).toBe(0);
     expect(score.score).toBe(1);
   });

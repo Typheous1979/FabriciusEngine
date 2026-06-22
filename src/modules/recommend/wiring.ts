@@ -26,6 +26,12 @@ export interface WireContext {
   vcc: NetConnection[];
   gnd: NetConnection[];
   nets: Net[];
+  /**
+   * Register an I²C peripheral's SDA/SCL pins so the bus-infrastructure pass ties them onto the SAME
+   * bus net as the pull-ups (the registry-meets-bus integration; ADR-0014). A non-I²C peripheral never
+   * calls this, so the bus nets stay byte-identical for designs without an I²C device.
+   */
+  joinI2c(deviceRef: string, sdaPin: string, sclPin: string): void;
 }
 
 /** A support part a template co-selects (e.g. the LED's series current-limiting resistor). */
@@ -84,12 +90,34 @@ const RELAY_PINS = (): Pin[] => [
   { id: 'NC', name: 'NC', role: 'passive' },
 ];
 
+const BUTTON_PINS = (): Pin[] => [
+  // A pushbutton is a passive 2-terminal switch: term1 to the GPIO signal node, term2 to GND.
+  { id: '1', name: 'term1', role: 'passive' },
+  { id: '2', name: 'term2', role: 'passive' },
+];
+
+const OLED_PINS = (): Pin[] => [
+  powerPin(),
+  groundPin(),
+  { id: 'SDA', name: 'SDA', role: 'signal' },
+  { id: 'SCL', name: 'SCL', role: 'signal' },
+];
+
 /** The LED's series current-limiting resistor — the canonical support part. */
 const RESISTOR_SUPPORT: SupportSpec = {
   category: 'resistor',
   kind: 'resistor',
   refPrefix: 'R',
   role: 'current-limiting resistor',
+  pins: RESISTOR_PINS,
+};
+
+/** A pull-up resistor for a digital input (the button's) — same part as RESISTOR_SUPPORT, distinct role. */
+const PULLUP_SUPPORT: SupportSpec = {
+  category: 'resistor',
+  kind: 'resistor',
+  refPrefix: 'R',
+  role: 'pull-up resistor',
   pins: RESISTOR_PINS,
 };
 
@@ -188,6 +216,67 @@ const RELAY: WiringTemplate = {
 };
 
 /**
+ * Pushbutton (digital input). Modeled with an EXPLICIT external pull-up resistor (active-low): term2 to
+ * GND; term1, the pull-up bottom, and a fresh GPIO share one signal net; the pull-up top to VCC. When
+ * the button is open the GPIO is held HIGH through the resistor; when pressed it is pulled to GND. The
+ * external pull-up is chosen over relying on the MCU's INTERNAL pull-up because the latter is a firmware
+ * config invisible to the netlist — and a fully floating input (no pull at all) is a real hobbyist bug
+ * the structural oracle cannot catch (netlist-graph only checks power/GND pins; ADR-0013 §10). The
+ * explicit resistor keeps the pull VISIBLE and reviewable. (Degraded GPIO-direct fallback only if the
+ * catalog has no resistor — then the internal pull-up IS relied upon, a documented simplification.)
+ */
+const BUTTON: WiringTemplate = {
+  kind: 'button',
+  refPrefix: 'SW', // SW = switch refdes (EE convention)
+  role: () => 'pushbutton',
+  pins: BUTTON_PINS,
+  support: [PULLUP_SUPPORT],
+  wire(main, support, ctx) {
+    ctx.gnd.push({ component: main.ref, pin: '2' });
+    const gpio = ctx.allocGpio();
+    const pullup = support[0];
+    if (gpio && pullup) {
+      ctx.vcc.push({ component: pullup.ref, pin: '1' });
+      ctx.nets.push({
+        name: `${main.ref}_SIGNAL`,
+        connections: [
+          { component: ctx.mcuRef ?? '', pin: gpio },
+          { component: main.ref, pin: '1' },
+          { component: pullup.ref, pin: '2' },
+        ],
+      });
+    } else if (gpio) {
+      // No catalog resistor: GPIO-direct, relying on the MCU internal pull-up (documented simplification).
+      ctx.nets.push({
+        name: `${main.ref}_SIGNAL`,
+        connections: [
+          { component: ctx.mcuRef ?? '', pin: gpio },
+          { component: main.ref, pin: '1' },
+        ],
+      });
+    }
+  },
+};
+
+/**
+ * I²C OLED display: VCC/GND to the rails; SDA/SCL join the I²C bus via ctx.joinI2c — the
+ * bus-infrastructure pass then ties them onto the SAME I2C{n}_SDA/SCL net as the pull-ups. No
+ * double-wire: the template contributes only the join; the pass owns the bus net. This is the first
+ * peripheral to meet the bus pass (ADR-0014). Models a 3.3 V module so it matches a 3.3 V rail.
+ */
+const OLED: WiringTemplate = {
+  kind: 'oled',
+  refPrefix: 'DS', // DS = display refdes
+  role: () => 'OLED display',
+  pins: OLED_PINS,
+  wire(main, _support, ctx) {
+    ctx.vcc.push({ component: main.ref, pin: 'VCC' });
+    ctx.gnd.push({ component: main.ref, pin: 'GND' });
+    ctx.joinI2c(main.ref, 'SDA', 'SCL');
+  },
+};
+
+/**
  * The peripheral wiring registry: a resolved PartCategory -> its template. The three sensor categories
  * share the SENSOR template (many-to-one). MCU (infrastructure) and resistor (support) are NOT
  * peripherals and intentionally absent.
@@ -198,4 +287,6 @@ export const WIRING_REGISTRY: Partial<Record<PartCategory, WiringTemplate>> = {
   'humidity-sensor': SENSOR,
   led: LED,
   relay: RELAY,
+  pushbutton: BUTTON,
+  'oled-display': OLED,
 };

@@ -102,4 +102,32 @@ export const FIXTURE_PARTS: RawPart[] = [
       { key: 'package', label: 'Package / Case', rawValue: 'Module' },
     ],
   },
+  {
+    // Synthetic tactile-pushbutton fixture (decision-2 shape-replica). A passive momentary switch — NO
+    // supply_voltage (it has no rail of its own), so constraint-supply-rail is decided by the MCU, not
+    // the button. The recommender wires it active-low with an EXPLICIT external pull-up resistor.
+    mpn: 'TS-1187A-B',
+    manufacturer: 'Generic',
+    description: '6mm tactile momentary pushbutton, through-hole',
+    category: 'Tactile Switches',
+    providerPartId: 'fx-btn-tactile',
+    attributes: [
+      { key: 'type', label: 'Type', rawValue: 'Tactile, Momentary' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Through Hole' },
+    ],
+  },
+  {
+    // Synthetic I²C OLED display fixture (decision-2 shape-replica). The canonical 0.96" 128x64 hobbyist
+    // OLED, I²C interface. 3.3 V supply so it matches a 3.3 V rail (constraint-supply-rail).
+    mpn: 'OLED-096-I2C',
+    manufacturer: 'Generic',
+    description: '0.96" 128x64 I2C OLED display module (SSD1306-class)',
+    category: 'OLED Displays',
+    providerPartId: 'fx-oled-096',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'interface', label: 'Interface', rawValue: 'I2C' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
 ];

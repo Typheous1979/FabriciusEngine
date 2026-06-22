@@ -42,19 +42,17 @@ oracle) or the cost ceiling.
 **Accept:** full eval ≥ threshold; all deterministic **rules** green on golden set; held-out
 generalization set ≥ threshold AND within margin X (ADR-0008); per-recommendation cost within budget.
 
-**Status (2026-06-21) — original acceptance is unsatisfiable on the current catalog; the golden set
-outran the milestone plan.** The recommender now correctly handles **every archetype the current fixture
-catalog supports** (sensor-logger, gpio-indicator, gpio-indicator+I²C, battery-sensor — all 1.0). The eval
-gate is **red-and-wired by design** at suite mean 0.778 (7/9). The 2 remaining reds — **oled / button** —
-fail only `job-fitness`, for a missing part **category** (`oled-display` / `pushbutton`) that no fixture
-provides yet. (The former third red, **relay**, flipped green in M5: a 3.3 V-logic relay MODULE fixture
-now provides the `relay` category and the category → wiring-template registry wires it — added as fixture
-+ category + template with no recommender-core change.) That is **catalog + selection** work the original M4 charter
-("search/adapter realism") did not cover. Consequence: **M3's `{1.0, 1.0}` all-9-green acceptance cannot
-be reached until that work lands** — re-chartered into M4 + M5. The M2-ratified golden set (locked,
-9 scenarios) deliberately encodes archetypes ahead of the catalog: it **outran the milestone plan**, which
-is exactly what surfaced the gap. M3 is otherwise functionally complete (recommender quality on supported
-archetypes; the stall/ε machinery and the decided-violation secondary signal are in place).
+**Status (2026-06-22) — the `{1.0, 1.0}` eval gate is REACHED: all 9 golden scenarios green (suite mean
+1.0, 0 violations).** Catalog-driven selection (M4/M5) and the category → wiring-template registry (M5)
+are complete: the recommender selects via `FUNCTION_ALLOWED_CATEGORIES` → `searchByCategory` and wires
+every peripheral through `WIRING_REGISTRY`, with **sensor / led / relay / button / OLED** all live. The
+three formerly-red archetypes flipped green by adding **fixture + category + template** — **relay** and
+**button** with **zero recommender-core change**; the **OLED** additionally needed a **one-time**
+bus-infrastructure extension (the first I²C peripheral to meet the pull-up pass). M3's `{1.0, 1.0}`
+all-9-green acceptance — re-chartered into M4 + M5 because the M2-ratified golden set outran the catalog —
+is now satisfied **at the eval-gate level**. Remaining to CLOSE the M5 milestone (beyond the eval gate,
+per M5 Accept): the SPEC §6 v1-"done" checklist, the three token budgets instrumented + within caps, and
+a rollback drill.
 
 ## Cross-cutting — Validation seam (foundational increment; slotted NEXT, ahead of M4)
 **Not a milestone — a small foundational change that unblocks honest framing now and deeper verification
