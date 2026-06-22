@@ -1,6 +1,52 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-22 — M5 wiring registry + relay archetype (act-golden GREEN; eval 0.667 → 0.778, 7/9)
+- **What landed:** a **category → wiring-template registry** (`src/modules/recommend/wiring.ts`:
+  `WIRING_REGISTRY: PartCategory → WiringTemplate`; each template owns its pins, support parts, and a
+  `wire()` into a shared `WireContext`). **ALL peripheral wiring (sensor/led/relay) is now registry-driven**
+  — `serialize()` has no per-kind branch. Infrastructure stays framework by design (ADR-0014): the **MCU**
+  is the `WireContext` (rail source + GPIO provider, not a peripheral); the **resistor** is a
+  template-consumed **support** part; the **I²C pull-up pass** stays a `serialize()` framework pass (see
+  the bus-infrastructure record below).
+- **Migration proof (load-bearing):** captured `{bom, netlist}` for all 9 scenarios **before** the
+  refactor, and again after — **byte-identical across all 9** (the registry expresses every existing
+  topology exactly; the migration changed mechanism, not output). Eval held at 0.667/3, same 6 green.
+- **Relay archetype (the M5 "first proof", demonstrated):** adding the relay touched **only** a template
+  (`wiring.ts`), a fixture (`fixtures/parts.ts`), and a category mapping (`part-category.ts`) — **zero
+  lines of `trivial-recommender.ts`** (the recommender core). `act-golden` flipped **green** (5/0/0, not
+  hard-capped); eval **0.667 → 0.778 (7/9)**, **2** decided-violations; `oled`/`button` stay red
+  (fixture-blocked). This is exactly the ROADMAP M5 / ADR-0014 Decision-2 acceptance: *adding an archetype
+  needs no recommender-core change — only data + a template.* Gate green (197/197).
+
+### RECORD — the relay is a relay MODULE, NOT a bare coil: a SAFETY decision the oracle cannot enforce
+- **Decision:** the relay is modeled as a **relay MODULE** (integrated driver transistor + flyback diode +
+  optocoupler), exposing a logic-level `IN` a GPIO drives directly — **not** a bare relay coil. Reason: a
+  **bare coil driven straight from a 3.3 V GPIO is electrically unsafe** — the coil current exceeds what a
+  GPIO can source, and the inductive kickback on de-energize needs a flyback diode the bare-coil topology
+  lacks. The module folds the driver + flyback into the part, which is also how hobbyists actually wire
+  relays.
+- **CRITICAL — the structural oracle CANNOT enforce this.** `netlist-graph` only checks for floating
+  power/GND pins and power/GND shorts; it does **not** model drive current, GPIO source limits, or flyback.
+  So the oracle **cannot distinguish the safe module topology from an unsafe bare-coil topology** — both
+  pass identically. The relay-module choice is therefore a **SAFETY decision enforced by human design
+  judgment, not by any v1 check** (the ADR-0013 §10 structural ceiling). Had the recommender emitted a bare
+  coil straight off a GPIO, the eval would still read green.
+- **Future target:** this is a concrete, named target for the **deferred inductive-load / flyback-diode
+  safety rule** — the first internal tenant of the ADR-0014 safety-rule pack (Decision 5). Until that rule
+  exists, the module-vs-coil safety property lives only in the fixture + template author's judgment (and
+  this record).
+
+### RECORD — the I²C pull-up pass stays a `serialize()` framework pass (NOT a template; not an inconsistency)
+- The **I²C pull-up pass is bus infrastructure** — driven by `req.io.i2c` (a **bus declaration**), not by a
+  function tag — so it stays a `serialize()` **framework pass**, deliberately **not** moved into
+  `WIRING_REGISTRY` (which keys on **function-tag → category → peripheral**). It consumes the registry's
+  `RESISTOR_PINS` so pin shapes stay uniform, but it is not a peripheral template.
+- **Flag (so it is not mis-read as an inconsistency to "fix"):** a parallel **"bus-infrastructure" registry
+  dimension** (keyed on bus type) may be warranted **when a second bus type is wired (SPI)** and there are
+  two consumers to generalize over. Building it now — with I²C as the sole consumer — would be **speculative
+  generality** (a registry of one). Left as framework **on purpose**; revisit at the second bus type.
+
 ## 2026-06-22 — Selection-preference policy: FUNCTION_ALLOWED_CATEGORIES array order is the (implicit) lever
 - **Mechanism (M4/M5 inc 2):** category-driven selection uses **category-array ORDER** in
   `FUNCTION_ALLOWED_CATEGORIES` as the selection-preference lever — `firstInCategory` tries a tag's

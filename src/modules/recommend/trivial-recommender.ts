@@ -19,10 +19,15 @@ import type {
   Net,
   NetConnection,
 } from '../../shared/models';
-import { FUNCTION_ALLOWED_CATEGORIES, type PartCategory } from '../../shared/models/part-category';
+import {
+  FUNCTION_ALLOWED_CATEGORIES,
+  partCategoryOf,
+  type PartCategory,
+} from '../../shared/models/part-category';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 import type { Recommender, RecommendationResult } from './recommender';
 import { validateArtifact } from './validate';
+import { WIRING_REGISTRY, MCU_PINS, RESISTOR_PINS, type WireContext } from './wiring';
 
 /** A prose rationale plus the serialized artifacts (ADR-0010). Superset of RecommendationResult. */
 export interface RecommendationPlan extends RecommendationResult {
@@ -45,13 +50,20 @@ const RESISTOR_CATEGORY: PartCategory = 'resistor';
 
 interface Selected {
   ref: string;
-  kind: 'mcu' | 'sensor' | 'led' | 'resistor';
+  kind: string;
   part: Part;
   role: string;
+  pins: () => Pin[];
 }
-interface LedGroup {
-  led: Selected;
-  resistor: Selected | null;
+/**
+ * A selected peripheral: its resolved PartCategory (the WIRING_REGISTRY key), the main part, and any
+ * template-declared support parts (e.g. an LED's series resistor). Sensors/LEDs/relays are uniform
+ * here — the per-category wiring lives in the template, not in serialize().
+ */
+interface Peripheral {
+  category: PartCategory;
+  main: Selected;
+  support: Selected[];
 }
 /** A declared I²C bus and its two pull-up resistors (SDA + SCL), tied to the VCC rail. */
 interface I2cBus {
@@ -61,8 +73,7 @@ interface I2cBus {
 }
 interface Selection {
   mcu: Selected | null;
-  sensors: Selected[];
-  leds: LedGroup[];
+  peripherals: Peripheral[];
   i2cBuses: I2cBus[];
 }
 
@@ -115,12 +126,14 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     }
   }
   if (mcuPart) {
-    mcu = { ref: ref('U'), kind: 'mcu', part: mcuPart, role: 'microcontroller' };
+    mcu = { ref: ref('U'), kind: 'mcu', part: mcuPart, role: 'microcontroller', pins: MCU_PINS };
     seen.add(mcuPart.mpn);
   }
 
-  const sensors: Selected[] = [];
-  const leds: LedGroup[] = [];
+  // Peripherals are uniformly registry-driven: resolve the part's category, look up its WIRING_REGISTRY
+  // template, and let the template declare the main part's pins/role + any support parts (e.g. the LED's
+  // series resistor). No per-kind branch here — adding an archetype is a fixture + a template, not code.
+  const peripherals: Peripheral[] = [];
   for (const fn of req.functions) {
     const categories = FUNCTION_ALLOWED_CATEGORIES[fn];
     if (!categories) {
@@ -130,18 +143,34 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     if (!part || seen.has(part.mpn)) {
       continue; // no catalog part in any allowed category, or this part already covers an earlier tag
     }
+    const category = partCategoryOf(part);
+    const template = category ? WIRING_REGISTRY[category] : undefined;
+    if (!category || !template) {
+      continue; // resolved part's category has no wiring template — not wireable as a peripheral
+    }
     seen.add(part.mpn);
 
-    if (fn === 'display-led') {
-      const resistorPart = await firstInCategory(provider, [RESISTOR_CATEGORY]);
-      const led: Selected = { ref: ref('D'), kind: 'led', part, role: 'indicator LED' };
-      const resistor: Selected | null = resistorPart
-        ? { ref: ref('R'), kind: 'resistor', part: resistorPart, role: 'current-limiting resistor' }
-        : null;
-      leds.push({ led, resistor });
-    } else {
-      sensors.push({ ref: ref('U'), kind: 'sensor', part, role: `${fn} sensor` });
+    const main: Selected = {
+      ref: ref(template.refPrefix),
+      kind: template.kind,
+      part,
+      role: template.role(fn),
+      pins: template.pins,
+    };
+    const support: Selected[] = [];
+    for (const spec of template.support ?? []) {
+      const supPart = await firstInCategory(provider, [spec.category]);
+      if (supPart) {
+        support.push({
+          ref: ref(spec.refPrefix),
+          kind: spec.kind,
+          part: supPart,
+          role: spec.role,
+          pins: spec.pins,
+        });
+      }
     }
+    peripherals.push({ category, main, support });
   }
 
   // I²C bus pull-ups: each declared bus (req.io.i2c) needs SDA + SCL pull-ups to VCC, or the bus
@@ -153,14 +182,26 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
       for (let i = 0; i < req.io.i2c; i += 1) {
         i2cBuses.push({
           index: i + 1,
-          sdaPullup: { ref: ref('R'), kind: 'resistor', part: resistorPart, role: 'I²C SDA pull-up' },
-          sclPullup: { ref: ref('R'), kind: 'resistor', part: resistorPart, role: 'I²C SCL pull-up' },
+          sdaPullup: {
+            ref: ref('R'),
+            kind: 'resistor',
+            part: resistorPart,
+            role: 'I²C SDA pull-up',
+            pins: RESISTOR_PINS,
+          },
+          sclPullup: {
+            ref: ref('R'),
+            kind: 'resistor',
+            part: resistorPart,
+            role: 'I²C SCL pull-up',
+            pins: RESISTOR_PINS,
+          },
         });
       }
     }
   }
 
-  return { mcu, sensors, leds, i2cBuses };
+  return { mcu, peripherals, i2cBuses };
 }
 
 function flatten(sel: Selection): Selected[] {
@@ -168,12 +209,8 @@ function flatten(sel: Selection): Selected[] {
   if (sel.mcu) {
     out.push(sel.mcu);
   }
-  out.push(...sel.sensors);
-  for (const g of sel.leds) {
-    out.push(g.led);
-    if (g.resistor) {
-      out.push(g.resistor);
-    }
+  for (const p of sel.peripherals) {
+    out.push(p.main, ...p.support);
   }
   for (const bus of sel.i2cBuses) {
     out.push(bus.sdaPullup, bus.sclPullup);
@@ -203,28 +240,10 @@ function reason(req: Requirements, sel: Selection): string {
   return lines.join('\n');
 }
 
-const PINS: Record<Selected['kind'], () => Pin[]> = {
-  mcu: () => [
-    { id: 'VCC', name: 'VCC', role: 'power' },
-    { id: 'GND', name: 'GND', role: 'GND' },
-  ],
-  sensor: () => [
-    { id: 'VCC', name: 'VCC', role: 'power' },
-    { id: 'GND', name: 'GND', role: 'GND' },
-    { id: 'DATA', name: 'DATA', role: 'signal' },
-  ],
-  led: () => [
-    { id: 'A', name: 'anode', role: 'signal' },
-    { id: 'K', name: 'cathode', role: 'passive' },
-  ],
-  resistor: () => [
-    { id: '1', name: 'pin1', role: 'passive' },
-    { id: '2', name: 'pin2', role: 'passive' },
-  ],
-};
-
 function toComponent(s: Selected): NetlistComponent {
-  return { ref: s.ref, kind: s.kind, mpn: s.part.mpn, provider: s.part.provider, pins: PINS[s.kind]() };
+  // Pins come from the wiring registry (carried on the Selected as a fresh-list factory), so component
+  // shape is uniformly registry-defined — no per-kind PINS table here.
+  return { ref: s.ref, kind: s.kind, mpn: s.part.mpn, provider: s.part.provider, pins: s.pins() };
 }
 
 /** Step 3 — serialize the decision into the typed BOM + Netlist schemas. */
@@ -268,36 +287,22 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims'> {
     return id;
   };
 
-  for (const s of sel.sensors) {
-    vcc.push({ component: s.ref, pin: 'VCC' });
-    gnd.push({ component: s.ref, pin: 'GND' });
-    const gpio = allocGpio();
-    if (gpio) {
-      nets.push({
-        name: `${s.ref}_DATA`,
-        connections: [{ component: sel.mcu!.ref, pin: gpio }, { component: s.ref, pin: 'DATA' }],
-      });
+  // Peripheral wiring is uniformly registry-driven: each peripheral's template wires its main +
+  // support components into the netlist through the shared WireContext (rails + GPIO allocator + nets).
+  const ctx: WireContext = { mcuRef: sel.mcu?.ref ?? null, allocGpio, vcc, gnd, nets };
+  for (const p of sel.peripherals) {
+    const template = WIRING_REGISTRY[p.category];
+    if (!template) {
+      continue; // defensive: select() only admits peripherals whose category has a template
     }
-  }
-
-  for (const { led, resistor } of sel.leds) {
-    gnd.push({ component: led.ref, pin: 'K' });
-    const gpio = allocGpio();
-    if (gpio && resistor) {
-      nets.push({
-        name: `${led.ref}_DRIVE`,
-        connections: [{ component: sel.mcu!.ref, pin: gpio }, { component: resistor.ref, pin: '1' }],
-      });
-      nets.push({
-        name: `${led.ref}_ANODE`,
-        connections: [{ component: resistor.ref, pin: '2' }, { component: led.ref, pin: 'A' }],
-      });
-    } else if (gpio) {
-      nets.push({
-        name: `${led.ref}_DRIVE`,
-        connections: [{ component: sel.mcu!.ref, pin: gpio }, { component: led.ref, pin: 'A' }],
-      });
+    const mainComp = componentByRef.get(p.main.ref);
+    if (!mainComp) {
+      continue;
     }
+    const supportComps = p.support
+      .map((s) => componentByRef.get(s.ref))
+      .filter((c): c is NetlistComponent => c !== undefined);
+    template.wire(mainComp, supportComps, ctx);
   }
 
   for (const bus of sel.i2cBuses) {
