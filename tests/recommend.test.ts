@@ -33,9 +33,11 @@ describe('TrivialRecommender.recommend (M1 end-to-end)', () => {
     const { bom } = await recommender.recommend(sensorLoggerReq, provider);
     const mpns = bom.lines.map((l) => l.mpn);
 
-    // Deterministic mapping over the fixture catalog: MCU + temperature sensor + LED + its resistor.
+    // Catalog-driven mapping (ADR-0014): MCU + temperature sensor + LED + its resistor. Temperature now
+    // resolves via the controlled vocabulary to the temperature-sensor DS18B20 (exact-fit, first allowed
+    // category), NOT the temp+humidity DHT22 the retired free-text FUNCTION_QUERIES picked first.
     expect(mpns).toContain('ESP32-WROOM-32');
-    expect(mpns).toContain('DHT22');
+    expect(mpns).toContain('DS18B20');
     expect(mpns).toContain('WP7113ID');
     expect(mpns).toContain('CF14JT220R');
 

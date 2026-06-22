@@ -39,6 +39,8 @@ export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
 // Many-to-many: function tag -> the categories that satisfy it. Omitted tags are not applicable.
 // (MCU-intrinsic: wifi, ble. Not-yet-in-catalog: soil-moisture, motion-pir, distance, light, motor-*,
 // buzzer, rtc, sd-storage — add entries here when their fixtures + categories land.)
+// ARRAY ORDER = SELECTION PREFERENCE: catalog-driven selection (firstInCategory) tries a tag's categories
+// in order and takes the first catalog hit, so list the preferred category first (ADR-0014; JOURNAL 2026-06-22).
 export const FUNCTION_ALLOWED_CATEGORIES: Partial<Record<FunctionTag, PartCategory[]>> = {
   temperature: ['temperature-sensor', 'temp-humidity-sensor'],
   humidity: ['humidity-sensor', 'temp-humidity-sensor'],

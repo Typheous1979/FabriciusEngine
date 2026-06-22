@@ -1,6 +1,28 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-22 — Selection-preference policy: FUNCTION_ALLOWED_CATEGORIES array order is the (implicit) lever
+- **Mechanism (M4/M5 inc 2):** category-driven selection uses **category-array ORDER** in
+  `FUNCTION_ALLOWED_CATEGORIES` as the selection-preference lever — `firstInCategory` tries a tag's
+  allowed categories in order and takes the **first catalog hit**.
+- **Consequence:** `temperature: ['temperature-sensor', 'temp-humidity-sensor']` now prefers the
+  single-purpose `temperature-sensor` (DS18B20) over the combined `temp-humidity-sensor` (DHT22). So a
+  temperature+humidity design selects **two single-purpose parts** (DS18B20 + DHT22) rather than **one
+  combined part** (DHT22 alone, the old free-text pick).
+- **Why the oracle doesn't care:** both satisfy `job-fitness` (category-presence), so the v1 **structural**
+  oracle does **not** distinguish them. **Part-count / appropriateness is a selection-quality concern,
+  outside the v1 oracle's scope** (ADR-0013 §10 — the oracle certifies structure + decidable physics, not
+  fitness). The eval is unchanged (same 6 green) under either pick.
+- **Disposition:** array order is the currently-**implicit** preference knob (now documented inline at
+  `FUNCTION_ALLOWED_CATEGORIES`). **Revisit preference policy if/when a quality signal that can evaluate it
+  exists** (e.g. a "minimal/most-fitting parts" rule, or a deeper validation tier per the ADR-0014 seam) —
+  not now (no signal to optimize against; would be unfalsifiable tuning).
+- **MCU exception:** `MCU_QUERIES` was **kept, not converted** — the `'mcu'` category is too coarse to
+  honor `req.mcu.family` (`searchByCategory('mcu')` returns the one MCU fixture for ANY family, so it would
+  mis-select e.g. ESP32 for an `rp2040` request, where the family-keyed path correctly selects nothing).
+  Clean family→part resolution (per-family MCU fixtures or an mcu-family attribute to filter on) is future
+  work; ADR-0014's "selection becomes data" is about function tags, not MCU family, so this is consistent.
+
 ## 2026-06-21 — DEFERRED (validation seam): claim `scope` strings are engineer-readable, not hobbyist-readable
 - **What:** the validation seam (ADR-0014) surfaces each structural claim to the user as
   `Structural check — <scope>: met | not met | not determined`, where `<scope>` is currently the **raw
