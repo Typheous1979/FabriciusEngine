@@ -23,22 +23,34 @@ Conversation and recommendation are separate units joined by a typed `Requiremen
 - `modules/conversation` — drives the dialogue, extracts `Requirements`.
 - `modules/search` — `ComponentSearchProvider` adapter + a **normalization layer** (below).
 - `modules/recommend` — the recommender.
-- `shared/models` — data models + JSON-schema validators.
+- `shared/models` — data models + JSON-schema validators, and the **`PartCategory` controlled
+  vocabulary** (`part-category.ts`: `PartCategory` / `PART_CATEGORIES`, the `CATEGORY_TO_ENUM`
+  normalization of `Part`'s free-text `category`, `partCategoryOf`, and the `FUNCTION_ALLOWED_CATEGORIES`
+  function→category map). It is a model/vocabulary, **not** a check — it depends only on `Part` +
+  `FunctionTag` — and both `checks/` (job-fitness) and `modules/` (catalog-driven selection) consume it
+  downward. Relocated from `src/checks/` (ADR-0014; M4 prereq).
 - `shared/llm` — `LlmClient` interface.
 - `checks` (`src/checks/`) — **shared deterministic verification layer**: the structural +
   decidable-physics rule checks (graph/topology, job-fitness, supply-rail, …) and the typed,
   sparsity-safe Part-attribute accessor (`checks/attr/`). A peer of `shared/`, relocated from
-  `src/evals/checks/` + `src/evals/attr/` (ADR-0014). **Both `modules/` (the product — the validation
-  seam runs these checks over the emitted artifact) and `evals/` (the harness — scores with them)
-  depend DOWNWARD on `checks/`.** This direction RESOLVES the would-be product→harness import inversion
-  (the recommender must never reach up into the `evals/` namespace); it does not create one.
+  `src/evals/checks/` + `src/evals/attr/` (ADR-0014). The `PartCategory` vocabulary that `job-fitness`
+  uses now lives one layer lower in `shared/models/` (it is a model, not a check); `checks/` imports it
+  downward. **Both `modules/` (the product — the validation seam runs these checks over the emitted
+  artifact) and `evals/` (the harness — scores with them) depend DOWNWARD on `checks/`.** This direction
+  RESOLVES the would-be product→harness import inversion (the recommender must never reach up into the
+  `evals/` namespace); it does not create one.
 - `server` — thin Node API binding the modules.
 - `web` — minimal React chat + artifact view (M1).
 - `evals` — harness runner + data (evals/README.md); the rule checks no longer live here — it now
   consumes the shared `checks/` layer.
 
 ## Interface contracts (all have fixture/mock impls; tests never touch live API/creds)
-- `ComponentSearchProvider` — `search(query): Promise<Part[]>`, `getByMpn(mpn): Promise<Part | null>`.
+- `ComponentSearchProvider` — `search(query): Promise<Part[]>`, `getByMpn(mpn): Promise<Part | null>`,
+  `searchByCategory(category: PartCategory): Promise<Part[]>`. The third is the **M4 structured category
+  query** (ADR-0014): an EXACT controlled-`PartCategory` match — it normalizes each Part's free-text
+  `category` through the shared `shared/models/part-category` vocabulary, NOT a substring match — and is
+  **additive** to the free-text `search` and `getByMpn`. It is the capability that lets selection be
+  driven by the controlled vocabulary instead of free-text (catalog-driven selection, M5).
 - `LlmClient` — provider-agnostic chat/completion + a structured-output call (used only at serialization).
 - `Recommender` — `recommend(req: Requirements, provider: ComponentSearchProvider): Promise<{bom, netlist, claims}>`,
   where `claims: ValidationClaim[]` and `ValidationClaim = { verifierId: string; tier: 'structural';
