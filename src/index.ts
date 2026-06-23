@@ -3,6 +3,7 @@
 export * from './shared/models';
 export * from './shared/llm/llm-client';
 export * from './shared/llm/mock-llm-client';
+export * from './shared/llm/anthropic-llm-client';
 export * from './modules/search/component-search-provider';
 export * from './modules/search/normalize';
 export * from './modules/search/fixture-provider';
