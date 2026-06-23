@@ -68,6 +68,7 @@ const result: RecommendationResult = {
       scope: 'current draw not in catalog',
     },
   ],
+  coverage: [],
 };
 
 describe('renderArtifactText — legible artifact with ADR-0014 honesty framing', () => {

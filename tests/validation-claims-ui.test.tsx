@@ -26,6 +26,7 @@ const result: RecommendationResult = {
       scope: 'I2C bus declared but no pull-up resistor to VCC found',
     },
   ],
+  coverage: [],
 };
 
 describe('ArtifactView — validation claims render honestly (ADR-0014 seam)', () => {
