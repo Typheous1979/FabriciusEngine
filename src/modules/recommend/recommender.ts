@@ -20,10 +20,25 @@ export interface ValidationClaim {
   scope: string; // what was checked / the verdict detail
 }
 
+/**
+ * A requested capability the recommender could NOT represent in the catalog — surfaced honestly so the
+ * output never silently OMITS or substitutes (the silent-omission defect). A coverage gap is a
+ * representability statement, NOT a structural verification verdict, so it is kept OUT of `claims`
+ * (ADR-0014 tier-labeled checks) and rendered under its own honest heading. It catches OUTRIGHT OMISSION
+ * (a function/MCU with no matching catalog part), not wrong-category SUBSTITUTION upstream (e.g. an LCD
+ * mis-tagged `display-oled`) — that needs vocabulary the catalog lacks.
+ */
+export interface UnmetRequest {
+  request: string; // what was asked for, e.g. "rtc (function)" or "microcontroller family atmega328-arduino"
+  reason: string; // why it could not be represented, e.g. "no matching part category in the catalog"
+}
+
 export interface RecommendationResult {
   bom: BillOfMaterials;
   netlist: Netlist;
   claims: ValidationClaim[];
+  /** Requested capabilities with no matching catalog part — omitted honestly, never silently or substituted. */
+  coverage: UnmetRequest[];
 }
 
 export interface Recommender {

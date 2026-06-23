@@ -13,13 +13,15 @@ import {
   CLAIMS_HEADING,
   CLAIMS_DISCLAIMER,
   UNVERIFIED_SUGGESTION,
+  COVERAGE_HEADING,
+  MULTI_UNIT_NOTE,
 } from './honesty';
 
 const INDENT = '  ';
 
 /** Render a RecommendationResult as plain text. Pure: no IO, no color, no side effects. */
 export function renderArtifactText(result: RecommendationResult): string {
-  const { bom, netlist, claims } = result;
+  const { bom, netlist, claims, coverage } = result;
   const lines: string[] = [];
 
   // 1. Bill of Materials — a readable parts list.
@@ -31,8 +33,24 @@ export function renderArtifactText(result: RecommendationResult): string {
       lines.push(`${INDENT}${line.quantity}× ${line.mpn} (${line.provider}) — ${line.role}`);
     }
   }
+  // Honest-aggregate note (#2): shown only when a BOM line's quantity exceeds the number of that MPN
+  // actually wired (count > 0 guards against minimal fixtures with no components) — i.e. a multi-unit part
+  // whose wiring is shown for one representative. Unmissable: it sits directly under the parts list.
+  const wiredCount = (mpn: string): number => netlist.components.filter((c) => c.mpn === mpn).length;
+  if (bom.lines.some((line) => wiredCount(line.mpn) > 0 && line.quantity > wiredCount(line.mpn))) {
+    lines.push(`${INDENT}${MULTI_UNIT_NOTE}`);
+  }
 
-  // 2. Wiring suggestion — the standing honest-framing line AND the nets, cohering under one heading so
+  // 2. Coverage — requested capabilities with no matching catalog part: OMITTED, never substituted (#1).
+  if (coverage.length > 0) {
+    lines.push('');
+    lines.push(COVERAGE_HEADING);
+    for (const unmet of coverage) {
+      lines.push(`${INDENT}- ${unmet.request}: ${unmet.reason}`);
+    }
+  }
+
+  // 3. Wiring suggestion — the standing honest-framing line AND the nets, cohering under one heading so
   //    the wiring reads as the suggestion it is, not as the output of the structural checks below.
   lines.push('');
   lines.push('Wiring suggestion');

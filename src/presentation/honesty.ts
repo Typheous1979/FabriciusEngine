@@ -30,3 +30,18 @@ export const CLAIMS_DISCLAIMER =
 
 /** The standing unverified-suggestion line that always accompanies the wiring (never dropped). */
 export const UNVERIFIED_SUGGESTION = 'Unverified suggestion — not an electrically-checked schematic.';
+
+/**
+ * Heading over the coverage block — requested capabilities the catalog could not represent. These were
+ * OMITTED, never silently substituted. A representability statement, deliberately separate from the
+ * structural checks (it is not a verification verdict).
+ */
+export const COVERAGE_HEADING = 'Requested but not in the catalog (omitted, not substituted):';
+
+/**
+ * Note shown when a multi-unit part is rendered as an honest aggregate — the BOM line shows the requested
+ * ×N, but the wiring and support parts are shown for ONE representative unit (v1 does not synthesise
+ * per-unit topology). Unmissable, sourced here so the terminal and the screen say the same thing.
+ */
+export const MULTI_UNIT_NOTE =
+  'Quantities are as requested; wiring and support parts are shown for one representative of each multi-unit part.';

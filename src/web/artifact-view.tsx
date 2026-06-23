@@ -9,6 +9,8 @@ import {
   CLAIMS_HEADING,
   CLAIMS_DISCLAIMER,
   UNVERIFIED_SUGGESTION,
+  COVERAGE_HEADING,
+  MULTI_UNIT_NOTE,
 } from '../presentation';
 
 export interface ArtifactViewProps {
@@ -16,7 +18,9 @@ export interface ArtifactViewProps {
 }
 
 export function ArtifactView({ result }: ArtifactViewProps) {
-  const { bom, netlist, claims } = result;
+  const { bom, netlist, claims, coverage } = result;
+  const wiredCount = (mpn: string): number => netlist.components.filter((c) => c.mpn === mpn).length;
+  const hasAggregate = bom.lines.some((line) => wiredCount(line.mpn) > 0 && line.quantity > wiredCount(line.mpn));
   return (
     <section aria-label="artifacts">
       <h2>Bill of Materials</h2>
@@ -40,6 +44,24 @@ export function ArtifactView({ result }: ArtifactViewProps) {
           ))}
         </tbody>
       </table>
+      {hasAggregate && (
+        <p>
+          <small>{MULTI_UNIT_NOTE}</small>
+        </p>
+      )}
+
+      {coverage.length > 0 && (
+        <section aria-label="coverage">
+          <h3>{COVERAGE_HEADING}</h3>
+          <ul aria-label="unmet requests">
+            {coverage.map((unmet) => (
+              <li key={unmet.request}>
+                {unmet.request}: {unmet.reason}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <h2>Wiring suggestion</h2>
       <p>

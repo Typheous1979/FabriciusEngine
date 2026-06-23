@@ -11,6 +11,8 @@
 import type {
   Requirements,
   McuFamily,
+  FunctionTag,
+  IoCounts,
   Part,
   BillOfMaterials,
   BomLine,
@@ -25,7 +27,7 @@ import {
   type PartCategory,
 } from '../../shared/models/part-category';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
-import type { Recommender, RecommendationResult } from './recommender';
+import type { Recommender, RecommendationResult, UnmetRequest } from './recommender';
 import { validateArtifact } from './validate';
 import { WIRING_REGISTRY, MCU_PINS, RESISTOR_PINS, type WireContext } from './wiring';
 
@@ -48,12 +50,27 @@ const MCU_QUERIES: Partial<Record<McuFamily, string>> = {
 };
 const RESISTOR_CATEGORY: PartCategory = 'resistor';
 
+// Per-function count source (#2 honest aggregate): the io field that carries a peripheral's multiplicity,
+// so the BOM line shows the requested ×N while the netlist wires ONE representative. NOT vocabulary — a
+// recommender-internal heuristic; an unmapped function (or a 0 count) defaults to 1.
+const FUNCTION_IO_FIELD: Partial<Record<FunctionTag, keyof IoCounts>> = {
+  button: 'digitalIn',
+  'display-led': 'digitalOut',
+  relay: 'digitalOut',
+};
+
+function requestedCount(req: Requirements, fn: FunctionTag): number {
+  const field = FUNCTION_IO_FIELD[fn];
+  return field ? Math.max(1, req.io[field]) : 1;
+}
+
 interface Selected {
   ref: string;
   kind: string;
   part: Part;
   role: string;
   pins: () => Pin[];
+  quantity?: number; // BOM quantity for an honest aggregate (#2); undefined => 1. The netlist wires ONE.
 }
 /**
  * A selected peripheral: its resolved PartCategory (the WIRING_REGISTRY key), the main part, and any
@@ -75,6 +92,7 @@ interface Selection {
   mcu: Selected | null;
   peripherals: Peripheral[];
   i2cBuses: I2cBus[];
+  coverage: UnmetRequest[];
 }
 
 function refAllocator() {
@@ -156,6 +174,7 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
       part,
       role: template.role(fn),
       pins: template.pins,
+      quantity: requestedCount(req, fn),
     };
     const support: Selected[] = [];
     for (const spec of template.support ?? []) {
@@ -173,35 +192,46 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     peripherals.push({ category, main, support });
   }
 
-  // I²C bus pull-ups: each declared bus (req.io.i2c) needs SDA + SCL pull-ups to VCC, or the bus
-  // floats (the pullup-present rule). Needs an MCU (the VCC source / bus master) and a catalog resistor.
+  // I²C bus pull-ups: a declared I²C bus gets exactly ONE pull-up pair (SDA + SCL) to VCC — shared by ALL
+  // devices on the bus, NOT one pair per device or per declared interface (#3). Multiple I²C devices share
+  // one physical bus in the hobbyist designs v1 targets, so model a single shared bus regardless of
+  // req.io.i2c's magnitude (the old per-io.i2c loop made dangling extra buses). Needs an MCU (bus master /
+  // VCC source) and a catalog resistor; with no MCU the missing MCU is surfaced as a coverage line below,
+  // never silently swallowed.
   const i2cBuses: I2cBus[] = [];
   if (mcu && req.io.i2c > 0) {
     const resistorPart = await firstInCategory(provider, [RESISTOR_CATEGORY]);
     if (resistorPart) {
-      for (let i = 0; i < req.io.i2c; i += 1) {
-        i2cBuses.push({
-          index: i + 1,
-          sdaPullup: {
-            ref: ref('R'),
-            kind: 'resistor',
-            part: resistorPart,
-            role: 'I²C bus pull-up',
-            pins: RESISTOR_PINS,
-          },
-          sclPullup: {
-            ref: ref('R'),
-            kind: 'resistor',
-            part: resistorPart,
-            role: 'I²C bus pull-up',
-            pins: RESISTOR_PINS,
-          },
-        });
-      }
+      i2cBuses.push({
+        index: 1,
+        sdaPullup: { ref: ref('R'), kind: 'resistor', part: resistorPart, role: 'I²C bus pull-up', pins: RESISTOR_PINS },
+        sclPullup: { ref: ref('R'), kind: 'resistor', part: resistorPart, role: 'I²C bus pull-up', pins: RESISTOR_PINS },
+      });
     }
   }
 
-  return { mcu, peripherals, i2cBuses };
+  // Coverage (#1): what was requested but could NOT be represented — surfaced so the design NEVER silently
+  // omits. A requested MCU family with no catalog part, and any requested function NOT covered by a
+  // selected peripheral's category (dedup-aware: a temp+humidity part already covers `humidity`). This does
+  // NOT detect wrong-category substitution (a representable-but-wrong upstream tag) — that needs vocabulary.
+  const coverage: UnmetRequest[] = [];
+  if (req.mcu.family !== 'none' && !mcuPart) {
+    coverage.push({
+      request: `microcontroller family ${req.mcu.family}`,
+      reason: 'no matching part in the catalog',
+    });
+  }
+  const coveredCategories = new Set(peripherals.map((p) => p.category));
+  for (const fn of req.functions) {
+    const allowed = FUNCTION_ALLOWED_CATEGORIES[fn];
+    if (!allowed) {
+      coverage.push({ request: `${fn} (function)`, reason: 'no matching part category in the catalog' });
+    } else if (!allowed.some((c) => coveredCategories.has(c))) {
+      coverage.push({ request: `${fn} (function)`, reason: 'no part available in its category' });
+    }
+  }
+
+  return { mcu, peripherals, i2cBuses, coverage };
 }
 
 function flatten(sel: Selection): Selected[] {
@@ -247,7 +277,7 @@ function toComponent(s: Selected): NetlistComponent {
 }
 
 /** Step 3 — serialize the decision into the typed BOM + Netlist schemas. */
-function serialize(sel: Selection): Omit<RecommendationResult, 'claims'> {
+function serialize(sel: Selection): Omit<RecommendationResult, 'claims' | 'coverage'> {
   const all = flatten(sel);
 
   // BOM: aggregate quantity by (mpn, provider); a resistor shared across LEDs sums up.
@@ -261,11 +291,12 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims'> {
     // the role behind a runtime NUL (String.fromCharCode(0) yields the separator at runtime, so the source
     // carries no NUL escape — same "can't appear in the data" guarantee as the mpn/provider key above).
     const lineKey = `${key}${String.fromCharCode(0)}${s.role}`;
+    const qty = s.quantity ?? 1; // honest aggregate (#2): one BOM line shows ×N; the netlist wires one
     const existing = bomByKey.get(lineKey);
     if (existing) {
-      existing.quantity += 1;
+      existing.quantity += qty;
     } else {
-      bomByKey.set(lineKey, { mpn: s.part.mpn, provider: s.part.provider, quantity: 1, role: s.role });
+      bomByKey.set(lineKey, { mpn: s.part.mpn, provider: s.part.provider, quantity: qty, role: s.role });
     }
   }
   const bom: BillOfMaterials = { lines: [...bomByKey.values()] };
@@ -337,10 +368,10 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims'> {
     // power pin and the pull-up resistors, which is what pullup-present looks for.
     vcc.push({ component: bus.sdaPullup.ref, pin: '1' });
     vcc.push({ component: bus.sclPullup.ref, pin: '1' });
-    // I²C peripherals (e.g. the OLED) join the PRIMARY bus, wired between the MCU master and the pull-up
-    // on the SAME net — so SDA/SCL is one shared bus, not a per-device stub. Empty list => byte-identical
-    // bus nets for I²C designs with no peripheral device (e.g. gi-i2c-golden).
-    const devices = bus.index === 1 ? i2cDevices : [];
+    // I²C peripherals (e.g. the OLED) join the single shared bus, wired between the MCU master and the
+    // pull-up on the SAME net — so SDA/SCL is one shared bus, not a per-device stub. The list is empty for
+    // an I²C design with no peripheral device (e.g. gi-i2c-golden), keeping its bus nets byte-identical.
+    const devices = i2cDevices;
     nets.push({
       name: `I2C${bus.index}_SDA`,
       connections: [
@@ -371,8 +402,8 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims'> {
 
 export class TrivialRecommender implements Recommender {
   async recommend(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationResult> {
-    const { bom, netlist, claims } = await this.plan(req, provider);
-    return { bom, netlist, claims };
+    const { bom, netlist, claims, coverage } = await this.plan(req, provider);
+    return { bom, netlist, claims, coverage };
   }
 
   /** Prose-then-serialize (ADR-0010): decide -> reason in prose -> serialize -> validate (ADR-0014). */
@@ -381,6 +412,6 @@ export class TrivialRecommender implements Recommender {
     const rationale = reason(req, sel);
     const { bom, netlist } = serialize(sel);
     const claims = await validateArtifact(req, bom, netlist, provider);
-    return { bom, netlist, claims, rationale };
+    return { bom, netlist, claims, coverage: sel.coverage, rationale };
   }
 }
