@@ -80,16 +80,15 @@ describe('renderArtifactText — legible artifact with ADR-0014 honesty framing'
 
       Wiring suggestion
       Unverified suggestion — not an electrically-checked schematic.
+        VCC: U1.VCC — DS1.VCC — R1.1 — R2.1
+        I2C1_SDA: U1.SDA1 — DS1.SDA — R1.2
+        GND: U1.GND — DS1.GND
 
       Structural wiring checks (not a safety review)
       These are structural checks only — not an electrical-correctness or safety check.
         - Structural check — no dangling refs; no floating power/GND pin: met
         - Structural check — I²C bus declared but no pull-up to VCC found: not met
-        - Structural check — current draw not in catalog: not determined
-
-        VCC: U1.VCC — DS1.VCC — R1.1 — R2.1
-        I2C1_SDA: U1.SDA1 — DS1.SDA — R1.2
-        GND: U1.GND — DS1.GND"
+        - Structural check — current draw not in catalog: not determined"
     `);
   });
 

@@ -1,9 +1,10 @@
 // Plain-text renderer for a RecommendationResult — the CLI's artifact view. Produces a readable parts
 // list + wiring, never a JSON dump. Section order, headings, and verdict wording MIRROR the React
-// artifact view (src/web/artifact-view.tsx): Bill of Materials, then "Wiring suggestion" with the
-// standing unverified-suggestion line, then the structural-checks block, then the nets — the same DOM
-// order, so the terminal and the screen present the artifact identically. All honesty phrasing is
-// sourced from ./honesty (one source of truth); this file never re-types a verdict word.
+// artifact view (src/web/artifact-view.tsx): Bill of Materials, then "Wiring suggestion" (the standing
+// unverified-suggestion line AND the nets, cohering under one heading), then the structural-checks block
+// LAST — the same order on screen and in the terminal, so the two surfaces cannot drift, and the wiring
+// is never read as the output of the checks. All honesty phrasing is sourced from ./honesty (one source
+// of truth); this file never re-types a verdict word.
 
 import type { RecommendationResult } from '../modules/recommend/recommender';
 import {
@@ -31,25 +32,11 @@ export function renderArtifactText(result: RecommendationResult): string {
     }
   }
 
-  // 2. Wiring suggestion — the standing honest-framing line is never dropped.
+  // 2. Wiring suggestion — the standing honest-framing line AND the nets, cohering under one heading so
+  //    the wiring reads as the suggestion it is, not as the output of the structural checks below.
   lines.push('');
   lines.push('Wiring suggestion');
   lines.push(UNVERIFIED_SUGGESTION);
-
-  // 3. Structural checks — tier-labeled verdicts in the shared honesty wording (ADR-0014).
-  lines.push('');
-  lines.push(CLAIMS_HEADING);
-  lines.push(CLAIMS_DISCLAIMER);
-  if (claims.length === 0) {
-    lines.push(`${INDENT}(no checks run)`);
-  } else {
-    for (const claim of claims) {
-      lines.push(`${INDENT}- ${STRUCTURAL_TIER_LABEL} check — ${claim.scope}: ${CLAIM_STATUS_WORD[claim.status]}`);
-    }
-  }
-
-  // 4. Nets — the wiring itself: "netname: component.pin — component.pin".
-  lines.push('');
   if (netlist.nets.length === 0) {
     lines.push(`${INDENT}(no connections)`);
   } else {
@@ -59,6 +46,19 @@ export function renderArtifactText(result: RecommendationResult): string {
           ? '(no pins)'
           : net.connections.map((c) => `${c.component}.${c.pin}`).join(' — ');
       lines.push(`${INDENT}${net.name}: ${pins}`);
+    }
+  }
+
+  // 3. Structural checks — tier-labeled verdicts in the shared honesty wording (ADR-0014), rendered
+  //    LAST so the wiring above is never read as the output of these checks.
+  lines.push('');
+  lines.push(CLAIMS_HEADING);
+  lines.push(CLAIMS_DISCLAIMER);
+  if (claims.length === 0) {
+    lines.push(`${INDENT}(no checks run)`);
+  } else {
+    for (const claim of claims) {
+      lines.push(`${INDENT}- ${STRUCTURAL_TIER_LABEL} check — ${claim.scope}: ${CLAIM_STATUS_WORD[claim.status]}`);
     }
   }
 

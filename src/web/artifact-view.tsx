@@ -46,6 +46,14 @@ export function ArtifactView({ result }: ArtifactViewProps) {
         <em>{UNVERIFIED_SUGGESTION}</em>
       </p>
 
+      <ul aria-label="nets">
+        {netlist.nets.map((net) => (
+          <li key={net.name}>
+            <strong>{net.name}</strong>: {net.connections.map((c) => `${c.component}.${c.pin}`).join(' — ')}
+          </li>
+        ))}
+      </ul>
+
       <section aria-label="validation claims">
         <h3>{CLAIMS_HEADING}</h3>
         <p>
@@ -59,14 +67,6 @@ export function ArtifactView({ result }: ArtifactViewProps) {
           ))}
         </ul>
       </section>
-
-      <ul aria-label="nets">
-        {netlist.nets.map((net) => (
-          <li key={net.name}>
-            <strong>{net.name}</strong>: {net.connections.map((c) => `${c.component}.${c.pin}`).join(' — ')}
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
