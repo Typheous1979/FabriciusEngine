@@ -9,5 +9,7 @@ export * from './modules/search/normalize';
 export * from './modules/search/fixture-provider';
 export * from './modules/conversation/conversation-module';
 export * from './modules/conversation/conversation-state-machine';
+export * from './modules/conversation/interviewer';
+export * from './modules/conversation/interviewer-prompt';
 export * from './modules/recommend/recommender';
 export * from './modules/recommend/trivial-recommender';

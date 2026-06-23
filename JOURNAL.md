@@ -1,6 +1,25 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-06-23 — CLI conversation interface landed (Inc 1 presentation, Inc 2 real LLM client, Inc 3 interviewer + loop)
+- **What landed (loop-state):** the first human-usable surface. Inc 1 — single-source ADR-0014 honesty
+  phrasing (`src/presentation/honesty.ts`) + plain-text `renderArtifactText` (PR #14). Inc 2 —
+  `AnthropicLlmClient` real `LlmClient` backend, env-gated integration tests that self-skip without
+  `ANTHROPIC_API_KEY` (PR #15). Inc 3 — the `Interviewer` (assistant-turn generation) + the interactive
+  `npm run cli` loop (`src/cli/interview.ts`), wiring the real client → conversation → recommender →
+  renderer; prints the extracted `Requirements` before the render as a diagnostic.
+- **io-confabulation containment (Inc 3):** the Requirements schema can't represent "io undetermined", so a
+  vague brief makes the extractor invent io counts/interfaces. Contained CONVERSATIONALLY — the interviewer
+  elicits each peripheral's interface from the human and confirms before completion — not by changing the
+  schema. The `INTERVIEWER_SYSTEM_PROMPT` is isolated for live tuning; it is human-judgment, not gate-able.
+- **Standing first-iteration lever:** the interviewer system prompt is currently FOLDED into the single
+  `complete()` string. If instruction-following is weak, the first fix is a real `system` field on
+  `LlmClient.complete` — not prompt-wording rewrites.
+- **Deferred to a human-gated contract sweep (NOT authored by the loop):** the io-"undetermined" schema gap
+  + an io-from-functions rearchitecture candidate; ADR for the LLM-client/provider decision; recording the
+  `presentation/` layer in ARCHITECTURE.md; the SPEC §6 "runs in CI / web app" reconciliation; and the
+  stale ROADMAP intro "Current milestone: M3" line. These remain the operator's to write.
+
 ## 2026-06-22 — Cost-cap amendment: attended operation is v1's cost control; numeric instrumentation deferred to multi-user (ADR-0015)
 - **Decision (operator-gated, ADR-0015):** v1 (single-operator, attended, local) cost control = supervised
   operation under the ~30-turn per-increment cap (ADR-0011), observed and honored. Numeric per-budget token
