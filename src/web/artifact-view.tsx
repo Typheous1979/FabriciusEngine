@@ -2,21 +2,18 @@
 // a wiring/netlist summary). No styling beyond structure: SPEC §4 fences out a designed/polished UI
 // ("chat pane + rendered artifact only"). Pure function of its props; holds no state.
 
-import type { RecommendationResult, ValidationClaim } from '../modules/recommend/recommender';
+import type { RecommendationResult } from '../modules/recommend/recommender';
+import {
+  CLAIM_STATUS_WORD,
+  STRUCTURAL_TIER_LABEL,
+  CLAIMS_HEADING,
+  CLAIMS_DISCLAIMER,
+  UNVERIFIED_SUGGESTION,
+} from '../presentation';
 
 export interface ArtifactViewProps {
   result: RecommendationResult;
 }
-
-// Render a claim's status as plain words — never a bare checkmark or the word "validated" (ADR-0014
-// tier-labeling invariant). A satisfied claim is "met" (this one structural condition holds — NOT
-// "passed", which a novice reads as endorsement/completeness); a violated claim is "not met" (a
-// structural condition that did not hold — NOT "failed", which over-alarms a hobbyist without context).
-const CLAIM_STATUS_WORD: Record<ValidationClaim['status'], string> = {
-  satisfied: 'met',
-  violated: 'not met',
-  unknown: 'not determined',
-};
 
 export function ArtifactView({ result }: ArtifactViewProps) {
   const { bom, netlist, claims } = result;
@@ -46,21 +43,18 @@ export function ArtifactView({ result }: ArtifactViewProps) {
 
       <h2>Wiring suggestion</h2>
       <p>
-        <em>Unverified suggestion — not an electrically-checked schematic.</em>
+        <em>{UNVERIFIED_SUGGESTION}</em>
       </p>
 
       <section aria-label="validation claims">
-        <h3>Structural wiring checks (not a safety review)</h3>
+        <h3>{CLAIMS_HEADING}</h3>
         <p>
-          <small>
-            These are <strong>structural checks only</strong> — not an electrical-correctness or safety
-            check.
-          </small>
+          <small>{CLAIMS_DISCLAIMER}</small>
         </p>
         <ul aria-label="claims">
           {claims.map((c) => (
             <li key={c.verifierId}>
-              <strong>Structural</strong> check — {c.scope}: {CLAIM_STATUS_WORD[c.status]}
+              <strong>{STRUCTURAL_TIER_LABEL}</strong> check — {c.scope}: {CLAIM_STATUS_WORD[c.status]}
             </li>
           ))}
         </ul>
