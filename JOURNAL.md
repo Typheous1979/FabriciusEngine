@@ -1,6 +1,36 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-03 — Vocabulary honesty increment (#21 / M6): rtc + display-lcd SERVED template-only; strip honestly omitted (PR open)
+- **What landed (branch `feat/m6-vocab-rtc-lcd-strip`; PR references #21 as "addresses the OBSERVED
+  substitutions" — #21 stays OPEN per operator condition):** two new `FUNCTION_TAGS` (`display-lcd`,
+  `addressable-led-strip`) — the enum spreads into the ajv validator AND the extraction tool schema by
+  referential identity, so the anti-drift `.toBe()` holds; three new `PART_CATEGORIES` + two
+  `CATEGORY_TO_ENUM` rows; three `FUNCTION_ALLOWED_CATEGORIES` entries (`rtc` now mapped); two
+  append-only fixtures (`LCD1602-I2C`, `DS3231-MOD` — 3.3 V synthetic modules per the relay/OLED
+  convention); two `joinI2c` wiring templates (LCD, RTC). **`trivial-recommender.ts`: ZERO changes —
+  the diff is the receipt that the M5 data+template property holds** (the OLED increment's "subsequent
+  I²C peripherals are template-only" claim, now proven twice more).
+- **The strip is DELIBERATELY part-less:** tag + empty category, so `select()` resolves it to the #17
+  coverage line "no part available in its category" — an honest omission, never the indicator-LED
+  substitute observed live. Its real part + template are **gated on #22** (a 5 V, amps-scale part must
+  not be wired onto the flattened single-VCC model). The substitution CLASS (out-of-vocabulary
+  peripherals, e.g. GPS) remains OPEN as #25 — explicitly NOT closed by this increment.
+- **Tests:** new `tests/recommend-vocab-rtc-lcd-strip.test.ts` (5 — failing-then-passing: 5/5 red
+  before the source edits, 5/5 green after). Two premise-repair edits, both intent-preserving and
+  flagged, never silent: (a) `recommend-coverage-count-i2c.test.ts` #1 swapped its no-category probe
+  tag `rtc` → `sd-storage` (rtc is now served; the SAME select() branch stays locked by a
+  still-unmapped tag); (b) `search-by-category.test.ts` fixture census 8 → 10 (append-only catalog
+  growth; the "empty query returns everything" intent unchanged). Plus registry assertions for the two
+  new templates and a no-template-on-purpose assertion for the strip.
+- **Gate (run, not assumed, in-container):** `npm ci` → lint → typecheck → test **225 passed | 2
+  skipped (33 files)** → full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** (no existing
+  scenario uses the new tags; fixtures are append-only; the MCU query is untouched).
+- **Live verification (operator, post-merge):** clock re-run — LCD → `LCD1602-I2C`, RTC → `DS3231-MOD`,
+  strip → an honest coverage line. KNOWN partial state on the Arduino run: the atmega MCU stays a
+  coverage line, the I²C bus stays unwired (MCU-gated), `pullup-present` honestly reads "not met"; the
+  full bus shows on an ESP32 variant. #30 (MCU family → part) completes the Arduino story.
+
 ## 2026-07-03 — Governance pass: issue handoff #18–#31 + loop-state debt cleared (no build)
 - **GitHub issues are now the tracking surface.** Created 5 labels (`safety`, `priority:high|med|low`,
   `epic`) and the 14 operator-authorized issues from the 2026-06-23 defect/work-item review — bodies

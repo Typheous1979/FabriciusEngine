@@ -88,6 +88,12 @@ describe('wiring registry — category → template map', () => {
     expect(WIRING_REGISTRY['humidity-sensor']?.kind).toBe('sensor');
     expect(WIRING_REGISTRY['led']?.kind).toBe('led');
     expect(WIRING_REGISTRY['relay']?.kind).toBe('relay');
+    expect(WIRING_REGISTRY['lcd-display']?.kind).toBe('lcd'); // #21 vocabulary increment
+    expect(WIRING_REGISTRY['rtc-module']?.kind).toBe('rtc'); // #21 vocabulary increment
+  });
+
+  it('addressable-led-strip has NO template on purpose (part gated on #22 → honest coverage omission)', () => {
+    expect(WIRING_REGISTRY['addressable-led-strip']).toBeUndefined();
   });
 
   it('the three sensor categories share ONE template (many-to-one)', () => {

@@ -130,4 +130,34 @@ export const FIXTURE_PARTS: RawPart[] = [
       { key: 'package', label: 'Package / Case', rawValue: 'Module' },
     ],
   },
+  {
+    // Synthetic I²C character-LCD fixture (#21 vocabulary increment): the hobbyist 16x2 with a PCF8574
+    // I²C backpack. Modeled as a 3.3 V-logic module per the synthetic-fixture convention (matches the
+    // 3.3 V rail / constraint-supply-rail, like the relay + OLED); a realistic 5 V variant waits on the
+    // multi-rail power model (#22).
+    mpn: 'LCD1602-I2C',
+    manufacturer: 'Generic',
+    description: '16x2 character LCD module with I2C backpack (PCF8574-class)',
+    category: 'Character LCD Displays',
+    providerPartId: 'fx-lcd-1602',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'interface', label: 'Interface', rawValue: 'I2C' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
+  {
+    // Synthetic I²C RTC fixture (#21 vocabulary increment): a DS3231-class real-time-clock module.
+    // 3.3 V supply so it matches a 3.3 V rail (constraint-supply-rail).
+    mpn: 'DS3231-MOD',
+    manufacturer: 'Generic',
+    description: 'DS3231 real-time clock module, I2C',
+    category: 'RTC Modules',
+    providerPartId: 'fx-rtc-ds3231',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'interface', label: 'Interface', rawValue: 'I2C' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
 ];

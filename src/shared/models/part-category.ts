@@ -21,6 +21,9 @@ export const PART_CATEGORIES = [
   'led',
   'resistor',
   'oled-display',
+  'lcd-display',
+  'rtc-module',
+  'addressable-led-strip',
   'relay',
   'pushbutton',
 ] as const;
@@ -37,11 +40,13 @@ export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
   'Relay Modules': 'relay',
   'Tactile Switches': 'pushbutton',
   'OLED Displays': 'oled-display',
+  'Character LCD Displays': 'lcd-display',
+  'RTC Modules': 'rtc-module',
 };
 
 // Many-to-many: function tag -> the categories that satisfy it. Omitted tags are not applicable.
 // (MCU-intrinsic: wifi, ble. Not-yet-in-catalog: soil-moisture, motion-pir, distance, light, motor-*,
-// buzzer, rtc, sd-storage — add entries here when their fixtures + categories land.)
+// buzzer, sd-storage — add entries here when their fixtures + categories land.)
 // ARRAY ORDER = SELECTION PREFERENCE: catalog-driven selection (firstInCategory) tries a tag's categories
 // in order and takes the first catalog hit, so list the preferred category first (ADR-0014; JOURNAL 2026-06-22).
 export const FUNCTION_ALLOWED_CATEGORIES: Partial<Record<FunctionTag, PartCategory[]>> = {
@@ -49,6 +54,13 @@ export const FUNCTION_ALLOWED_CATEGORIES: Partial<Record<FunctionTag, PartCatego
   humidity: ['humidity-sensor', 'temp-humidity-sensor'],
   'display-led': ['led'],
   'display-oled': ['oled-display'],
+  'display-lcd': ['lcd-display'],
+  rtc: ['rtc-module'],
+  // Mapped but DELIBERATELY part-less until the multi-rail power model lands (#22): a 5 V, amps-scale
+  // strip must not be wired onto the flattened single-VCC model. An in-vocabulary tag with an empty
+  // category resolves as an HONEST coverage omission ("no part available in its category", #17 layer) —
+  // never a wired indicator-LED substitute (#21).
+  'addressable-led-strip': ['addressable-led-strip'],
   relay: ['relay'],
   button: ['pushbutton'],
 };
