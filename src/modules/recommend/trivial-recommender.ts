@@ -10,7 +10,6 @@
 
 import type {
   Requirements,
-  McuFamily,
   FunctionTag,
   IoCounts,
   Part,
@@ -26,6 +25,7 @@ import {
   partCategoryOf,
   type PartCategory,
 } from '../../shared/models/part-category';
+import { MCU_QUERIES } from '../../shared/models/mcu-queries';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 import type { Recommender, RecommendationResult, UnmetRequest } from './recommender';
 import { validateArtifact } from './validate';
@@ -41,13 +41,8 @@ export interface RecommendationPlan extends RecommendationResult {
 // FUNCTION_QUERIES; resistors likewise via the 'resistor' category. A tag with no category mapping is
 // not-applicable and skipped (sparsity first-class).
 //
-// MCU selection deliberately stays a FAMILY-keyed free-text query: the PartCategory 'mcu' is too coarse
-// to honor `req.mcu.family` (it would return the one MCU fixture for ANY family, mis-selecting e.g. an
-// ESP32 for an rp2040 request, where the family-keyed path correctly selects nothing). Not a clean
-// category conversion — left as-is, not forced. A clean version needs a family->part resolution.
-const MCU_QUERIES: Partial<Record<McuFamily, string>> = {
-  esp32: 'esp32',
-};
+// MCU selection is DATA-driven via MCU_QUERIES (src/shared/models/mcu-queries.ts) — a family-keyed
+// free-text query, imported above; adding a family is a fixture + an entry there, not a change here (#30).
 const RESISTOR_CATEGORY: PartCategory = 'resistor';
 
 // Per-function count source (#2 honest aggregate): the io field that carries a peripheral's multiplicity,
