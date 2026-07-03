@@ -1,6 +1,49 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-03 — M6 MCU family→part resolution (#30): atmega328-arduino + rp2040 resolve; MCU_QUERIES extracted (import-only); PR open
+- **What landed (branch `feat/m6-mcu-family`, off updated main `0170c50` — #33 merged FIRST per operator
+  decision, so no stacking/census conflicts).** The two common non-ESP32 hobbyist families now resolve to
+  real MCU parts, so a project on them produces a **complete, wired** artifact instead of a null-MCU
+  coverage line + unwired bus. `atmega328-arduino` → `ARDUINO-UNO-R3` (5V board), `rp2040` →
+  `RASPBERRY-PI-PICO` (3.3V board); each resolves via a family token that is a substring of exactly one
+  fixture (`atmega328` / `rp2040`). New `'Microcontrollers'` → `'mcu'` `CATEGORY_TO_ENUM` row (ESP32 keeps
+  its honest `'RF Microcontrollers'`).
+- **MCU_QUERIES extracted (operator-chosen approach 2, tightly scoped).** Moved the family→query map to
+  `src/shared/models/mcu-queries.ts` (the shared selection-vocabulary layer, beside `part-category.ts`).
+  **Confirmed a CLEAN LIFT** (the operator's precondition): the map had exactly two references — its
+  definition and one read (`MCU_QUERIES[req.mcu.family]`); pure data on the `McuFamily` type; no resolution
+  logic travels with it. **The recommender change is IMPORT-ONLY** (drop the `McuFamily` type import + the
+  inline const, add the `MCU_QUERIES` import) — the read site and all of `select()`/`first()`/
+  `firstInCategory()` control-flow are untouched (verified in the diff). Every future family is now
+  zero-recommender-core, matching the peripheral property #33 proved. **NOT a schema change** — both
+  families were already `MCU_FAMILIES` members, so no extraction-semantics change (contrast #21).
+- **Bus gating confirmed (#30's point):** wiring is gated `mcu && io.i2c > 0`; once the family resolves,
+  the bus wires with the pull-up pair and every `joinI2c` device attaches → `pullup-present` flips
+  violated→satisfied. New test proves it (rp2040 + OLED + `io.i2c:1`).
+- **Voltage honesty — the tension is #22's, surfaced not papered.** Fixtures carry HONEST logic voltages
+  (Uno 5V, Pico 3.3V), NOT fudged to the 3.3V convention and NOT omitted. Consequence, asserted as
+  EXPECTED: an RP2040 (3.3V) + 3.3V I²C peripherals on a 3.3V rail → `constraint-supply-rail` satisfied
+  (fully-clean demonstrator); a 5V Uno + 3.3V I²C peripherals on one `railVolts` → `constraint-supply-rail`
+  **violated** while `pullup-present` stays satisfied (the bus still wires). That multi-rail mismatch is
+  the genuine limit of the single-`railVolts` model → **#22's domain, flagged not resolved**. No fixture
+  fudge, no `SUPPLY_TOLERANCE_V` change, `src/checks/` untouched.
+- **Tests (new + intent-preserving repairs, flagged, red-then-green):** new
+  `tests/recommend-mcu-family.test.ts` (5 — resolution, the bus-wiring core proof, and the RP2040-clean vs
+  Uno-tension voltage pair; 4/5 failing before the source edits, 5/5 after — the 1 pre-pass was the
+  RP2040-clean case, which the OLED alone already satisfies). Two probe swaps in
+  `recommend-coverage-count-i2c.test.ts`: #1 `rp2040`→`stm32`, #5 cascade `atmega328-arduino`→`esp8266`
+  (both still unresolvable) — **the honest no-resolution coverage path stays locked** (an unresolvable
+  family → coverage line + no ESP32 substitution + I²C flagged; intent unchanged, only the probe family
+  moved off the now-resolving ones). `search-by-category.test.ts`: `searchByCategory('mcu')` now returns
+  all three MCU boards; census 10→12.
+- **Gate (run, not assumed, in-container):** `npm ci` → lint → typecheck → test **230 passed | 2 skipped
+  (34 files)** → full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** (byte-identical — existing
+  scenarios are ESP32/3.3V; `searchByCategory('mcu')` is not on any peripheral-selection path).
+- **Live (operator, post-merge — #33 + #30 both in main):** the Arduino clock is now COMPLETE and WIRED
+  (Uno in BOM, I²C bus wired + pull-ups, LCD/RTC joined, strip an honest coverage line), with the 5V-rail
+  voltage tension honestly flagged (#22). An RP2040 variant is fully clean.
+
 ## 2026-07-03 — Vocabulary honesty increment (#21 / M6): rtc + display-lcd SERVED template-only; strip honestly omitted (PR open)
 - **What landed (branch `feat/m6-vocab-rtc-lcd-strip`; PR references #21 as "addresses the OBSERVED
   substitutions" — #21 stays OPEN per operator condition):** two new `FUNCTION_TAGS` (`display-lcd`,

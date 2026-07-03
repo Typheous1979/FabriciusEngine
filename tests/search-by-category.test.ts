@@ -14,7 +14,13 @@ describe('searchByCategory — exact controlled-category match', () => {
     expect(mpns(await provider.searchByCategory('resistor'))).toEqual(['CF14JT220R']);
     expect(mpns(await provider.searchByCategory('temp-humidity-sensor'))).toEqual(['DHT22']);
     expect(mpns(await provider.searchByCategory('temperature-sensor'))).toEqual(['DS18B20']);
-    expect(mpns(await provider.searchByCategory('mcu'))).toEqual(['ESP32-WROOM-32']);
+    // #30: the 'mcu' category now holds three boards (ESP32 via 'RF Microcontrollers'; the Uno + Pico via
+    // 'Microcontrollers') — the query returns ALL of them, which is the point of the controlled category.
+    expect(mpns(await provider.searchByCategory('mcu'))).toEqual([
+      'ARDUINO-UNO-R3',
+      'ESP32-WROOM-32',
+      'RASPBERRY-PI-PICO',
+    ]);
     expect(mpns(await provider.searchByCategory('led'))).toEqual(['WP7113ID']);
     expect(mpns(await provider.searchByCategory('relay'))).toEqual(['RELAY-1CH-3V3-MOD']);
     expect(mpns(await provider.searchByCategory('pushbutton'))).toEqual(['TS-1187A-B']);
@@ -26,10 +32,15 @@ describe('searchByCategory — exact controlled-category match', () => {
     expect(mpns(await provider.search('temperature'))).toEqual(['DHT22', 'DS18B20']);
     // ...but the controlled 'temperature-sensor' query returns ONLY the temperature-only sensor.
     expect(mpns(await provider.searchByCategory('temperature-sensor'))).toEqual(['DS18B20']);
-    // And 'mcu' (enum) finds the ESP32 even though its raw category "RF Microcontrollers" has no "mcu"
-    // substring — free-text "mcu" misses it; the controlled query does not.
+    // And 'mcu' (enum) finds the MCU boards even though no raw category ("RF Microcontrollers" /
+    // "Microcontrollers") contains the "mcu" substring — free-text "mcu" misses them all; the controlled
+    // query returns every mcu-category part.
     expect(mpns(await provider.search('mcu'))).toEqual([]);
-    expect(mpns(await provider.searchByCategory('mcu'))).toEqual(['ESP32-WROOM-32']);
+    expect(mpns(await provider.searchByCategory('mcu'))).toEqual([
+      'ARDUINO-UNO-R3',
+      'ESP32-WROOM-32',
+      'RASPBERRY-PI-PICO',
+    ]);
   });
 
   it('returns [] for a controlled category no fixture provides (not an error, not a substring guess)', async () => {
@@ -61,10 +72,10 @@ describe('searchByCategory — additive: existing methods unchanged (regression)
     // searchByCategory('led') avoids (it returns only the real LED via exact 'LED Indication' -> 'led').
     expect(mpns(await provider.search('led'))).toEqual(['OLED-096-I2C', 'WP7113ID']);
     expect(mpns(await provider.searchByCategory('led'))).toEqual(['WP7113ID']);
-    // Fixture census: the empty query returns the WHOLE catalog. 8 → 10 with the #21 vocabulary
-    // increment (LCD1602-I2C + DS3231-MOD, append-only); the intent — "empty query returns everything,
-    // free-text behavior otherwise unchanged" — is what the surrounding assertions lock.
-    expect((await provider.search('')).length).toBe(10); // empty query returns all 10 fixtures
+    // Fixture census: the empty query returns the WHOLE catalog. 8 → 10 (#21: LCD1602-I2C + DS3231-MOD)
+    // → 12 (#30: ARDUINO-UNO-R3 + RASPBERRY-PI-PICO), all append-only; the intent — "empty query returns
+    // everything, free-text behavior otherwise unchanged" — is what the surrounding assertions lock.
+    expect((await provider.search('')).length).toBe(12); // empty query returns all 12 fixtures
   });
 
   it('getByMpn is unchanged', async () => {

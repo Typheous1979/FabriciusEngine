@@ -42,6 +42,7 @@ export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
   'OLED Displays': 'oled-display',
   'Character LCD Displays': 'lcd-display',
   'RTC Modules': 'rtc-module',
+  Microcontrollers: 'mcu', // non-RF MCU boards (Arduino Uno/ATmega328, RP2040/Pico); ESP32 stays 'RF Microcontrollers' (#30)
 };
 
 // Many-to-many: function tag -> the categories that satisfy it. Omitted tags are not applicable.

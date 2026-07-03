@@ -160,4 +160,35 @@ export const FIXTURE_PARTS: RawPart[] = [
       { key: 'package', label: 'Package / Case', rawValue: 'Module' },
     ],
   },
+  {
+    // Synthetic ATmega328/Arduino-Uno-class MCU board (#30). Modeled as a BOARD (folds in the crystal +
+    // regulator + USB, like the relay MODULE convention) so it is directly usable. HONEST 5V logic — the
+    // Uno is a 5V part; NOT fudged to 3.3V to match the fixture convention. On the current single-rail
+    // model a 5V Uno with 3.3V I2C peripherals trips constraint-supply-rail — the real multi-rail tension
+    // #22 addresses; surfaced honestly, not papered here. Resolved via MCU_QUERIES['atmega328-arduino'] =
+    // 'atmega328' (a substring of this description only).
+    mpn: 'ARDUINO-UNO-R3',
+    manufacturer: 'Arduino',
+    description: 'Arduino Uno R3 development board (ATmega328P, 5V logic)',
+    category: 'Microcontrollers',
+    providerPartId: 'fx-arduino-uno',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '5 V' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Board' },
+    ],
+  },
+  {
+    // Synthetic RP2040/Raspberry-Pi-Pico-class MCU board (#30). 3.3V logic — matches a 3.3V rail and the
+    // 3.3V peripheral fixtures, so an RP2040 design is the fully-clean demonstrator. Resolved via
+    // MCU_QUERIES['rp2040'] = 'rp2040' (a substring of this description only).
+    mpn: 'RASPBERRY-PI-PICO',
+    manufacturer: 'Raspberry Pi',
+    description: 'Raspberry Pi Pico development board (RP2040, 3.3V logic)',
+    category: 'Microcontrollers',
+    providerPartId: 'fx-rpi-pico',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Board' },
+    ],
+  },
 ];
