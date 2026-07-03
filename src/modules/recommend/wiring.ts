@@ -276,6 +276,44 @@ const OLED: WiringTemplate = {
   },
 };
 
+/** Generic I²C module pins (LCD backpack, RTC module): rails + SDA/SCL — the same shape as the OLED's. */
+const I2C_MODULE_PINS = (): Pin[] => [
+  powerPin(),
+  groundPin(),
+  { id: 'SDA', name: 'SDA', role: 'signal' },
+  { id: 'SCL', name: 'SCL', role: 'signal' },
+];
+
+/**
+ * I²C character LCD (16x2 + PCF8574 backpack): VCC/GND to the rails; SDA/SCL join the shared bus via
+ * ctx.joinI2c. Template-only — the property the OLED increment proved: a subsequent I²C peripheral
+ * needs NO serialize() change (#21 vocabulary increment).
+ */
+const LCD: WiringTemplate = {
+  kind: 'lcd',
+  refPrefix: 'DS', // DS = display refdes (same convention as the OLED)
+  role: () => 'character LCD display',
+  pins: I2C_MODULE_PINS,
+  wire(main, _support, ctx) {
+    ctx.vcc.push({ component: main.ref, pin: 'VCC' });
+    ctx.gnd.push({ component: main.ref, pin: 'GND' });
+    ctx.joinI2c(main.ref, 'SDA', 'SCL');
+  },
+};
+
+/** I²C real-time clock (DS3231-class module): rails + joinI2c — the same template-only shape as the LCD. */
+const RTC: WiringTemplate = {
+  kind: 'rtc',
+  refPrefix: 'U', // generic IC-module refdes
+  role: () => 'RTC module',
+  pins: I2C_MODULE_PINS,
+  wire(main, _support, ctx) {
+    ctx.vcc.push({ component: main.ref, pin: 'VCC' });
+    ctx.gnd.push({ component: main.ref, pin: 'GND' });
+    ctx.joinI2c(main.ref, 'SDA', 'SCL');
+  },
+};
+
 /**
  * The peripheral wiring registry: a resolved PartCategory -> its template. The three sensor categories
  * share the SENSOR template (many-to-one). MCU (infrastructure) and resistor (support) are NOT
@@ -289,4 +327,9 @@ export const WIRING_REGISTRY: Partial<Record<PartCategory, WiringTemplate>> = {
   relay: RELAY,
   pushbutton: BUTTON,
   'oled-display': OLED,
+  'lcd-display': LCD,
+  'rtc-module': RTC,
+  // 'addressable-led-strip' has NO template on purpose: its category is deliberately part-less until the
+  // multi-rail power model lands (#22), so select() resolves the tag to an honest coverage omission —
+  // never a wired substitute (#21).
 };

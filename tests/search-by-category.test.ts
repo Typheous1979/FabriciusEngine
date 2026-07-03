@@ -61,7 +61,10 @@ describe('searchByCategory — additive: existing methods unchanged (regression)
     // searchByCategory('led') avoids (it returns only the real LED via exact 'LED Indication' -> 'led').
     expect(mpns(await provider.search('led'))).toEqual(['OLED-096-I2C', 'WP7113ID']);
     expect(mpns(await provider.searchByCategory('led'))).toEqual(['WP7113ID']);
-    expect((await provider.search('')).length).toBe(8); // empty query returns all 8 fixtures (incl. relay, button, OLED)
+    // Fixture census: the empty query returns the WHOLE catalog. 8 → 10 with the #21 vocabulary
+    // increment (LCD1602-I2C + DS3231-MOD, append-only); the intent — "empty query returns everything,
+    // free-text behavior otherwise unchanged" — is what the surrounding assertions lock.
+    expect((await provider.search('')).length).toBe(10); // empty query returns all 10 fixtures
   });
 
   it('getByMpn is unchanged', async () => {

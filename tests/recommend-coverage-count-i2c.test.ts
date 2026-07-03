@@ -17,18 +17,22 @@ const recommender = new TrivialRecommender();
 const provider = new FixtureComponentSearchProvider();
 
 describe('#1 coverage — unmatched function/MCU surfaces honestly, never silently dropped/substituted', () => {
-  it('surfaces a non-ESP32 MCU family and an uncovered function (rtc), while a covered one is represented', async () => {
+  // NOTE (#21 vocabulary increment): this test originally used 'rtc' as its no-category-mapping tag;
+  // rtc is now SERVED (fixture + category + template), so the probe tag became 'sd-storage'. The
+  // assertion's INTENT is unchanged: a tag with NO category mapping surfaces as an honest coverage
+  // line — the same select() branch, just exercised by a tag that is still unmapped.
+  it('surfaces a non-ESP32 MCU family and an uncovered function (sd-storage), while a covered one is represented', async () => {
     const req = applyRequirementsDefaults({
       projectType: 'actuator-control',
       mcu: { family: 'rp2040' }, // no MCU_QUERIES entry + no fixture → no MCU part
-      functions: ['rtc', 'relay'], // rtc maps to nothing; relay maps + is templated
+      functions: ['sd-storage', 'relay'], // sd-storage maps to nothing; relay maps + is templated
       io: { ...DEFAULT_IO, digitalOut: 1 },
     });
     const result = await recommender.recommend(req, provider);
 
     // both omissions surfaced, nothing silently dropped
     expect([...result.coverage.map((c) => c.request)].sort()).toEqual(
-      ['microcontroller family rp2040', 'rtc (function)'].sort(),
+      ['microcontroller family rp2040', 'sd-storage (function)'].sort(),
     );
     // the covered function IS represented (and therefore NOT in coverage)
     expect(result.bom.lines.some((l) => l.mpn === 'RELAY-1CH-3V3-MOD')).toBe(true);

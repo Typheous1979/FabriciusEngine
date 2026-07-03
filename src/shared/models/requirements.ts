@@ -19,8 +19,8 @@ export type SupplySource = (typeof SUPPLY_SOURCES)[number];
 
 export const FUNCTION_TAGS = [
   'temperature', 'humidity', 'soil-moisture', 'motion-pir', 'distance', 'light',
-  'display-oled', 'display-led', 'button', 'relay', 'motor-dc', 'motor-servo',
-  'buzzer', 'rtc', 'sd-storage', 'wifi', 'ble',
+  'display-oled', 'display-lcd', 'display-led', 'addressable-led-strip', 'button', 'relay',
+  'motor-dc', 'motor-servo', 'buzzer', 'rtc', 'sd-storage', 'wifi', 'ble',
 ] as const;
 export type FunctionTag = (typeof FUNCTION_TAGS)[number];
 
