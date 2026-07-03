@@ -1,6 +1,50 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-03 — Governance pass: issue handoff #18–#31 + loop-state debt cleared (no build)
+- **GitHub issues are now the tracking surface.** Created 5 labels (`safety`, `priority:high|med|low`,
+  `epic`) and the 14 operator-authorized issues from the 2026-06-23 defect/work-item review — bodies
+  are the reviewed observation-only drafts verbatim, no solutions: **#18–#20** (A1–A3, resolved by
+  #17, closed-on-create), **#21–#25** (B1–B5 open defects; B1/B2 carry `safety`+`priority:high`; B5 is
+  the epic tracking #21/#22/#24), **#26–#31** (C1–C6 work-items). No milestones set (operator's).
+  First issue is #18 — all of #1–#17 are PRs.
+- **Loop-state debt cleared:** PROGRESS.md had gone stale across the M5-closure → CLI → #17 increments
+  (it still opened "Current milestone: M3"); rewritten to current reality. The PR #17 increment's
+  missing JOURNAL entry is backfilled directly below (dated by its merge, marked backfilled).
+- **Standing rule (operator):** every increment report must explicitly confirm PROGRESS.md and
+  JOURNAL.md were updated — part of gate-green from now on.
+- **Priority posture (operator):** B2 power flattening (#22) stays `priority:high` — hardware-damage
+  class, being **designed by the operator in parallel** (a contract-level `supply`-schema decision),
+  NOT deferred behind B1. B1 vocabulary (#21) is the next BUILD lane — accepted, not started; the
+  strip's real part + template is gated on #22.
+- **Gate re-verified this run at `705b56f` (no code change):** `npm ci` → lint → typecheck → test
+  **219 passed | 2 skipped (32 files)** → full eval **9/9, suiteMean 1.000, 0 violations, gate=pass**.
+
+## 2026-06-23 — Recommender honesty fixes: coverage, honest counts, one I²C bus (PR #17) — [backfilled 2026-07-03]
+_This entry was owed at merge time and backfilled in the 2026-07-03 governance pass — the
+per-increment JOURNAL discipline lapsed here; recorded, not silent._
+- **What landed (merge `705b56f`):** the three live-CLI-surfaced recommender defects, fixed in
+  `trivial-recommender.ts` + the presentation parity pair (`render-text.ts` / `artifact-view.tsx`):
+  1. **Silent omission → `RecommendationResult.coverage: UnmetRequest[]`** — a requested function with
+     no catalog category, a category with no part, and an unresolvable MCU family now surface as
+     honest "Requested but not in the catalog (omitted, not substituted)" lines (heading
+     single-sourced in `honesty.ts`). The recommender never substitutes; detection is dedup-aware (a
+     multi-function part covering a tag counts as covered).
+  2. **Count collapse → honest aggregate:** `FUNCTION_IO_FIELD` maps a function tag to its io count
+     (button→digitalIn; display-led/relay→digitalOut); the BOM line carries ×N while the netlist keeps
+     ONE wired representative, with the unmissable multi-unit note directly under the BOM.
+  3. **I²C: exactly one shared bus** when `mcu && io.i2c > 0` → one pull-up pair, every I²C device
+     joins it; the latent `io.i2c:2` dangling-second-bus bug is gone.
+- **Boundary held:** no substitution path added (no ESP32 fallback, no `MCU_QUERIES` widening);
+  `coverage` is a SEPARATE result field, not a claim (ADR-0014 tiers stay verifier-only); the oracle
+  (`src/checks/`) and locked `evals/` untouched; the NUL-escape delimiter line untouched.
+- **Verification:** 4 new network-free tests (`tests/recommend-coverage-count-i2c.test.ts`); gate
+  green (**219 passed | 2 skipped**); full eval unchanged **9/9, 1.000, 0 violations** (existing
+  scenarios are mapped-function + ESP32 + `io.i2c:1`, so the fixes are no-ops for them).
+- **Deferred at merge (now issues #21–#31):** silent SUBSTITUTION (LCD→OLED, strip→LED) is upstream
+  vocabulary, NOT recommender-detectable — elevated priority; power flattening; MCU family→part
+  resolution; the operator-authored eval scenario that would have caught all three at once.
+
 ## 2026-06-23 — CLI conversation interface landed (Inc 1 presentation, Inc 2 real LLM client, Inc 3 interviewer + loop)
 - **What landed (loop-state):** the first human-usable surface. Inc 1 — single-source ADR-0014 honesty
   phrasing (`src/presentation/honesty.ts`) + plain-text `renderArtifactText` (PR #14). Inc 2 —

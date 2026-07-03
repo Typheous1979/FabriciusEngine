@@ -1,179 +1,80 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
-**Current milestone:** **M3 — recommender to threshold** (M2 shipped, tagged `v0.2.0-m2`:
-deterministic-only oracle; LLM-judge DELETED; rules-as-the-unit). **M3 increments 1–2 COMPLETE:** the
-first **discriminating** scenario `gi-i2c-golden` is in the locked `evals/` (now **9 scenarios**) AND the
-recommender now passes it — so the gate measures **recommender quality, not just fixture presence**, and
-the recommender has made its first real quality gain. Increment 1 added the scenario the M1 stub scored
-**0** (it ignored `req.io.i2c` → omitted the I²C pull-ups → `pullup-present` violated); increment 2 taught
-the recommender to wire SDA/SCL pull-ups to VCC when `io.i2c > 0`, flipping gi-i2c-golden (and the pull-up
-half of oled-golden) to satisfied — with **no perturbation to non-I²C designs** (the change is gated on
-`io.i2c > 0`).
-**Gate posture (2026-06-22, after M5 button + OLED): GREEN — the `{1.0, 1.0}` eval gate is REACHED.**
-Full-eval suite mean **1.000 (9/9)**, **0** decided-violations, selfConsistent — **all golden scenarios
-green** (up from 0.778). The last two reds flipped: **button** (active-low with an explicit external
-pull-up) and **OLED** (I²C — its SDA/SCL join the SAME bus net as the pull-ups, the registry meeting the
-bus pass). All five archetype families — sensor / led / relay / button / OLED — are registry-driven.
-(M5 milestone CLOSURE — SPEC §6 checklist, token budgets, rollback drill — is still pending; the eval gate
-is met, the whole milestone is not yet closed.) CI gate of record
-(ci/lint/typecheck/test) stays green; the full eval now also passes (1.0) — no longer a deliberate red.
-**Known limit (gi-i2c-golden):** `pullup-present` is satisfied on **category-presence** (a resistor tied
-to VCC), so it discriminates on pull-up **presence, not value** — the 220Ω fixture satisfies it though real
-I²C pull-ups are ~4.7 kΩ; v1 has no pull-up-value rule (ADR-0013 §10 scope). Candidate for a value rule if
-a richer catalog lands (M4).
-**Oracle hardening (post-NUL-fix, 2026-06-21):** two source files were committed **binary** via embedded
-NUL delimiters (defeating diff-level review through PRs #1–#2); fixed to escaped-NUL source form (now
-line-diffable) and the harness NUL hazard recorded (NOTES/consulting-log.md, inline comments). Then
-`src/evals/checks/structural.ts` was reviewed line by line: **1 correctness bug FIXED** — `netlist-graph`
-now detects a **power/GND short** (a net carrying both a power and GND pin; previously scored satisfied) —
-and **2 accepted v1 limits recorded** (ADR-0013 §10 amendment drafted in
-`NOTES/m2-redesign-contract-diffs.md`): #2 floating non-power/GND pin (a spare pin is legitimate), #3
-spurious BOM part (one-directional `bomCompleteness`). Overclaiming detail strings corrected. **The oracle
-certifies structural well-formedness + power/GND short-freedom — NOT signal-pin net-role correctness or
-BOM-superset-freedom.**
-**Last good tag:** `v0.2.0-m2` (M2). Prior: `v0.1.0-m1` (M1), `v0.0.2-devcontainer`, `v0.0.1-m0`.
-**Gate:** `npm ci`+lint+typecheck+test green; **test 202/202, 28 suites**. (`npm run eval` now **GREEN at
-1.000 / 9-of-9, 0 violations** — the `{1.0, 1.0}` eval gate is reached.)
+**Current state (2026-07-03): ALL chartered milestones CLOSED — M0 → M5** (M3's `{1.0, 1.0}` acceptance
+was re-chartered into M4+M5 and is satisfied). **Last tag: `v0.3.0-m5`** (M5 closure, on `c461693`).
+Post-M5 work is **operator-directed per increment**: the CLI conversation interface (PRs #14–#16,
+`npm run cli`) and the recommender honesty fixes (PR #17). **Tip: `705b56f`** (PR #17 merge), tree
+clean, synced with `origin/main`.
+**Tracking surface: GitHub issues #18–#31** (created 2026-07-03) — the source of truth for open
+defects and work-items (NOT this file, NOT `NOTES/`). Milestone assignment on those issues is the
+operator's.
 
-## Done
-- Repo initialized (git, `main`); `.claude/settings.local.json` untracked, `.claude/settings.json` tracked.
-- Durable contract + 12 ADRs + evals scoring spec instantiated and committed.
-- M0 parametric-data realism check (3 providers, doc + sample-response review) → ADR-0006: distributor
-  APIs return sparse attribute-lists of unit-bearing strings; ToS prohibit a persisted parts DB; Digi-Key
-  sandbox chosen for the M4 spike.
-- Node 24.16.0 LTS toolchain resolved; pinned via `.nvmrc` + `engines.node >=24`; CI on node 24.
-- TS scaffold: four data models + ajv JSON-schema validators; normalization layer; fixture
-  `ComponentSearchProvider`; `LlmClient` + `MockLlmClient`; `ConversationModule` extraction; `Recommender`
-  contract; four test suites.
-- **Gates run (not assumed):** `lint` green, `typecheck` green, `test` green (21/21, 4 suites), `npm ci` green.
-- Tagged `v0.0.1-m0`; rollback drill passed (checkout tag → `npm ci` → tests green).
-- **Devcontainer milestone** (Node 24 dev/CI container) tagged `v0.0.2-devcontainer`; ROADMAP status
-  line corrected to M1; **contract write-locks** added to committed `.claude/settings.json`
-  (Edit/Write/MultiEdit deny for `evals/**`, `decisions/**`, SPEC/ARCHITECTURE/ROADMAP/CLAUDE.md;
-  empirically verified denied).
-- **M1 increment 1 (recommender + UI slice):**
-  - `TrivialRecommender` (`modules/recommend/trivial-recommender.ts`) — deterministic, prose-then-
-    serialize per ADR-0010 (`plan()` returns `{bom, netlist, rationale}`; `recommend()` the contract
-    subset). Maps `Requirements` → real fixture-catalog parts → schema-valid BOM + Netlist.
-  - End-to-end test `tests/recommend.test.ts` (6 cases): the acceptance bar = BOM + Netlist validate
-    against schema; plus deterministic structural checks (real/resolvable parts, no dangling pins,
-    BOM completeness) and the degenerate-Requirements path.
-  - Minimal React `web` module (`ArtifactView` + `ChatApp`, deps injected) + one UI→artifact e2e test
-    (`tests/ui-artifact.test.tsx`, happy-dom per-file; default env stays node). esbuild automatic JSX
-    (no extra plugin); `.tsx` lint coverage verified.
-  - **Gates run (not assumed):** `npm ci` green, `lint` green (caught + fixed a dead import), `typecheck`
-    green, `test` green **28/28** across 6 suites.
-- **M1 increment 2 (conversation state machine):**
-  - `ConversationStateMachine` (`modules/conversation/conversation-state-machine.ts`) — deterministic,
-    pure-over-frozen-transcript control flow, DISTINCT from extraction. States `gathering→ready→complete`
-    (complete absorbing); fires `component-search` tool calls on detected needs; termination is
-    conditional on a completion signal. M1 keyword detectors stand in for M3 LLM classification; the
-    state/transition/termination/tool-call contract is stable.
-  - Tests `tests/conversation-state-machine.test.ts` (9, separate from extraction): transition history
-    by equality; termination positive AND negative (proves it's conditional) + absorbing-terminal;
-    tool-call firing positive AND negative + per-turn structure + fired queries reach the fixture
-    adapter (structural wiring, not quality). Fixed a flow-narrowing typecheck error (derive finalState
-    from the recorded steps, not the closure-mutated variable).
-  - **Gate (run, not assumed):** `npm ci` green; `lint` green; `typecheck` green; `test` green **37/37**,
-    7 suites.
-- **M1 tagged `v0.1.0-m1`** (operator, between sessions) — M1 milestone complete.
-- **M2 eval-harness plan drafted, reviewed, and APPROVED** (2026-06-20). Full plan:
-  `~/.claude/plans/plan-mode-draft-crispy-rose.md` (NOT auto-loaded on resume — read it at the start of
-  the M2 session). Approved with the *eval-proposals/ read-exclusion correction* + all six decisions
-  resolved (see Next). Standing guidance: `NOTES/consulting-log.md`. This session was **persistence-only**:
-  no build, no contract-file edits — the `decisions/` write-lock was left untouched (consulting notes
-  went to `NOTES/`, not an ADR).
+**Gate (RUN 2026-07-03 at `705b56f`, in-container — not assumed):** `npm ci` ✓ → `lint` ✓ →
+`typecheck` ✓ → `test` **219 passed | 2 skipped, 32 files** ✓ → full eval **9/9, suiteMean 1.000,
+0 violations, gate=pass** ✓. (The 2 skips are the env-gated live-LLM integration tests — they
+self-skip without `ANTHROPIC_API_KEY`; CI stays hermetic.)
 
-- **Permission-lock fix** (commit `3f3903b`, standalone): the contract deny rules used `./evals/**`
-  etc., which matched the `evals`/`decisions` path segment ANYWHERE and wrongly denied `src/evals/**`
-  (the loop-buildable engine). Re-anchored every rule to repo root with a leading slash
-  (`/evals/**`, `/decisions/**`, `/SPEC.md` …). Verified empirically in-session: write to `src/evals/`
-  ALLOWED; writes to top-level `evals/`, `decisions/`, and SPEC/ARCHITECTURE/ROADMAP/CLAUDE.md all
-  DENIED. Oracle-data + contract-doc protection unchanged; only the `src/evals/` false-positive removed.
-- **M2 deterministic core — increments 1–4 (engine in `src/evals/`, loop-buildable):**
-  - **1** (`985a931`) `attr/attribute-access.ts` — typed sparsity-safe accessors `findAttribute /
-    numericAttr / boolAttr / stringAttr`; contract `undefined === data-absent` (→ `unknown`).
-  - **2** (`ee834bb`) `checks/` framework (pure `(ctx) => {id,status,detail}`, registry, runner) + the
-    4 always-decidable structural checks `parts-resolvable`, `bom-completeness`, `netlist-graph`,
-    `led-series-resistor` (promotes the inline checks from `recommend.test.ts`).
-  - **3** (`2c6986e`) data-dependent checks with the full `satisfied|violated|unknown` trichotomy:
-    `led-resistor-value` (Ohm's law), `pullup-present` (I²C-scoped), and 6 `constraint-*` checks
-    (supply-rail, through-hole, max-current, battery, form-factor, budget=honest `unknown`/decision 1).
-  - **4** (`41df041`) `scoring/` core — `unknown` excluded from denominator; `violated` hard-caps the
-    scenario to 0 (judge mean can't rescue); per-archetype suite rollups; `UNSET` thresholds ⇒
-    `gate.passed = null` ("wired, not green").
-  - **Gate run (not assumed) per increment:** `npm ci` green, lint green, typecheck green (caught 3 real
-    errors across the build — dead/mis-homed imports, an over-narrow inferred param type — all fixed
-    before commit), test green ending at **104/104**. No new dependencies.
-- **Permission-allow widening** (commit `c554271`, standalone): added `npx vitest|tsc|eslint|prettier *`
-  and `git push|fetch|pull *` to `permissions.allow`; removed the now-shadowing `git push *` / `npx *`
-  from `permissions.ask` so the allow rules take effect (ask > allow). Deny rules UNCHANGED (force-push,
-  rm -rf, sudo, secret reads, anchored contract locks). Verified: SPEC.md write still DENIED, npx dev
-  commands run un-prompted. (ROADMAP M1→M2 committed separately as `190be5c`.)
-- **M2 increments 5–8 (judge tier + runner + calibration + mutator):**
-  - **5** (`de1aec2`) `judge/` — `JudgeClient` + `MockJudgeClient` (the CI judge, `descriptor.model ===
-    'mock'`) + `aggregateAssertion/aggregateScenario` (N=5 mean + unbiased sample variance = ε per
-    ADR-0007/0009).
-  - **6** (`9b031d9`) `io/` loaders (source-of-truth = `evals/` ONLY; **no** function reads
-    `eval-proposals/`; a test asserts the runner + loader ignore a draft staged there) + empty-oracle
-    bootstrap (exit 0, "gate wired, not green") + `report.ts` emitter + `runner/` (run-eval, cli) +
-    **wired `eval:smoke|eval|eval:calibrate` to the real runner via vite-node** (no new dep).
-  - **7** (`4da4207`) `calibration-metrics.ts` (pure confusion → precision/recall/**NCFR**) +
-    `loadCalibration` + `runCalibration`; mock judge tuned to a known confusion matrix → exact metrics.
-  - **8** (`a83ee21`) `mutator/` — 5 negative-control mutations, each tripping ONE target check
-    (NCFR=1 end-to-end) + **env-gated `PinnedJudgeClient` skeleton** (constructor throws unless
-    `FABRICIUS_ENABLE_PINNED_JUDGE=1`; injected transport; never instantiated in CI).
-  - **Gate per increment (run, not assumed):** `npm ci`+lint+typecheck+test green, ending **134/134, 16
-    suites**; `eval:smoke` exits 0 with the env-gate unset. No new dependencies.
-- **M2 increment 9 (proposal staging + loop-drafted proposals):** (`7fe311f`) `proposals/` — `Citation`
-  (mandatory at the type level on every rubric assertion; `verified:false` literal so the loop can never
-  self-certify) + the guarded `writeProposalBundles` (targets `eval-proposals/` ONLY; defensive guard +
-  test that nothing is written under `evals/`). Generated **39 drafts** for 6 archetypes (8 scenarios,
-  13 cited Adafruit/SparkFun/Arduino/datasheet assertions, 25 self-validated negative controls) +
-  `eval-proposals/README.md` (promotion workflow). Re-verified the runner ignores them: `eval:smoke`
-  still empty-oracle + exit 0 with 39 drafts present. Gate green; test **141/141, 17 suites**.
+**Standing reporting rule (operator, 2026-07-03):** every increment report must explicitly confirm
+PROGRESS.md and JOURNAL.md were updated — treat that as part of gate-green. (This file had gone stale
+across the M5-closure → CLI → #17 increments; the debt was cleared this run.)
+
+## Done (milestone level — full per-increment history lives in JOURNAL.md)
+- **M0** — contracts + 12 ADRs, four data models with ajv validators, fixture search provider,
+  extraction tests; tagged `v0.0.1-m0` (+ `v0.0.2-devcontainer`: Node 24 container, contract
+  write-locks in `.claude/settings.json`).
+- **M1** — thin end-to-end slice: `TrivialRecommender`, React `ArtifactView`/`ChatApp`,
+  `ConversationStateMachine`; tagged `v0.1.0-m1`.
+- **M2** — the deterministic oracle (ADR-0013; LLM-judge deleted): `src/evals/` checks framework,
+  trichotomy rules, scoring, runner, calibration, negative-control mutator (NCFR=1); 9 ratified golden
+  scenarios in locked `evals/`; tagged `v0.2.0-m2`.
+- **M3 → M4 → M5** — recommender to threshold, re-chartered through catalog realism + the registry:
+  category-query search boundary (M4); catalog-driven selection + `WIRING_REGISTRY` with the one-time
+  I²C bus seam (`joinI2c`); all five archetypes (sensor / led / relay / button / OLED) live; **the
+  `{1.0, 1.0}` eval gate REACHED — 9/9 green, 0 violations**; blocking per-push `eval:smoke`
+  (7 scenarios) in ci.yml; role-aware BOM aggregation; ADR-0015 (attended operation = v1 cost control;
+  numeric budget instrumentation deferred to multi-user); rollback drill at `c461693`; **M5 CLOSED,
+  tagged `v0.3.0-m5`** (ROADMAP status updated via lift-lock).
+- **CLI conversation interface (post-M5, PRs #14–#16)** — `src/presentation/` single-source honesty
+  phrasing + plain-text `renderArtifactText`; `AnthropicLlmClient` (Haiku 4.5 default,
+  `ANTHROPIC_MODEL` override; forced tool-use extraction; env-gated integration tests); `Interviewer`
+  + the interactive `npm run cli` loop (real LLM → conversation → recommender → rendered artifact;
+  prints extracted `Requirements` as a diagnostic).
+- **Recommender honesty fixes (PR #17, `705b56f`)** — `RecommendationResult.coverage` (silent omission
+  → honest "requested but not in the catalog (omitted, not substituted)" lines; never substitutes);
+  honest count aggregate (BOM ×N + one wired representative + the unmissable multi-unit note); single
+  shared I²C bus (one pull-up pair; latent two-bus bug gone). Recorded as issues #18–#20 (closed).
 
 ## In progress
-- **M5 — catalog-driven selection + wiring registry: the `{1.0, 1.0}` eval gate is REACHED.** All three
-  first-proof archetypes are live on the registry: **relay** (PR #9, merged), then **button** + **OLED**
-  (this increment) → eval **0.778 → 1.000 (9/9), 0 violations, all green**. Each archetype = fixture +
-  category + template; **relay + button needed ZERO recommender-core change**, the **OLED** additionally
-  needed a **one-time** I²C bus-infrastructure extension (`WireContext.joinI2c` + the pull-up pass now ties
-  I²C peripherals onto the bus net — the "registry meets the bus pass" seam the relay JOURNAL flagged;
-  future I²C peripherals are template-only). Prior 7 scenarios **byte-identical** through both increments.
-  Button is active-low with an **explicit external pull-up** (chosen over an invisible internal pull-up;
-  rationale in JOURNAL/template). On branch `feat/m5-button-oled`, **not yet PR'd** — awaiting operator
-  review. Charter **fulfilled, not amended** (ADR-0014 Decision 2 + ROADMAP M5); status delta drafted to
-  `NOTES/roadmap-status-m5-complete-button-oled.md`.
-- **Remaining to CLOSE M5 (beyond the eval gate, per M5 Accept):** the SPEC §6 v1-"done" checklist all
-  green; the three token budgets instrumented + within caps; a rollback drill. The eval gate is met; the
-  full milestone is not yet closed.
+- **Nothing on the build lane.** The next build increment (vocabulary honesty, issue #21 lane) is
+  accepted by the operator but NOT started — awaiting milestone assignment on #18–#31, then an
+  operator-chartered plan-mode increment.
 
-## Next (M3 — recommender to threshold)
-- **M3 increments 1–2 — DONE (2026-06-21):** discriminating scenario `gi-i2c-golden` promoted (stub 0 /
-  hand-correct 1.0 / controls), then the recommender taught to wire I²C pull-ups → gi-i2c-golden green.
-  Suite mean **0.667** (6/9), **3** decided-violations.
-- **PR decision (operator):** open the PR for increments 1+2 **together** (1 alone adds a deliberately-red
-  scenario; 2 is its fix) so `main` never carries a red-in-isolation commit. Awaiting operator review.
-- **M3 is now catalog-limited:** the 3 remaining reds (oled/button/actuator) are **fixture-blocked** —
-  job-fitness can't pass without OLED/pushbutton/relay fixtures (M4). No further recommender-quality gain
-  is measurable on the current catalog until M4 lands those fixtures (or another satisfiable-today
-  discriminator is authored). Decide: jump to M4 fixtures, or author more current-catalog discriminators.
-- **Open v1 limit:** the **completeness-probe gap** — a spurious/redundant extra part (resolvable, in the
-  BOM, floating passive pins) passes EVERY rule and ESCAPES (NCFR proves soundness, not completeness —
-  ADR-0013 §10) — plus a candidate **pull-up-value** rule (gi-i2c-golden discriminates on pull-up
-  presence, not the ~4.7 kΩ value).
-- **HARD-GATE (human-only):** authoring `evals/`; any `Part`-schema change; provider/live-API; tagging v1.
+## Next
+1. **Operator:** assign milestones to issues #18–#31.
+2. **Operator charter, then loop build — vocabulary honesty increment (#21 / B1, elevated):** RTC (tag
+   already exists — add category + fixture + template; I²C, template-only via `joinI2c`); LCD (new
+   `display-lcd` tag + category + fixture + template; I²C, template-only); addressable strip
+   (**tag + category ONLY** → today's silent substitution becomes an honest omission via the #17
+   coverage layer; the real part + template is **gated on #22 / B2** power-model work). Not a
+   `Part`-schema change; extraction enum changes are semantic → the full eval must run (expected 9/9
+   unchanged — existing scenarios use existing tags).
+3. **Operator, in parallel (priority:high — NOT deferred behind B1):** #22 / B2 power flattening —
+   hardware-damage-class; a contract-level `supply`-schema design the operator authors. It is the
+   unlock for finishing what B1 starts (the WS2812B part).
+4. Then #30 / C5 MCU family → part resolution (unlocks non-ESP32 I²C wiring; natural checkpoint = live
+   re-run of the operator's Arduino clock project).
+5. Human-gated contract sweep: #26 / C1 eval scenario (operator authors `evals/`; the loop must not),
+   #28 / C3 LLM-client ADR, #29 / C4 doc reconciliation (locked files), #31 / C6 post-v1 roadmap
+   chartering.
 
 ## Blockers
-- None. (Resolved: Node toolchain was absent from the automation shell; Node 24 LTS now installed and pinned.)
+- None.
 
 ## Known issues / deferred
-- 5 dev-only npm-audit advisories, all in the **vitest/vite/esbuild** toolchain (critical: vitest-UI
-  arbitrary file read/exec; high: vite `server.fs.deny` bypass on Windows; 3× moderate: esbuild
-  dev-server CORS, vite path-traversal, launch-editor NTLM on Windows). **Production deps (ajv, react,
-  react-dom): 0 vulnerabilities.** None is reachable in our flow — we never run the Vitest UI server
-  or a Vite dev server, and the Windows-specific ones don't apply (Linux container). Fix requires a
-  breaking `vitest@4` upgrade — deferred, not silenced; revisit in a maintenance increment. Does not
-  affect CI, tests, or runtime.
+- **Open defects / work-items: GitHub issues #21–#31** (B1 #21 + B2 #22 = `safety` + `priority:high`;
+  B5 #25 = the epic tracking B1/B2/B4).
+- 5 dev-only npm-audit advisories in the vitest/vite/esbuild toolchain (unchanged; none reachable in
+  our flow — no Vitest UI server, no Vite dev server; Windows-specific items N/A in the Linux
+  container; production deps clean). Fix requires a breaking `vitest@4` upgrade — a deferred
+  maintenance increment, not silenced.
