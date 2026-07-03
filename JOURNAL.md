@@ -1,6 +1,44 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-03 — M6 power-model rail-awareness (part of #22): multi-rail schema + rail-aware checks (schema+checks only); PR open
+- **What landed (branch `feat/m6-multirail-checks`, off main `6029866`).** Stops silent power flattening at
+  the schema + check level. `Requirements.supply` gains an **optional** `rails?: Array<{ volts, name? }>`
+  (new `Rail` type + ajv array with `additionalProperties:false` items requiring `volts`). `railVolts` +
+  `source` stay **required and unchanged**; `supply.required` stays `['railVolts','source']`, so the old
+  `{railVolts, source}` shape stays ajv-valid — the 34 locked eval JSONs (`evals/` write-locked, untouched)
+  need no migration. `applyRequirementsDefaults` unchanged.
+- **The three rail-consuming checks:**
+  - `constraint-supply-rail` (the flattening fix): candidate rail set = `[railVolts, ...rails.volts]`
+    filtered `>0`; a part is satisfied if its `supply_voltage` matches **SOME** candidate within TOL (0.3V,
+    unchanged). **Byte-identical when `rails` absent/empty** → `[railVolts]` → the pre-#22 verdict exactly.
+  - `led-resistor-value`: under multi-rail (rails present) returns **`unknown`** — the rail feeding the LED
+    isn't determinable without netlist rail identity, so we do NOT guess with the scalar (honest
+    not-determined). Single-rail → unchanged scalar Ohm's law.
+  - `constraint-battery`: **unchanged** (keys on `source`, unaffected by multi-rail).
+- **Honest ceiling (the point of the shallow scope):** this is **coverage-match** (declared rails cover all
+  part voltages), NOT **connection-match** (each part wired to its rail). It does NOT touch the netlist, so
+  it does **not** close the two rail-blind gaps from recon — the rail-to-rail short (`netlist-graph`
+  classifies pins only by `power`/`GND` role, no rail) and the wrong-rail pull-up (`pullup-present` accepts a
+  resistor on ANY power net). Both need **netlist rail identity** = deferred future work. Flagged side effect:
+  `rails` becomes extractable (requirementsSchema doubles as the extraction tool schema; the anti-drift
+  `.toBe()` referential identity still holds), but the interviewer is unchanged, so nothing elicits it.
+- **Tests (red-then-green):** new `tests/checks-multi-rail.test.ts` — the flattening fix and its fallback
+  side by side: a multi-rail 5V+3.3V design → `constraint-supply-rail` **satisfied**, the SAME parts
+  single-rail → **violated**; `led-resistor-value` **unknown** under multi-rail vs decidable single-rail;
+  plus explicit single-rail byte-identical fallback cases. `models.test.ts` — accepts multi-rail supply,
+  rejects a `rails` item missing `volts` / with an extra prop (old shape validity already asserted). Captured
+  the intermediate red: with the schema in but check logic not yet updated, exactly the two multi-rail
+  assertions failed (`violated`→satisfied, `violated`→unknown); schema + fallback + existing
+  `evals-data-checks` supply-rail cases stayed green.
+- **Change surface (verified):** `src/shared/models/requirements.ts` (schema), `src/checks/constraint.ts`
+  (constraintSupplyRail), `src/checks/value.ts` (ledResistorValue), + 2 test files. **Netlist model,
+  `wiring.ts`, `trivial-recommender.ts`, and `evals/` all untouched** (git diff-stat empty).
+- **Gate (run, not assumed, in-container):** `npm ci` → lint → typecheck → test **241 passed | 2 skipped
+  (35 files)** → full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** (byte-identical — every eval
+  JSON is single-rail → scalar fallback). **#22 stays OPEN** (interviewer elicitation of multiple rails is
+  the remaining follow-on; netlist rail identity is further-deferred).
+
 ## 2026-07-03 — M6 MCU family→part resolution (#30): atmega328-arduino + rp2040 resolve; MCU_QUERIES extracted (import-only); PR open
 - **What landed (branch `feat/m6-mcu-family`, off updated main `0170c50` — #33 merged FIRST per operator
   decision, so no stacking/census conflicts).** The two common non-ESP32 hobbyist families now resolve to

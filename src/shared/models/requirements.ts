@@ -17,6 +17,18 @@ export type McuFamily = (typeof MCU_FAMILIES)[number];
 export const SUPPLY_SOURCES = ['usb', 'battery', 'mains-adapter', 'unspecified'] as const;
 export type SupplySource = (typeof SUPPLY_SOURCES)[number];
 
+/**
+ * A declared supply rail (#22 multi-rail). ADDITIVE and OPTIONAL: `supply.railVolts` stays the required
+ * primary scalar; `rails` (when present) enumerates the design's rails so the rail-consuming checks can
+ * match each part to SOME declared rail instead of flattening to one number. Rail absence ⇒ single-rail,
+ * and every check falls back to the scalar (byte-identical to pre-#22). Netlist rail identity is deferred
+ * (this is checks-only), so `rails` covers part voltages, it does not assert which rail a part is wired to.
+ */
+export interface Rail {
+  volts: number;
+  name?: string;
+}
+
 export const FUNCTION_TAGS = [
   'temperature', 'humidity', 'soil-moisture', 'motion-pir', 'distance', 'light',
   'display-oled', 'display-lcd', 'display-led', 'addressable-led-strip', 'button', 'relay',
@@ -44,7 +56,7 @@ export type Constraint =
 export interface Requirements {
   projectType: ProjectType;
   mcu: { family: McuFamily; part?: string };
-  supply: { railVolts: number; source: SupplySource };
+  supply: { railVolts: number; source: SupplySource; rails?: Rail[] };
   io: IoCounts;
   functions: FunctionTag[];
   constraints: Constraint[];
@@ -93,10 +105,22 @@ export const requirementsSchema = {
     supply: {
       type: 'object',
       additionalProperties: false,
-      required: ['railVolts', 'source'],
+      required: ['railVolts', 'source'], // rails is OPTIONAL — the old {railVolts, source} shape stays valid
       properties: {
         railVolts: { type: 'number', minimum: 0 },
         source: { enum: [...SUPPLY_SOURCES] },
+        rails: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['volts'],
+            properties: {
+              volts: { type: 'number', minimum: 0 },
+              name: { type: 'string' },
+            },
+          },
+        },
       },
     },
     io: {
