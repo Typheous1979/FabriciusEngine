@@ -41,10 +41,17 @@ function designParts(ctx: CheckContext): Part[] {
 
 /** Each part's rated supply voltage is within tolerance of the rail. Unknown if no rail / no spec. */
 export const constraintSupplyRail: Check = (ctx): CheckResult => {
-  const rail = ctx.requirements.supply.railVolts;
-  if (rail <= 0) {
+  // Candidate rail set (#22 multi-rail): the required scalar UNION any declared rails, positive-only. Rails
+  // absent/empty -> [railVolts] -> BYTE-IDENTICAL verdict to the pre-#22 single-scalar behavior (this is the
+  // property that keeps the 34 locked eval JSONs valid and eval 9/9). A part is satisfied if it matches SOME
+  // declared rail (coverage-match). NOTE: with no netlist rail identity this does NOT verify a part is wired
+  // to its matching rail — that connection-match is deferred netlist work.
+  const { railVolts, rails } = ctx.requirements.supply;
+  const candidateRails = [railVolts, ...(rails ?? []).map((r) => r.volts)].filter((v) => v > 0);
+  if (candidateRails.length === 0) {
     return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, 'unknown', 'supply rail unspecified (railVolts = 0)');
   }
+  const railsLabel = `${candidateRails.join('/')}V`;
   const details: string[] = [];
   let sawViolation = false;
   let sawData = false;
@@ -55,11 +62,11 @@ export const constraintSupplyRail: Check = (ctx): CheckResult => {
       continue;
     }
     sawData = true;
-    if (Math.abs(v - rail) > SUPPLY_TOLERANCE_V) {
-      sawViolation = true;
-      details.push(`${p.mpn}: ${v}V vs rail ${rail}V`);
-    } else {
+    if (candidateRails.some((rv) => Math.abs(v - rv) <= SUPPLY_TOLERANCE_V)) {
       details.push(`${p.mpn}: ${v}V ok`);
+    } else {
+      sawViolation = true;
+      details.push(`${p.mpn}: ${v}V vs rail(s) ${railsLabel}`);
     }
   }
   const status = sawViolation ? 'violated' : sawData ? 'satisfied' : 'unknown';

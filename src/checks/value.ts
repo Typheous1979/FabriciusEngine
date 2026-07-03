@@ -32,6 +32,17 @@ export const ledResistorValue: Check = (ctx): CheckResult => {
   if (leds.length === 0) {
     return mk(CHECK_LED_RESISTOR_VALUE, 'satisfied', 'no LED in design');
   }
+  // #22 multi-rail: Ohm's law needs the rail feeding the LED, but with no netlist rail identity that is
+  // genuinely ambiguous once >1 rail is declared. Do NOT guess with the scalar — honest not-determined.
+  // Rails absent/empty falls through to the scalar Ohm's law below (BYTE-IDENTICAL to pre-#22).
+  const rails = ctx.requirements.supply.rails;
+  if (rails && rails.length > 0) {
+    return mk(
+      CHECK_LED_RESISTOR_VALUE,
+      'unknown',
+      'multi-rail declared; the rail feeding the LED is not determinable without netlist rail identity — LED sizing deferred',
+    );
+  }
   const vRail = ctx.requirements.supply.railVolts;
   const details: string[] = [];
   let sawViolation = false;

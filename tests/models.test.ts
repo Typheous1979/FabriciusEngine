@@ -31,6 +31,24 @@ describe('Requirements schema', () => {
     const { io: _omitIo, ...noIo } = validReq;
     expect(validateRequirements(noIo).valid).toBe(false);
   });
+
+  // #22 multi-rail: `supply.rails` is ADDITIVE + optional. The old {railVolts, source} shape (validReq
+  // above) still validates — that "accepts a valid Requirements" case IS the backward-compat lock for the
+  // 34 locked eval JSONs. These add the new positive + the item-shape negatives.
+  it('accepts a multi-rail supply (optional rails[])', () => {
+    const multi = { ...validReq, supply: { railVolts: 3.3, source: 'usb', rails: [{ volts: 5, name: 'main' }, { volts: 3.3 }] } };
+    expect(validateRequirements(multi).valid).toBe(true);
+  });
+
+  it('rejects a rails item missing volts', () => {
+    const bad = { ...validReq, supply: { railVolts: 3.3, source: 'usb', rails: [{ name: 'main' }] } };
+    expect(validateRequirements(bad).valid).toBe(false);
+  });
+
+  it('rejects a rails item with an unknown property (item additionalProperties: false)', () => {
+    const bad = { ...validReq, supply: { railVolts: 3.3, source: 'usb', rails: [{ volts: 5, amps: 2 }] } };
+    expect(validateRequirements(bad).valid).toBe(false);
+  });
 });
 
 describe('Part schema', () => {
