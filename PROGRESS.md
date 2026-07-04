@@ -1,21 +1,24 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
-**Current state (2026-07-03): ALL chartered milestones CLOSED — M0 → M5** (M3's `{1.0, 1.0}` acceptance
+**Current state (2026-07-04): ALL chartered milestones CLOSED — M0 → M5** (M3's `{1.0, 1.0}` acceptance
 was re-chartered into M4+M5 and is satisfied). **Last tag: `v0.3.0-m5`** (M5 closure, on `c461693`).
 Post-M5 work is **operator-directed per increment**: the CLI conversation interface (PRs #14–#16,
 `npm run cli`), the recommender honesty fixes (PR #17), and the **M6 milestone** — representational
-honesty: vocabulary (PR #33, merged), MCU family→part resolution (PR #34, merged, main tip `6029866`),
-and the power-model rail-awareness increment (this run, PR open). Live CLI testing surfaced observations
-recorded to issues #24/#25 + new #35 (2026-07-03).
+honesty: vocabulary (PR #33, merged), MCU family→part resolution (PR #34, merged), power-model
+rail-awareness — schema + checks (PR #36, merged, main tip `65d2044`), and the interviewer + extraction
+rail-awareness increment — input-vs-logic voltage, Option 1/no schema change (this run, PR open). Live CLI
+testing surfaced observations recorded to issues #24/#25 + new #35 (2026-07-03).
 **Tracking surface: GitHub issues #18–#35** (source of truth for open defects/work-items, NOT this file).
 Milestones: M6 (#21/#22/#25/#26/#30/#35) + Docs & contract sweep (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-03 on `feat/m6-multirail-checks`, off main `6029866`, in-container — not assumed):**
-`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **241 passed | 2 skipped, 35 files** ✓ → full eval
-**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ (byte-identical — every eval JSON is single-rail, so
-all three checks take the scalar fallback). (The 2 skips are the env-gated live-LLM integration tests —
-they self-skip without `ANTHROPIC_API_KEY`; CI stays hermetic.)
+**Gate (RUN 2026-07-04 on `feat/m6-interviewer-rail-awareness`, off main `65d2044`, in-container — not
+assumed):** `npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **244 passed | 5 skipped, 36 files** ✓ → full
+eval **9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ (byte-identical — evals score frozen Requirements
+JSONs and never re-extract, so extraction guidance is off the eval path). Deterministic passes 241→244
+(D1 guidance-present red-then-green + D2/D3 module-seam/back-compat locks); env-gated skips **2→5** — the
+three new real-model extraction tests (E1–E3) self-skip without `ANTHROPIC_API_KEY`, joining the two
+existing live-LLM tests; CI stays hermetic.
 
 **Standing reporting rule (operator, 2026-07-03):** every increment report must explicitly confirm
 PROGRESS.md and JOURNAL.md were updated — treat that as part of gate-green. (This file had gone stale
@@ -51,22 +54,33 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
 - **M6 vocabulary (#21) & MCU resolution (#30) — MERGED** (PRs #33/#34, main tip `6029866`). rtc +
   display-lcd served; strip honestly omitted; atmega328-arduino + rp2040 resolve to real MCU parts
   (`MCU_QUERIES` extracted, recommender import-only). #21 stays OPEN (substitution class = epic #25).
-- **M6 power-model rail-awareness (part of #22) — BUILT, PR open, awaiting operator review + merge.**
-  **Schema + checks ONLY** (no interviewer, no netlist, no wiring). `supply` gains an optional
-  `rails?: Array<{volts, name?}>` (additive; the old `{railVolts, source}` shape stays ajv-valid, so the
-  34 locked eval JSONs are untouched). `constraint-supply-rail` now matches each part to SOME declared
-  rail (the flattening fix); `led-resistor-value` returns **unknown** under multi-rail (the rail feeding
-  the LED isn't determinable without netlist identity — honest, not a scalar guess); `constraint-battery`
-  unchanged. **Byte-identical when `rails` absent** → eval 9/9. **Honest ceiling:** coverage-match (rails
-  cover part voltages), NOT connection-match; the two netlist rail-blind gaps (rail-to-rail short,
-  wrong-rail pull-up) are NOT closed — deferred netlist-rail-identity work. **#22 stays OPEN** —
-  interviewer elicitation of multiple rails is the remaining follow-on.
+- **M6 power-model rail-awareness — schema + checks (part of #22) — MERGED** (PR #36, main tip `65d2044`).
+  `supply` gained optional `rails?: Array<{volts, name?}>` (additive; old `{railVolts, source}` stays
+  ajv-valid); `constraint-supply-rail` matches each part to SOME declared rail (flattening fix);
+  `led-resistor-value` **unknown** under multi-rail; `constraint-battery` unchanged. Byte-identical when
+  `rails` absent → eval 9/9.
+- **M6 interviewer + extraction rail-awareness (part of #22) — BUILT, PR open, awaiting operator review +
+  merge.** **Option 1 — prompting only, NO schema change** (`supply.rails[]` from #36 is sufficient). Fixes
+  the recurring "ESP32 over USB → `railVolts:5` → 3.3V ESP32 false-flags" bug (#35) by teaching the
+  INPUT-vs-LOGIC voltage distinction. **Surface A** (`interviewer-prompt.ts`, un-gateable): power clause now
+  distinguishes input from the MCU's own logic voltage (infers board logic voltage, doesn't ask the
+  hobbyist); NEW "never silently assume voltage" sibling rule surfaces the inference for confirmation (#24
+  mitigation); summary lists inferred rails. **Surface B** (`buildExtractionPrompt`, gate-able): guidance to
+  set `railVolts` = logic voltage and populate `rails[]` only for genuine multi-rail; single-voltage stays
+  single-rail. **Deliberate v1 choice:** bare ESP32-on-USB → `railVolts:3.3`, no `rails[]` — the 5V USB
+  *input* is dropped for single-rail designs (input-side checks have nothing to read; documented future
+  consideration). **Escalation fallback (documented, NOT built): Option 2 = a schema `inputVolts` field.**
+  Tests: D1 guidance-present (red-then-green) + D2/D3 module-seam/back-compat (deterministic, CI); E1–E3
+  real-model extraction (env-gated, drives `extract()` so the guidance is in the loop — the ONLY proof the
+  model populates rails; skip in CI). **#22 stays OPEN** — the two netlist rail-blind gaps (rail-to-rail
+  short, wrong-rail pull-up) remain deferred netlist-rail-identity work.
 
 ## Next
-1. **Operator:** review + merge the rail-awareness PR (merge-commit; **#22 stays OPEN**). Then the
-   deferred #22 pieces: interviewer elicitation of multiple rails (a separate increment) and, further
-   out, **netlist rail identity** (to close the rail-to-rail-short + wrong-rail-pull-up gaps — a netlist
-   change, out of this shallow scope).
+1. **Operator:** review + merge the interviewer + extraction rail-awareness PR (merge-commit; **#22 stays
+   OPEN**), then validate the un-gateable interviewer prompt by conversing (`npm run cli` with a key) and,
+   with a key, run E1–E3. Remaining #22 pieces: **netlist rail identity** (to close the rail-to-rail-short +
+   wrong-rail-pull-up gaps — a netlist change) and, only if live testing shows the model still conflates
+   input/logic, the **Option 2 `inputVolts` schema field** escalation (documented, not built).
 2. Human-gated contract sweep: #26 / C1 eval scenario — a multi-peripheral / multi-count / multi-family /
    **multi-rail** scenario would regression-lock #17/#21/#30 and this increment (operator authors
    `evals/`; the loop must not); #28 / C3 LLM-client ADR, #29 / C4 doc reconciliation, #31 / C6 roadmap.
