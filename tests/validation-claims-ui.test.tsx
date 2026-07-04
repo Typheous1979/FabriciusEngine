@@ -5,6 +5,7 @@
 import { afterEach, describe, it, expect } from 'vitest';
 import { render, screen, within, cleanup } from '@testing-library/react';
 import { ArtifactView } from '../src/web/artifact-view';
+import { UNACCOUNTED_IO_HEADING } from '../src/presentation/honesty';
 import type { RecommendationResult } from '../src/modules/recommend/recommender';
 
 afterEach(cleanup);
@@ -27,6 +28,10 @@ const result: RecommendationResult = {
     },
   ],
   coverage: [],
+  // #42 Part 2a intent-preserving update: RecommendationResult gained the required `unaccountedIo`
+  // sibling; empty here — this fixture's intent (claims rendering) is unchanged, and the empty case
+  // doubles as the no-section lock below.
+  unaccountedIo: [],
 };
 
 describe('ArtifactView — validation claims render honestly (ADR-0014 seam)', () => {
@@ -59,5 +64,34 @@ describe('ArtifactView — validation claims render honestly (ADR-0014 seam)', (
     expect(text).not.toContain('passed');
     expect(text).not.toContain('failed');
     expect(text).toContain('Structural check'); // honest, tier-named wording ("met"/"not met") instead
+  });
+});
+
+// #42 Part 2a: the unaccounted-io section — web parity with the plain-text renderer, same honesty source
+// (UNACCOUNTED_IO_HEADING), shown ONLY when non-empty (mirrors the coverage block's guarded section).
+describe('ArtifactView — unaccounted io renders only when non-empty (#42 Part 2a)', () => {
+  it('shows the section with the shared heading and the declared-not-asserted line shape', () => {
+    const withAudit: RecommendationResult = {
+      ...result,
+      unaccountedIo: [
+        {
+          field: 'analogIn',
+          declared: 3,
+          request: '3 analog inputs (from the conversation)',
+          reason:
+            'no part in this list uses an analog input — if you asked for knobs, sliders, or plain-voltage sensors, they are missing here; if you did not, this may be over-counted',
+        },
+      ],
+    };
+    render(<ArtifactView result={withAudit} />);
+    const section = screen.getByRole('region', { name: 'unaccounted io' });
+    expect(section.textContent).toContain(UNACCOUNTED_IO_HEADING);
+    expect(section.textContent).toContain('3 analog inputs (from the conversation)');
+    expect(section.textContent).toContain('may be over-counted');
+  });
+
+  it('renders NO section when empty', () => {
+    render(<ArtifactView result={result} />);
+    expect(screen.queryByRole('region', { name: 'unaccounted io' })).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import {
   CLAIMS_DISCLAIMER,
   UNVERIFIED_SUGGESTION,
   COVERAGE_HEADING,
+  UNACCOUNTED_IO_HEADING,
   MULTI_UNIT_NOTE,
 } from './honesty';
 
@@ -21,7 +22,7 @@ const INDENT = '  ';
 
 /** Render a RecommendationResult as plain text. Pure: no IO, no color, no side effects. */
 export function renderArtifactText(result: RecommendationResult): string {
-  const { bom, netlist, claims, coverage } = result;
+  const { bom, netlist, claims, coverage, unaccountedIo } = result;
   const lines: string[] = [];
 
   // 1. Bill of Materials — a readable parts list.
@@ -47,6 +48,17 @@ export function renderArtifactText(result: RecommendationResult): string {
     lines.push(COVERAGE_HEADING);
     for (const unmet of coverage) {
       lines.push(`${INDENT}- ${unmet.request}: ${unmet.reason}`);
+    }
+  }
+
+  // 2b. Unaccounted io (#42 Part 2a) — declared io counts nothing selected accounts for: the backstop
+  //     for requirements that arrive only as counts. Counts are extraction-DECLARED, never asserted as
+  //     truth (#24) — the per-line wording carries that two-sidedness. Shown only when non-empty.
+  if (unaccountedIo.length > 0) {
+    lines.push('');
+    lines.push(UNACCOUNTED_IO_HEADING);
+    for (const line of unaccountedIo) {
+      lines.push(`${INDENT}- ${line.request}: ${line.reason}`);
     }
   }
 

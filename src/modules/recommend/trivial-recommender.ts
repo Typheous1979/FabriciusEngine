@@ -19,7 +19,9 @@ import type {
   Pin,
   Net,
   NetConnection,
+  UnaccountedIo,
 } from '../../shared/models';
+import { auditUnaccountedIo } from '../../shared/models';
 import {
   FUNCTION_ALLOWED_CATEGORIES,
   partCategoryOf,
@@ -88,6 +90,7 @@ interface Selection {
   peripherals: Peripheral[];
   i2cBuses: I2cBus[];
   coverage: UnmetRequest[];
+  unaccountedIo: UnaccountedIo[];
 }
 
 function refAllocator() {
@@ -217,16 +220,29 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     });
   }
   const coveredCategories = new Set(peripherals.map((p) => p.category));
+  // Mapped-but-uncovered tags feed the io-audit's FOLD below (their coverage line already explains the io
+  // they would consume). Unmapped tags are NOT collected — with no allowed categories there is no
+  // composition path to fold through (the documented doubled residual, e.g. motor-servo + pwmOut).
+  const unfulfilledMappedTags: FunctionTag[] = [];
   for (const fn of req.functions) {
     const allowed = FUNCTION_ALLOWED_CATEGORIES[fn];
     if (!allowed) {
       coverage.push({ request: `${fn} (function)`, reason: 'no matching part category in the catalog' });
     } else if (!allowed.some((c) => coveredCategories.has(c))) {
       coverage.push({ request: `${fn} (function)`, reason: 'no part available in its category' });
+      unfulfilledMappedTags.push(fn);
     }
   }
 
-  return { mcu, peripherals, i2cBuses, coverage };
+  // The io-consumption audit (#42 Part 2a): declared io counts nothing selected accounts for — the
+  // backstop for requirements that arrive ONLY as counts (invisible to the tag walks above). Consumers
+  // are the peripheral mains with their ×N quantity — the BOM-walk equivalent (BOM lines are flatten(sel)
+  // aggregated, and every consumption-bearing line IS a peripheral main); the MCU and support parts are
+  // absent from CATEGORY_IO_CONSUMPTION by design, so they can never account for io.
+  const consumers = peripherals.map((p) => ({ category: p.category, quantity: p.main.quantity ?? 1 }));
+  const unaccountedIo = auditUnaccountedIo(req.io, consumers, unfulfilledMappedTags);
+
+  return { mcu, peripherals, i2cBuses, coverage, unaccountedIo };
 }
 
 function flatten(sel: Selection): Selected[] {
@@ -272,7 +288,7 @@ function toComponent(s: Selected): NetlistComponent {
 }
 
 /** Step 3 — serialize the decision into the typed BOM + Netlist schemas. */
-function serialize(sel: Selection): Omit<RecommendationResult, 'claims' | 'coverage'> {
+function serialize(sel: Selection): Omit<RecommendationResult, 'claims' | 'coverage' | 'unaccountedIo'> {
   const all = flatten(sel);
 
   // BOM: aggregate quantity by (mpn, provider); a resistor shared across LEDs sums up.
@@ -397,8 +413,8 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims' | 'cover
 
 export class TrivialRecommender implements Recommender {
   async recommend(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationResult> {
-    const { bom, netlist, claims, coverage } = await this.plan(req, provider);
-    return { bom, netlist, claims, coverage };
+    const { bom, netlist, claims, coverage, unaccountedIo } = await this.plan(req, provider);
+    return { bom, netlist, claims, coverage, unaccountedIo };
   }
 
   /** Prose-then-serialize (ADR-0010): decide -> reason in prose -> serialize -> validate (ADR-0014). */
@@ -407,6 +423,6 @@ export class TrivialRecommender implements Recommender {
     const rationale = reason(req, sel);
     const { bom, netlist } = serialize(sel);
     const claims = await validateArtifact(req, bom, netlist, provider);
-    return { bom, netlist, claims, coverage: sel.coverage, rationale };
+    return { bom, netlist, claims, coverage: sel.coverage, unaccountedIo: sel.unaccountedIo, rationale };
   }
 }

@@ -39,6 +39,15 @@ export const UNVERIFIED_SUGGESTION = 'Unverified suggestion — not an electrica
 export const COVERAGE_HEADING = 'Requested but not in the catalog (omitted, not substituted):';
 
 /**
+ * Heading over the unaccounted-io block (#42 Part 2a) — declared io counts nothing selected accounts
+ * for: the backstop for requirements that arrive ONLY as counts and so bypass the tag-keyed coverage
+ * walk. Deliberately its OWN heading: these are extraction-DECLARED counts, never asserted as truth
+ * (#24), so they must not render under the coverage block's "Requested" framing. A surfacing, not a
+ * verification verdict.
+ */
+export const UNACCOUNTED_IO_HEADING = 'Declared connections nothing in this list uses:';
+
+/**
  * Note shown when a multi-unit part is rendered as an honest aggregate — the BOM line shows the requested
  * ×N, but the wiring and support parts are shown for ONE representative unit (v1 does not synthesise
  * per-unit topology). Unmissable, sourced here so the terminal and the screen say the same thing.

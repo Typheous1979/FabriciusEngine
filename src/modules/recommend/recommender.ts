@@ -3,7 +3,7 @@
 // only serializes to schema at the end. v1 defines the contract here; a trivial implementation
 // arrives in M1 and quality iteration in M3 (governed by the eval harness).
 
-import type { Requirements, BillOfMaterials, Netlist } from '../../shared/models';
+import type { Requirements, BillOfMaterials, Netlist, UnaccountedIo } from '../../shared/models';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 
 /**
@@ -39,6 +39,13 @@ export interface RecommendationResult {
   claims: ValidationClaim[];
   /** Requested capabilities with no matching catalog part — omitted honestly, never silently or substituted. */
   coverage: UnmetRequest[];
+  /**
+   * Declared io counts nothing selected accounts for (#42 Part 2a) — the backstop for requirements that
+   * arrive ONLY as counts and so bypass the tag-keyed coverage walk. Like `coverage`, a surfacing to the
+   * human and NOT a verification verdict (never folded into `claims`; the scored oracle rule is Part 2b,
+   * deferred and gated on #24 because the counts are extraction-declared and may be confabulated).
+   */
+  unaccountedIo: UnaccountedIo[];
 }
 
 export interface Recommender {
