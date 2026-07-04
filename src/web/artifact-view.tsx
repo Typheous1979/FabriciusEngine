@@ -10,6 +10,7 @@ import {
   CLAIMS_DISCLAIMER,
   UNVERIFIED_SUGGESTION,
   COVERAGE_HEADING,
+  UNACCOUNTED_IO_HEADING,
   MULTI_UNIT_NOTE,
 } from '../presentation';
 
@@ -18,7 +19,7 @@ export interface ArtifactViewProps {
 }
 
 export function ArtifactView({ result }: ArtifactViewProps) {
-  const { bom, netlist, claims, coverage } = result;
+  const { bom, netlist, claims, coverage, unaccountedIo } = result;
   const wiredCount = (mpn: string): number => netlist.components.filter((c) => c.mpn === mpn).length;
   const hasAggregate = bom.lines.some((line) => wiredCount(line.mpn) > 0 && line.quantity > wiredCount(line.mpn));
   return (
@@ -57,6 +58,22 @@ export function ArtifactView({ result }: ArtifactViewProps) {
             {coverage.map((unmet) => (
               <li key={unmet.request}>
                 {unmet.request}: {unmet.reason}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* #42 Part 2a: declared io counts nothing selected accounts for — the backstop for requirements
+          that arrive only as counts. Same guarded-section pattern as coverage; heading from the shared
+          honesty source so the terminal and the screen cannot drift. */}
+      {unaccountedIo.length > 0 && (
+        <section aria-label="unaccounted io">
+          <h3>{UNACCOUNTED_IO_HEADING}</h3>
+          <ul aria-label="unaccounted io lines">
+            {unaccountedIo.map((line) => (
+              <li key={line.field}>
+                {line.request}: {line.reason}
               </li>
             ))}
           </ul>

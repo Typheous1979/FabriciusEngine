@@ -1,6 +1,75 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-04 — M6 #42 Part 2a: the io-consumption audit, coverage-side only; PR open (reference-only)
+- **Why:** Part 1 (PR #43, merged `c936b36`) made requested part-classes into tags; this is the BACKSTOP for
+  requirements that STILL arrive only as io counts — the #42 blind spot itself (both omission walks quantify
+  over tags; `io.analogIn:3` with no tag was invisible end-to-end). Coverage-side ONLY by design decision:
+  the audit surfaces to the human and is never scored. **Part 2b (the oracle rule) is DEFERRED, gated on
+  #24** — a scored rule whose input is always potentially confabulated is unknown-always, and the M2
+  precedent (rule.ts:74-78, form-factor/budget) says perpetual-unknown rules are false assurance — and
+  eval-coupled: all 9 locked scenarios pin `expectRules`, and run-eval.ts:105-115 fails self-consistency on
+  EXTRA applicable rules, so an oracle rule requires operator edits in locked `evals/` (3–5 scenarios).
+  Recorded durably as a #42 comment + a #24 cross-reference at PR time.
+- **The module (NEW `src/shared/models/io-consumption.ts`)** — the audit's whole vocabulary AND the pure
+  audit function, single-source so Part 2b's future rule imports the SAME objects (walk-parity structural —
+  the #35 lesson): `AUDITED_IO_FIELDS = [digitalIn, digitalOut, analogIn, pwmOut, spi]` (**i2c EXEMPT**: its
+  own rule pullup-present already audits io.i2c>0 against bus evidence, #17 made it presence-not-count, and
+  device-auditing would flag gi-i2c-golden's deliberate device-less shape; **uart exempt** via
+  `MCU_INTRINSIC_IO = {uart: dev-board USB bridge}` — a product-posture statement, the WROOM fixture nuance
+  noted). `CATEGORY_IO_CONSUMPTION`: pushbutton/sensors→digitalIn, led/relay/strip→digitalOut,
+  pot→analogIn, encoder→digitalIn:2, amp→pwmOut, i2c modules→i2c (documented, unaudited);
+  **`speaker: {}` explicit-empty** (the amp is the MCU-facing consumer of an audio chain);
+  **`mcu`/`resistor` absent by design** (provider/support never consume — the job-fitness
+  quantify-over-tags discipline made structural). Fixtureless categories carry entries NOW: the flag
+  direction needs none (they can't reach a BOM → contribute 0), but the entries drive the fold and
+  auto-account the day a fixture lands.
+- **The audit (zero-vs-nonzero):** emit field F iff declared>0 AND accounted==0 AND not intrinsic AND not
+  folded, where accounted = Σ quantity × per-unit consumption. No arithmetic-shortfall detection — robust
+  to #24 confabulation and benign over-provisioning (tightening is a possible later step). **The fold
+  (dedup):** tag-side expected consumption is COMPOSED (FUNCTION_ALLOWED_CATEGORIES ×
+  CATEGORY_IO_CONSUMPTION — no second hand-table); a field explained by an unfulfilled MAPPED tag's
+  coverage line is suppressed (the pots case: `potentiometer` line appears, analogIn:3 does NOT also flag).
+  **Documented residual:** unmapped unfulfilled tags (motor-servo, buzzer, …) cannot fold — no categories
+  to compose through — so e.g. motor-servo + pwmOut:4 doubles (servo coverage line + pwmOut audit line).
+  Honest-doubled beats silent; self-heals on a future Part-1-style mapping. Output ordered by
+  AUDITED_IO_FIELDS; pure, deterministic, unit-tested directly.
+- **Surfacing:** `RecommendationResult.unaccountedIo: UnaccountedIo[]` (required sibling of `coverage` —
+  same surfacing-not-verdict charter, separate array because it renders under its OWN heading). NEW
+  `UNACCOUNTED_IO_HEADING = "Declared connections nothing in this list uses:"` in honesty.ts (single
+  source; deliberately NOT the coverage block's "Requested" framing — counts are extraction-DECLARED,
+  never asserted, the #24 bound). Lines per field, two-sided wording (e.g. analogIn → "3 analog inputs
+  (from the conversation): no part in this list uses an analog input — if you asked for knobs, sliders, or
+  plain-voltage sensors, they are missing here; if you did not, this may be over-counted"). Rendered in
+  render-text (section 2b, only when non-empty) + ArtifactView (guarded parity section, same constant).
+  Audit call sits in select()'s coverage region (collects the mapped-but-uncovered tags the walk already
+  distinguishes; consumers = peripheral mains with ×N quantity — the BOM-walk equivalent). **Zero
+  selection-logic change**; requirements.ts and part-category.ts untouched (tables only READ).
+- **Eval safety (re-verified):** run-eval.ts:92 destructures only {bom, netlist} — coverage and the new
+  sibling are invisible to the runner; no rule/registry change → all 9 pinned expectRules untouched;
+  belt-and-suspenders: the audit computes EMPTY on all 9 scenarios anyway (act/btn/gi-heldout counts are
+  consumer-accounted; gi-i2c/oled i2c is exempt; rest all-zero). **Full eval: 9/9, suiteMean 1.000,
+  0 violations, gate=pass — per-scenario S/V/U byte-identical.**
+- **Tests (+19 deterministic; skips stay 20 — the audit is fully mechanical):** NEW
+  tests/io-consumption-audit.test.ts — the pure-fn matrix (flag core + wording incl. singular; ANY-
+  consumption accounts incl. the over-provisioned unit-only shape; quantity multiplication; speaker
+  explicit-empty; mcu/resistor never consume; i2c/uart never audited; the pots fold; the unmapped
+  no-fold residual; AUDITED_IO_FIELDS ordering) + recommend() e2e (the pots fold end-to-end; **the #42
+  bypass** — analogIn:3, no tag → the audit line; per-field clear via button/led; i2c+uart never).
+  presentation-render-text + validation-claims-ui: the section under the shared heading, only-when-
+  non-empty both surfaces; the two RecommendationResult literals got flagged intent-preserving
+  `unaccountedIo: []` additions. **Staged red at BOTH levels:** TS2339/TS2305/TS2353 (missing
+  field/export/property) + 17 runtime failures → source → 25/25 targeted, 301 total.
+- **Gate (in-container, run not assumed):** `npm ci` ✓ → lint ✓ → typecheck ✓ → test **301 passed |
+  20 skipped (39 files)** ✓ → full eval **9/9, 1.000, 0 violations** ✓. Fence: 10 files (8 modified +
+  2 new), +144/−9 — no evals/, no settings.json, no requirements/part-category/checks/wiring/fixtures/
+  interviewer files.
+- **Delivery:** branch `feat/m6-io-audit` off main `c936b36`; PR references #42 **without a closing
+  keyword** (operator closes #42 manually after live-validating the bypass case — the #38 precedent for
+  user-facing wording); Part 2b deferral comment on #42 + cross-reference on #24 posted at PR time.
+  PROGRESS.md updated (standing rule). Handoff: operator review + merge-commit, live-validate the bypass
+  + fold shapes via `npm run cli`, then close #42.
+
 ## 2026-07-04 — M6 #42 Part 1: part-class function tags (extraction must not degrade parts to io counts); PR open
 - **Why (the #42 blind spot, robot-arm run):** three potentiometers were discussed and agreed; extraction
   captured them ONLY as `io.analogIn:3` + notes (no tag existed) and they VANISHED — no BOM line, no coverage

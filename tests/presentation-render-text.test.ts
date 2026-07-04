@@ -7,7 +7,12 @@
 
 import { describe, it, expect } from 'vitest';
 import { renderArtifactText } from '../src/presentation/render-text';
-import { CLAIMS_HEADING, CLAIMS_DISCLAIMER, UNVERIFIED_SUGGESTION } from '../src/presentation/honesty';
+import {
+  CLAIMS_HEADING,
+  CLAIMS_DISCLAIMER,
+  UNVERIFIED_SUGGESTION,
+  UNACCOUNTED_IO_HEADING,
+} from '../src/presentation/honesty';
 import type { RecommendationResult } from '../src/modules/recommend/recommender';
 
 // A representative I²C-OLED result covering ALL THREE claim statuses (satisfied / violated / unknown).
@@ -69,6 +74,10 @@ const result: RecommendationResult = {
     },
   ],
   coverage: [],
+  // #42 Part 2a intent-preserving update: RecommendationResult gained the required `unaccountedIo`
+  // sibling; empty here — this fixture's intent (claims rendering) is unchanged, and the empty case
+  // doubles as the omits-when-empty lock below.
+  unaccountedIo: [],
 };
 
 describe('renderArtifactText — legible artifact with ADR-0014 honesty framing', () => {
@@ -119,5 +128,35 @@ describe('renderArtifactText — legible artifact with ADR-0014 honesty framing'
     expect(out).not.toContain('✓');
     expect(out).not.toContain('✔');
     expect(out).not.toContain('failed');
+  });
+});
+
+// #42 Part 2a: the unaccounted-io section — declared io counts nothing selected accounts for. Heading
+// sourced from honesty.ts (never re-typed) and the section renders ONLY when non-empty, mirroring the
+// coverage block. The counts are extraction-DECLARED, never asserted as truth (#24) — the line wording
+// carries that two-sidedness.
+describe('renderArtifactText — unaccounted io (#42 Part 2a)', () => {
+  it('renders the section under the shared honesty heading when lines exist', () => {
+    const withAudit: RecommendationResult = {
+      ...result,
+      unaccountedIo: [
+        {
+          field: 'analogIn',
+          declared: 3,
+          request: '3 analog inputs (from the conversation)',
+          reason:
+            'no part in this list uses an analog input — if you asked for knobs, sliders, or plain-voltage sensors, they are missing here; if you did not, this may be over-counted',
+        },
+      ],
+    };
+    const out = renderArtifactText(withAudit);
+    expect(out).toContain(UNACCOUNTED_IO_HEADING);
+    expect(out).toContain(
+      '- 3 analog inputs (from the conversation): no part in this list uses an analog input',
+    );
+  });
+
+  it('omits the section entirely when empty (the base result)', () => {
+    expect(renderArtifactText(result)).not.toContain(UNACCOUNTED_IO_HEADING);
   });
 });

@@ -7,21 +7,25 @@ Post-M5 work is **operator-directed per increment**: the CLI conversation interf
 `npm run cli`), the recommender honesty fixes (PR #17), and the **M6 milestone** — representational
 honesty: vocabulary (PR #33), MCU family→part resolution (PR #34), power-model rail-awareness — schema +
 checks (PR #36), interviewer + extraction rail-awareness — input-vs-logic voltage (PR #37), the
-completion-regex anchor-fix (PR #40), LLM-based completion + sufficiency detection (PR #41, merged, main
-tip `5f929f5`; **#38 + #39 CLOSED** after the operator's live validation), and **#42 Part 1 — part-class
-function tags, so requested parts stop degrading silently to io counts** (this run, PR open; **#42 stays
-OPEN for Part 2**, the io-consumption audit). Live CLI testing surfaced observations #24/#25/#35, the
-premature-completion bug #38 (closed), and the #42 coverage blind spot (robot-arm run, 2026-07-04).
+completion-regex anchor-fix (PR #40), LLM-based completion + sufficiency detection (PR #41, merged;
+**#38 + #39 CLOSED** after the operator's live validation), #42 Part 1 — part-class function tags
+(PR #43, merged, main tip `c936b36`), and **#42 Part 2a — the io-consumption audit, coverage-side only**
+(this run, PR open, reference-only; **#42 stays OPEN** — the operator closes manually after live-validating
+the bypass case; **Part 2b, the scored oracle rule, is DEFERRED gated on #24**). Live CLI testing surfaced
+observations #24/#25/#35, the premature-completion bug #38 (closed), and the #42 coverage blind spot
+(robot-arm run, 2026-07-04).
 **Tracking surface: GitHub issues #18–#42** (source of truth for open defects/work-items, NOT this file).
 Milestones: M6 (#21/#22/#25/#26/#30/#35/#42) + Docs & contract sweep (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-04 on `feat/m6-part-class-tags`, off main `5f929f5`, in-container — not assumed):**
-`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **282 passed | 20 skipped, 38 files** ✓ → full eval
-**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ (existing scenarios use existing tags; the validators
-compile the same schema objects). Deterministic passes 276→282 (4 strip-pattern surfacing locks + the
-schema-enum case + guidance-present); env-gated skips **17→20** — the E4–E6 real-model tagging tests
-self-skip without `ANTHROPIC_API_KEY`; CI stays hermetic. Staged red captured at BOTH levels: 5×TS2322
-compile errors (the FunctionTag union rejected the new literals) + 6 runtime failures before the source change.
+**Gate (RUN 2026-07-04 on `feat/m6-io-audit`, off main `c936b36`, in-container — not assumed):**
+`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **301 passed | 20 skipped, 39 files** ✓ → full eval
+**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ — per-scenario S/V/U byte-identical (the runner
+destructures only {bom, netlist}; coverage and the new `unaccountedIo` sibling are invisible to it, and
+i2c is an exempt field, so gi-i2c-golden's deliberate device-less shape cannot flag). Deterministic passes
+282→301 (+19: the pure-audit matrix, the recommend() surfacing incl. the pots fold + the #42 bypass, and
+render/web parity); **skips stay 20** — the audit is fully mechanical, no new env-gated tests. Staged red
+at BOTH levels: TS2339/TS2305/TS2353 compile errors (missing field/export) + 17 runtime failures before
+the source change.
 
 **Standing reporting rule (operator, 2026-07-03):** every increment report must explicitly confirm
 PROGRESS.md and JOURNAL.md were updated — treat that as part of gate-green. (This file had gone stale
@@ -86,30 +90,41 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   structured call per user turn → internal `{done, sufficient, missing?}`; completion = done AND sufficient;
   one sufficiency prompt-back per interview; deterministic overrides absolute (`/done` + exact `"generate it"`,
   zero-LLM, outage-proof); any judgment failure → `{done:false}` (never falsely complete, never strand).
-- **M6 #42 Part 1: part-class function tags (extraction must not degrade parts to io counts) — BUILT this
-  run, PR open.** The #42 blind spot: three pots were agreed, captured ONLY as `io.analogIn:3` + notes (no
-  tag existed), and VANISHED — io-only requirements bypass BOTH omission walks (select()'s coverage block and
-  job-fitness quantify over TAGS). First line of the fix: **4 new FUNCTION_TAGS, all observed degradations** —
-  `potentiometer` (robot-arm pots→count), `rotary-encoder` (Warhammer encoder→button), `speaker` (Warhammer
-  speaker→buzzer), `audio-amplifier` (Warhammer PAM8302→nothing); exclusions reasoned (GPS/mic/camera
-  unobserved; power parts = #22 domain). Each tag = enum member (schema extends via the load-time spread;
-  SCHEMA_BY_NAME identity + anti-drift `.toBe()` unchanged, the #33 mechanism) + a deliberately FIXTURELESS
-  category + FUNCTION_ALLOWED_CATEGORIES entry (the #33 strip pattern) → **dual surfacing**: the
-  "no part available in its category" coverage line + a job-fitness violation (#35 asymmetry untouched).
-  `buildExtractionPrompt` gained the parts/function-tag guidance block (parts MUST become tags; io counts
-  describe pin usage and never substitute; nearest-honest-tag + notes for no-fit; don't self-censor on
-  catalog doubt). `trivial-recommender.ts` NOT in the diff (data + guidance only); `FUNCTION_IO_FIELD`
-  deliberately not extended. **#42 stays OPEN for Part 2 — the io-consumption audit backstop (io-count-only
-  residue is still invisible until it lands).**
+- **M6 #42 Part 1: part-class function tags — MERGED** (PR #43, main tip `c936b36`). 4 new FUNCTION_TAGS
+  (`potentiometer`, `rotary-encoder`, `speaker`, `audio-amplifier` — all observed degradations), each a
+  deliberately FIXTURELESS category (the #33 strip pattern) with dual surfacing (coverage line +
+  job-fitness violation); `buildExtractionPrompt` gained the parts/function-tag guidance (parts MUST become
+  tags; io counts never substitute).
+- **M6 #42 Part 2a: the io-consumption audit, COVERAGE-SIDE ONLY — BUILT this run, PR open
+  (reference-only).** The backstop for requirements that STILL arrive only as io counts. NEW
+  `src/shared/models/io-consumption.ts` holds the audit's whole vocabulary AND the pure audit function
+  (`auditUnaccountedIo`) — single-source so Part 2b's future oracle rule imports the SAME function
+  (walk-parity structural, the #35 lesson): `AUDITED_IO_FIELDS` (digitalIn/digitalOut/analogIn/pwmOut/spi;
+  **i2c exempt** — own rule pullup-present, #17 presence-not-count, gi-i2c-golden's device-less shape;
+  **uart exempt** via `MCU_INTRINSIC_IO`), `CATEGORY_IO_CONSUMPTION` (per-category per-unit consumption ×
+  BOM quantity; `mcu`/`resistor` absent-by-design — support never consumes; `speaker` explicit-empty —
+  the amp is the MCU-facing consumer). **Zero-vs-nonzero only** (flag declared>0/accounted-0; robust to
+  #24 confabulation + benign over-provisioning). **Tag-fold dedup:** a field explained by an unfulfilled
+  MAPPED tag's coverage line does not double-report (composed FUNCTION_ALLOWED_CATEGORIES ×
+  CATEGORY_IO_CONSUMPTION — the pots case folds; UNMAPPED tags can't fold — the documented doubled
+  residual, self-heals on future mappings). Surfaces as `RecommendationResult.unaccountedIo` under the new
+  `UNACCOUNTED_IO_HEADING` ("Declared connections nothing in this list uses:") in render-text + the web
+  ArtifactView — counts stated as DECLARED, never asserted (#24). Audit call sits in select()'s coverage
+  region (data-consuming; zero selection-logic change). **Part 2b (the SCORED oracle rule) is DEFERRED,
+  gated on #24** (perpetual-unknown = false assurance, rule.ts:74-78) and eval-coupled (an oracle rule
+  needs operator expectRules edits in locked evals/ — the runner fails on EXTRA applicable rules).
+  **#42 stays OPEN — the operator closes manually after live-validating the bypass case.**
 
 ## Next
-1. **Operator:** review + merge the #42 Part 1 PR (merge-commit; **#42 stays OPEN for Part 2**), then
-   live-validate by re-running the robot-arm / Warhammer interview shapes (`npm run cli`): pots, encoder,
-   speaker, amp should now surface as honest coverage lines + job-fitness flags instead of vanishing. With a
-   key, run the E4–E6 extraction tests.
-2. **Operator design: #42 Part 2 — the io-consumption audit backstop** (io-count-only requirements are STILL
-   invisible until it lands), scoped from the 2026-07-04 recon: per-io-field consumption evidence, the
-   tag↔count relation, MCU-intrinsic io policy, the #24 (io-undetermined / confabulation) coupling.
+1. **Operator:** review + merge the #42 Part 2a PR (merge-commit; reference-only — no closing keyword),
+   then live-validate the bypass case (`npm run cli`): an interview whose requirements carry an io count
+   with no tag (the pots shape without the tag) must surface the "Declared connections nothing in this
+   list uses:" line; the tagged pots shape must fold (coverage line only, no double-report). Then close
+   **#42 manually**. With a key, the Part 1 E4–E6 extraction tests remain runnable.
+2. **#42 Part 2b (DEFERRED, operator-gated):** the scored oracle rule — gated on **#24** (io counts need a
+   trustable/undetermined state; a rule over always-potentially-confabulated input is perpetual-unknown =
+   false assurance) and eval-coupled (operator `expectRules` edits in 3–5 locked scenarios). Recorded on
+   #42 + cross-referenced on #24 at PR time.
 3. #22 follow-ons: **netlist rail identity** (rail-to-rail-short + wrong-rail-pull-up gaps) and, only if
    live testing shows input/logic conflation persists, the **Option 2 `inputVolts`** escalation (documented,
    not built).
@@ -128,10 +143,11 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
 - **Open defects / work-items: GitHub issues #21–#31 + #35 + #42** (B1 #21 + B2 #22 = `safety` +
   `priority:high`; B5 #25 = the epic tracking B1/B2/B4; #35 = coverage/oracle disagreement, M6 — mechanism
   pinned in the 2026-07-04 #42 recon; **#42 = the coverage blind spot, `bug`+`safety`+`priority:high`:
-  io-count-only requirements bypass omission detection — Part 1 (part-class tags) BUILT this run, Part 2
-  (the io-consumption audit) is the remaining backstop, #42 stays OPEN.** #38/#39 CLOSED 2026-07-04 after
-  live validation of the #41 LLM judgment). #22's netlist rail-blind gaps (rail-to-rail short, wrong-rail
-  pull-up) need netlist rail identity — deferred beyond the checks-only increment.
+  Part 1 (part-class tags) MERGED (PR #43); Part 2a (the coverage-side io-consumption audit) BUILT this
+  run, PR open; Part 2b (the scored oracle rule) DEFERRED gated on #24; #42 stays OPEN until the operator
+  live-validates the bypass case.** #38/#39 CLOSED 2026-07-04 after live validation of the #41 LLM
+  judgment). #22's netlist rail-blind gaps (rail-to-rail short, wrong-rail pull-up) need netlist rail
+  identity — deferred beyond the checks-only increment.
 - 5 dev-only npm-audit advisories in the vitest/vite/esbuild toolchain (unchanged; none reachable in
   our flow — no Vitest UI server, no Vite dev server; Windows-specific items N/A in the Linux
   container; production deps clean). Fix requires a breaking `vitest@4` upgrade — a deferred
