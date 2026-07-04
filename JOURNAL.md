@@ -1,6 +1,60 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-04 — M6 interviewer + extraction rail-awareness (part of #22): input-vs-logic voltage (Option 1, no schema change); PR open
+- **What landed (branch `feat/m6-interviewer-rail-awareness`, off main `65d2044`).** Teaches the two
+  conversation surfaces the INPUT-vs-LOGIC voltage distinction so a real conversation stops flattening
+  "ESP32 over USB" to `railVolts:5` (the #35 false-flag). **Option 1 — prompting only, NO schema change:**
+  `supply.rails?: Rail[]` already exists (#36) and is sufficient; nothing populated it because the
+  interviewer only ever asked one flat "rail voltage" and extraction was schema-only.
+- **Surface A — `src/modules/conversation/interviewer-prompt.ts` (`INTERVIEWER_SYSTEM_PROMPT`, un-gateable,
+  operator tunes live).** Three edits: (A1) the power goal clause now asks what it's plugged into + input
+  voltage and teaches that the MCU runs at its OWN logic voltage (ESP32/Pico on 5V USB → 3.3V via regulator;
+  Uno → 5V), inferring board logic voltage rather than asking the hobbyist. (A2) NEW sibling rule "Never
+  silently assume voltage — surface it the way you surface connections" (the #24 confabulation mitigation):
+  state the input-vs-logic correction and any inferred multi-rail out loud for the user to confirm; never
+  invent or hide a rail. (A3) the finishing summary now lists each inferred voltage rail.
+- **Surface B — `src/modules/conversation/conversation-module.ts` (`buildExtractionPrompt`, gate-able).**
+  Was schema-only ("Extract a Requirements object…" + body). Now carries power/voltage guidance:
+  `railVolts` = the MCU's LOGIC voltage, never the input when they differ; populate `rails[]` only when a
+  genuine second-voltage consumer exists (e.g. a 5V strip alongside a 3.3V MCU); single-voltage designs stay
+  single-rail (no `rails[]`) — the common case and the shape of the 34 frozen eval JSONs.
+- **Design choice (deliberate, noted for future):** `railVolts` = logic voltage; a bare ESP32-on-USB →
+  `railVolts:3.3` with **no `rails[]`** — the 5V USB input is not represented anywhere. Correct for the
+  checks (ESP32 runs at 3.3V) and keeps single-rail byte-shape-identical to the eval JSONs, but the
+  **input voltage is dropped for single-rail designs**, so input-side checks (adapter sufficiency, regulator
+  rating) have nothing to read. Documented future consideration, not a problem now. Escalation fallback if
+  prompting proves insufficient: **Option 2 = a schema `inputVolts` field** (structurally separates input
+  from logic) — documented, NOT built.
+- **Tests — three tiers (red-then-green on the deterministic anchor):**
+  - **Deterministic (CI, always run) — `tests/conversation.test.ts`:** D1 `buildExtractionPrompt` includes
+    the guidance (`/logic voltage/i`, `/rails/`) and still threads the body — **captured red before the
+    Surface-B edit, green after** (the increment's red-then-green anchor). D2 a canned multi-rail extraction
+    survives the module's `applyRequirementsDefaults`+`validateRequirements` seam with `rails` intact (the
+    one path models.test.ts didn't cover). D3 single-rail ESP32-on-USB stays back-compatible (`railVolts` 3.3,
+    no `rails[]`). D2/D3 pass on `main` too — they are seam/back-compat locks, not red-then-green.
+  - **Env-gated real-model — NEW `tests/conversation-extraction.integration.test.ts`** (drives
+    `LlmConversationModule.extract()` against a real `AnthropicLlmClient` so the guidance is actually in the
+    loop — the anthropic test calls `extractStructured` with a hand-written prompt and would bypass it;
+    module-scope `HAS_KEY` + `it.skipIf`, self-skips in CI): E1 "ESP32 over USB" → `railVolts===3.3` (KEY
+    assertion, not flattened to 5) + `constraint-supply-rail` on an ESP32 BOM is **not `violated`** (the #35
+    fix, end-to-end); E2 5V strip + 3.3V ESP32 → rail set contains both 5 and 3.3; E3 all-3.3V → stays
+    single-rail. These are the ONLY proof the model actually populates rails; they don't run in CI.
+- **Change surface (verified):** `interviewer-prompt.ts` (A1–A3), `conversation-module.ts`
+  (`buildExtractionPrompt`), + `tests/conversation.test.ts` (D1–D3) and new
+  `tests/conversation-extraction.integration.test.ts` (E1–E3). **`requirements.ts` (schema) NOT touched**
+  (no schema change — Option 1), **`evals/` untouched** (extraction is not on the eval path; evals score
+  frozen Requirements JSONs).
+- **Gate (run, not assumed, in-container):** `npm ci` → lint → typecheck → test **244 passed | 5 skipped
+  (36 files)** → full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** (byte-identical — evals don't
+  re-extract). Deterministic passes 241→244 (D1–D3); env-gated skips **2→5** (E1–E3 added; CI stays
+  hermetic). The 5 dev-only npm-audit advisories are pre-existing/unchanged.
+- **Honest limitations:** the interviewer prompt is un-gateable (quality validated by the operator
+  conversing post-merge, not by CI); Option 1 is prompting, not structure — "usually right," not guaranteed;
+  the real behavioral proof (E1–E3) is env-gated and does NOT run in CI; the two netlist rail-blind gaps
+  (rail-to-rail short, wrong-rail pull-up) remain **deferred netlist-rail-identity work**. **#22 stays
+  OPEN.**
+
 ## 2026-07-03 — M6 power-model rail-awareness (part of #22): multi-rail schema + rail-aware checks (schema+checks only); PR open
 - **What landed (branch `feat/m6-multirail-checks`, off main `6029866`).** Stops silent power flattening at
   the schema + check level. `Requirements.supply` gains an **optional** `rails?: Array<{ volts, name? }>`

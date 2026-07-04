@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { LlmConversationModule, type Transcript } from '../src/modules/conversation/conversation-module';
+import {
+  LlmConversationModule,
+  buildExtractionPrompt,
+  type Transcript,
+} from '../src/modules/conversation/conversation-module';
 import { MockLlmClient } from '../src/shared/llm/mock-llm-client';
 import { applyRequirementsDefaults, type Requirements } from '../src/shared/models';
 
@@ -33,5 +37,55 @@ describe('LlmConversationModule.extract', () => {
   it('throws when the extracted object fails structural validation', async () => {
     const mod = new LlmConversationModule(new MockLlmClient({ structured: { projectType: 'nonsense' } }));
     await expect(mod.extract(transcript)).rejects.toThrow(/validation/);
+  });
+
+  // #22 (Surface B seam): a multi-rail extraction must survive the module's defaults+validation seam with
+  // `rails` intact. models.test.ts asserts the schema accepts multi-rail in isolation; THIS asserts the
+  // module path (applyRequirementsDefaults preserving `rails`, then validateRequirements) carries it through.
+  it('#22 carries a multi-rail extraction through defaults+validation (rails preserved)', async () => {
+    const structured: Partial<Requirements> = {
+      projectType: 'indicator-display',
+      mcu: { family: 'esp32' },
+      supply: { railVolts: 3.3, source: 'usb', rails: [{ volts: 5 }, { volts: 3.3 }] },
+      functions: ['addressable-led-strip'],
+    };
+    const mod = new LlmConversationModule(new MockLlmClient({ structured }));
+
+    const req = await mod.extract(transcript);
+
+    expect(req.supply.rails).toEqual([{ volts: 5 }, { volts: 3.3 }]);
+    expect(req.supply.railVolts).toBe(3.3);
+    expect(req).toEqual(applyRequirementsDefaults(structured));
+  });
+
+  // #22 back-compat: a single-rail ESP32-on-USB extraction (railVolts = the 3.3V LOGIC voltage, no `rails`)
+  // stays byte-shape-identical to the pre-#22 / eval-JSON shape — the common case must not grow a `rails[]`.
+  it('#22 single-rail ESP32-on-USB stays backward-compatible (no rails[])', async () => {
+    const structured: Partial<Requirements> = {
+      projectType: 'sensor-logger',
+      mcu: { family: 'esp32' },
+      supply: { railVolts: 3.3, source: 'usb' },
+      functions: ['temperature'],
+    };
+    const mod = new LlmConversationModule(new MockLlmClient({ structured }));
+
+    const req = await mod.extract(transcript);
+
+    expect(req.supply.railVolts).toBe(3.3);
+    expect(req.supply.rails).toBeUndefined();
+  });
+});
+
+// #22 (Surface B): the extraction prompt must carry the input-vs-logic voltage guidance so the model sets
+// railVolts to the LOGIC voltage and populates rails[] for genuine multi-rail designs. This is the
+// deterministic anchor for our code's contribution (the model's actual rails-population is proven by the
+// env-gated real-model tests in conversation-extraction.integration.test.ts).
+describe('buildExtractionPrompt — power/voltage guidance (#22)', () => {
+  it('includes the input-vs-logic voltage guidance and still threads the transcript body', () => {
+    const prompt = buildExtractionPrompt(transcript);
+    expect(prompt).toMatch(/logic voltage/i);
+    expect(prompt).toMatch(/rails/);
+    // Regression guard: the transcript body is still threaded into the prompt.
+    expect(prompt).toContain('log temperature with an ESP32 over wifi, USB powered');
   });
 });

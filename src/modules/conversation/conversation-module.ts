@@ -21,7 +21,20 @@ export interface ConversationModule {
 
 export function buildExtractionPrompt(transcript: Transcript): string {
   const body = transcript.turns.map((t) => `${t.role}: ${t.content}`).join('\n');
-  return `Extract a Requirements object from this design conversation.\n\n${body}`;
+  // #22 Surface B — power/voltage guidance. The schema alone (rails?: Rail[]) does not tell the model that
+  // supply.railVolts is the MCU's LOGIC voltage, not the INPUT voltage; without this, "ESP32 over USB"
+  // flattens to railVolts:5 and the 3.3V ESP32 false-flags (the #35 bug). This teaches logic-vs-input and
+  // when to populate rails[]. Single-voltage designs stay single-rail (no rails[]) — the common case, and
+  // the shape the 34 frozen eval JSONs use.
+  return `Extract a Requirements object from this design conversation.
+
+Power/voltage guidance:
+- supply.railVolts is the microcontroller's LOGIC voltage — the voltage the MCU and its logic-level peripherals actually run at — which is NOT necessarily the input/supply voltage. An ESP32 or Raspberry Pi Pico plugged into 5V USB runs its logic at 3.3V (onboard regulator), so railVolts is 3.3, not 5. A classic Arduino Uno runs at 5V logic. Set railVolts to the logic voltage, never to the input voltage when they differ.
+- When the design genuinely needs more than one voltage rail — for example a 5V peripheral such as a WS2812B strip or a servo alongside a 3.3V-logic microcontroller — populate supply.rails[] with each distinct rail (for example [{ "volts": 5 }, { "volts": 3.3 }]). Only add rails[] when a real second-voltage consumer exists; do not invent one.
+- When everything in the design runs at a single voltage (for example a bare ESP32 on USB, or an all-3.3V sensor design), leave rails out entirely and set railVolts to that one logic voltage. This is the common case.
+
+Conversation:
+${body}`;
 }
 
 export class LlmConversationModule implements ConversationModule {
