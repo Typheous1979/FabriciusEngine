@@ -144,3 +144,45 @@ describe('#42 Part 1 — part-class tags surface honestly (fixtureless, the stri
     expect(validateRequirements(bad).valid).toBe(false);
   });
 });
+
+// #35 — the two surfaces AGREE end-to-end. Formerly: coverage reported an unmapped tag while job-fitness
+// skipped it (a "met" check beside an omission line — the #35 contradiction), and an only-unmapped design
+// never ran the rule at all. Now: an unmapped non-intrinsic tag is violated (both surfaces say
+// unfulfilled); an MCU-intrinsic tag FOR THE SELECTED FAMILY is neither an omission nor a violation
+// (nothing is missing); intrinsic-for-another-family falls through to unfulfilled on BOTH surfaces.
+describe('#35 — coverage and job-fitness agree on unmapped and MCU-intrinsic tags', () => {
+  it('unmapped non-intrinsic (motor-servo): the coverage line AND a violated claim — no contradiction', async () => {
+    const req = applyRequirementsDefaults({
+      projectType: 'robotics',
+      mcu: { family: 'esp32' },
+      functions: ['motor-servo'],
+    });
+    const result = await recommender.recommend(req, provider);
+    expect(result.coverage).toContainEqual({
+      request: 'motor-servo (function)',
+      reason: 'no matching part category in the catalog',
+    });
+    const fitness = result.claims.find((c) => c.verifierId === 'job-fitness');
+    expect(fitness?.status).toBe('violated');
+    expect(fitness?.scope).toContain('motor-servo');
+  });
+
+  it('esp32 + wifi (intrinsic for the family): NO coverage line and a satisfied claim — nothing is missing', async () => {
+    const req = applyRequirementsDefaults({ mcu: { family: 'esp32' }, functions: ['wifi'] });
+    const result = await recommender.recommend(req, provider);
+    expect(result.coverage).toEqual([]);
+    expect(result.claims.find((c) => c.verifierId === 'job-fitness')?.status).toBe('satisfied');
+  });
+
+  it('atmega + wifi (NOT provided by the family): the coverage line AND a violated claim — agree it is unfulfilled', async () => {
+    const req = applyRequirementsDefaults({ mcu: { family: 'atmega328-arduino' }, functions: ['wifi'] });
+    const result = await recommender.recommend(req, provider);
+    expect(result.coverage).toContainEqual({
+      request: 'wifi (function)',
+      reason: 'no matching part category in the catalog',
+    });
+    const fitness = result.claims.find((c) => c.verifierId === 'job-fitness');
+    expect(fitness?.status).toBe('violated');
+    expect(fitness?.scope).toContain('wifi');
+  });
+});

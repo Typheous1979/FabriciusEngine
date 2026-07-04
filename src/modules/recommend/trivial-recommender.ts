@@ -24,6 +24,7 @@ import type {
 import { auditUnaccountedIo } from '../../shared/models';
 import {
   FUNCTION_ALLOWED_CATEGORIES,
+  mcuIntrinsicReason,
   partCategoryOf,
   type PartCategory,
 } from '../../shared/models/part-category';
@@ -225,6 +226,12 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
   // composition path to fold through (the documented doubled residual, e.g. motor-servo + pwmOut).
   const unfulfilledMappedTags: FunctionTag[] = [];
   for (const fn of req.functions) {
+    // #35: a tag the SELECTED MCU family itself provides (wifi/ble on an esp32) is NOT an omission —
+    // nothing is missing, so no coverage line (and job-fitness reads it satisfied via the same
+    // family-aware table: the two surfaces agree). A family outside providedBy falls through below.
+    if (mcuIntrinsicReason(fn, req.mcu.family) !== undefined) {
+      continue;
+    }
     const allowed = FUNCTION_ALLOWED_CATEGORIES[fn];
     if (!allowed) {
       coverage.push({ request: `${fn} (function)`, reason: 'no matching part category in the catalog' });

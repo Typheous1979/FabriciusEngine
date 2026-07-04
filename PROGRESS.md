@@ -9,23 +9,24 @@ honesty: vocabulary (PR #33), MCU family→part resolution (PR #34), power-model
 checks (PR #36), interviewer + extraction rail-awareness — input-vs-logic voltage (PR #37), the
 completion-regex anchor-fix (PR #40), LLM-based completion + sufficiency detection (PR #41, merged;
 **#38 + #39 CLOSED** after the operator's live validation), #42 Part 1 — part-class function tags
-(PR #43, merged, main tip `c936b36`), and **#42 Part 2a — the io-consumption audit, coverage-side only**
-(this run, PR open, reference-only; **#42 stays OPEN** — the operator closes manually after live-validating
-the bypass case; **Part 2b, the scored oracle rule, is DEFERRED gated on #24**). Live CLI testing surfaced
-observations #24/#25/#35, the premature-completion bug #38 (closed), and the #42 coverage blind spot
-(robot-arm run, 2026-07-04).
+(PR #43, merged), #42 Part 2a — the io-consumption audit, coverage-side only (PR #44, merged, main tip
+`c822456`; **#42 OPEN** — reopened after an accidental keyword-close at merge, awaiting the operator's
+live validation; **Part 2b DEFERRED gated on #24**), and **the #35 fix — jobFitness treats unmapped tags
+as violated with a family-aware MCU-intrinsic carve-out, coverage folds intrinsic tags** (this run, PR
+open, Fixes #35). Live CLI testing surfaced observations #24/#25/#35, the premature-completion bug #38
+(closed), and the #42 coverage blind spot (robot-arm run, 2026-07-04).
 **Tracking surface: GitHub issues #18–#42** (source of truth for open defects/work-items, NOT this file).
 Milestones: M6 (#21/#22/#25/#26/#30/#35/#42) + Docs & contract sweep (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-04 on `feat/m6-io-audit`, off main `c936b36`, in-container — not assumed):**
-`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **301 passed | 20 skipped, 39 files** ✓ → full eval
-**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ — per-scenario S/V/U byte-identical (the runner
-destructures only {bom, netlist}; coverage and the new `unaccountedIo` sibling are invisible to it, and
-i2c is an exempt field, so gi-i2c-golden's deliberate device-less shape cannot flag). Deterministic passes
-282→301 (+19: the pure-audit matrix, the recommend() surfacing incl. the pots fold + the #42 bypass, and
-render/web parity); **skips stay 20** — the audit is fully mechanical, no new env-gated tests. Staged red
-at BOTH levels: TS2339/TS2305/TS2353 compile errors (missing field/export) + 17 runtime failures before
-the source change.
+**Gate (RUN 2026-07-04 on `fix/m6-job-fitness-unmapped`, off main `c822456`, in-container — not assumed):**
+`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **312 passed | 20 skipped, 39 files** ✓ → full eval
+**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ — per-scenario S/V/U byte-identical and the
+expectRules drift check silent (all 9 scenarios have ≥1 mapped function so the widened predicate agrees
+with the old one everywhere; zero scenarios carry unmapped/intrinsic tags; detail strings are read nowhere
+in src/evals). Deterministic passes 301→312 (+11: family-aware carve-out cases incl. atmega+wifi violated,
+the split-wording locks, the only-unmapped applicability case, the disjointness invariant, and the three
+e2e surface-agreement cases); **skips stay 20**. Staged red at BOTH levels: TS2305/TS2339 compile errors
+(missing MCU_INTRINSIC_TAGS export/shape) + 12 runtime failures before the source change.
 
 **Standing reporting rule (operator, 2026-07-03):** every increment report must explicitly confirm
 PROGRESS.md and JOURNAL.md were updated — treat that as part of gate-green. (This file had gone stale
@@ -113,14 +114,31 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   region (data-consuming; zero selection-logic change). **Part 2b (the SCORED oracle rule) is DEFERRED,
   gated on #24** (perpetual-unknown = false assurance, rule.ts:74-78) and eval-coupled (an oracle rule
   needs operator expectRules edits in locked evals/ — the runner fails on EXTRA applicable rules).
-  **#42 stays OPEN — the operator closes manually after live-validating the bypass case.**
+  **MERGED** (PR #44, main tip `c822456`). **#42 OPEN** — auto-closed at merge by closing-keyword prose in
+  the PR body ("the operator closes #42 manually…"), reopened immediately with an explanatory comment;
+  awaiting the operator's live validation of the bypass case. New PR-body discipline: no closing verb
+  adjacent to any issue number except an intended closure, enforced by a grep self-check before submission.
+- **M6 #35 fix: jobFitness treats unmapped tags as violated; family-aware MCU-intrinsic carve-out;
+  coverage folds intrinsic tags — BUILT this run, PR open (Fixes #35).** Three coordinated edits + the
+  fold: (1) `job-fitness.ts` quantifies over ALL requested tags — unmapped non-intrinsic → violated (the
+  oracle now agrees with the coverage surface); mapped-partless unchanged; SPLIT violated detail mirrors
+  coverage's two reasons (`no part fulfills: motor-servo (no category in the catalog), display-lcd (no
+  part in its category)`); satisfied detail: "every requested function is covered by a selected part
+  category or provided by the MCU itself". (2) `rule.ts` predicate widened `hasMappedFunction` →
+  `hasFunction` (an only-unmapped design RUNS the rule). (3) NEW `MCU_INTRINSIC_TAGS` in part-category.ts —
+  **FAMILY-AWARE**: `{wifi/ble: {providedBy: ['esp32'], reason}}` + the shared `mcuIntrinsicReason(tag,
+  family)` helper both walks import (drift impossible); atmega/none/other + wifi → violated "(no category
+  in the catalog)" — a cautious flag beats a false capability assurance; disjointness invariant test locks
+  carve-out∩mapped = ∅. (4) The coverage walk skips tags intrinsic FOR THE SELECTED FAMILY (nothing is
+  missing — not an omission), so esp32+wifi shows NO coverage line AND a satisfied check; atmega+wifi shows
+  the coverage line AND a violated check — **the two surfaces agree in every case** (e2e-locked).
 
 ## Next
-1. **Operator:** review + merge the #42 Part 2a PR (merge-commit; reference-only — no closing keyword),
-   then live-validate the bypass case (`npm run cli`): an interview whose requirements carry an io count
-   with no tag (the pots shape without the tag) must surface the "Declared connections nothing in this
-   list uses:" line; the tagged pots shape must fold (coverage line only, no double-report). Then close
-   **#42 manually**. With a key, the Part 1 E4–E6 extraction tests remain runnable.
+1. **Operator:** review + merge the #35 PR (merge-commit; closes #35 via "Fixes #35"), then live-validate
+   the Part 2a bypass case (`npm run cli`): an io count with no tag must surface the "Declared connections
+   nothing in this list uses:" line; the tagged pots shape must fold. Optionally also eyeball the #35
+   surfaces live (esp32+wifi: no coverage line, check met; a servo request: coverage line + check not
+   met). Then close **#42 manually**. With a key, the Part 1 E4–E6 extraction tests remain runnable.
 2. **#42 Part 2b (DEFERRED, operator-gated):** the scored oracle rule — gated on **#24** (io counts need a
    trustable/undetermined state; a rule over always-potentially-confabulated input is perpetual-unknown =
    false assurance) and eval-coupled (operator `expectRules` edits in 3–5 locked scenarios). Recorded on
@@ -131,9 +149,8 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
 4. Human-gated contract sweep: #26 / C1 eval scenario — a multi-peripheral / multi-count / multi-family /
    **multi-rail** scenario would regression-lock #17/#21/#30 and the recent increments (operator authors
    `evals/`; the loop must not); #28 / C3 LLM-client ADR, #29 / C4 doc reconciliation, #31 / C6 roadmap.
-5. #35 (coverage/oracle disagreement on unrepresentable functions — mechanism pinned in the 2026-07-04 #42
-   recon: a designed quantification asymmetry between the two tag-keyed walks) and #25 (substitution class)
-   remain open observations for a future increment.
+5. **#35 — FIXED this run (PR open, closes on merge):** the quantification asymmetry is gone; both walks
+   consult the same family-aware tables. #25 (substitution class) remains the open epic.
 - **Optional follow-up (not chartered):** the coarse-`mcu`-category resolution debt (`mcu-queries.ts`).
 
 ## Blockers
@@ -141,13 +158,13 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
 
 ## Known issues / deferred
 - **Open defects / work-items: GitHub issues #21–#31 + #35 + #42** (B1 #21 + B2 #22 = `safety` +
-  `priority:high`; B5 #25 = the epic tracking B1/B2/B4; #35 = coverage/oracle disagreement, M6 — mechanism
-  pinned in the 2026-07-04 #42 recon; **#42 = the coverage blind spot, `bug`+`safety`+`priority:high`:
-  Part 1 (part-class tags) MERGED (PR #43); Part 2a (the coverage-side io-consumption audit) BUILT this
-  run, PR open; Part 2b (the scored oracle rule) DEFERRED gated on #24; #42 stays OPEN until the operator
-  live-validates the bypass case.** #38/#39 CLOSED 2026-07-04 after live validation of the #41 LLM
-  judgment). #22's netlist rail-blind gaps (rail-to-rail short, wrong-rail pull-up) need netlist rail
-  identity — deferred beyond the checks-only increment.
+  `priority:high`; B5 #25 = the epic tracking B1/B2/B4; **#35 = FIXED this run — closes when the PR
+  merges** (jobFitness unmapped→violated + family-aware intrinsic carve-out + coverage fold);
+  **#42 = the coverage blind spot: Parts 1 + 2a MERGED (PRs #43/#44); Part 2b DEFERRED gated on #24;
+  OPEN (reopened after an accidental keyword-close) until the operator live-validates the bypass case.**
+  #38/#39 CLOSED 2026-07-04 after live validation of the #41 LLM judgment). #22's netlist rail-blind gaps
+  (rail-to-rail short, wrong-rail pull-up) need netlist rail identity — deferred beyond the checks-only
+  increment.
 - 5 dev-only npm-audit advisories in the vitest/vite/esbuild toolchain (unchanged; none reachable in
   our flow — no Vitest UI server, no Vite dev server; Windows-specific items N/A in the Linux
   container; production deps clean). Fix requires a breaking `vitest@4` upgrade — a deferred
