@@ -19,9 +19,9 @@ describe('ConversationStateMachine — transitions', () => {
         { role: 'user', content: 'A temperature logger.' },
         { role: 'assistant', content: 'Nice, on which MCU?' },
         { role: 'user', content: 'An ESP32, and add a status LED.' },
-        // #38: whole-message completion signal (was "That's all, build it." — a multi-phrase form the
-        // anchor-fix no longer treats as completion; the state walk it drives is unchanged).
-        { role: 'user', content: "That's all." },
+        // #39: the explicit override is the only DETERMINISTIC completion (was "That's all." under the #40
+        // anchor-fix; affirmation phrases are now LLM-judged). The state walk it drives is unchanged.
+        { role: 'user', content: 'generate it' },
       ],
     };
     const trace = sm.run(transcript);
@@ -47,10 +47,10 @@ describe('ConversationStateMachine — transitions', () => {
 
 describe('ConversationStateMachine — termination', () => {
   it('terminates only on a completion signal (positive)', () => {
-    // #38: a WHOLE-MESSAGE completion signal terminates (was the longer "Build a temperature logger, that
-    // works, go ahead." — which only completed via substring matching, the bug this fix removes).
+    // #39: the explicit override terminates deterministically (was "Go ahead." under the #40 anchor-fix;
+    // affirmation phrases are now LLM-judged via judgeCompletion, not run()).
     const trace = sm.run({
-      turns: [{ role: 'user', content: 'Go ahead.' }],
+      turns: [{ role: 'user', content: 'generate it' }],
     });
     expect(trace.terminated).toBe(true);
     expect(trace.finalState).toBe('complete');
@@ -68,14 +68,14 @@ describe('ConversationStateMachine — termination', () => {
   });
 
   it('treats complete as an absorbing state — no transitions or tool calls after termination', () => {
-    // #38: a whole-message completion turn can no longer ALSO carry a need keyword (the old single turn
-    // "Build a temperature logger, that works, go ahead." both fired 'temperature' AND completed only via
-    // substring). Split so the need fires first, THEN a whole-message completion — preserving the absorbing
-    // proof (the post-completion LED need is ignored) and the toolCalls === [temperature] assertion.
+    // #38/#39: a completion turn cannot also carry a need keyword (the pre-#40 single turn only did so via
+    // the substring bug). Need fires first, THEN the explicit override ("generate it" — was "Go ahead."
+    // under the #40 anchor-fix) — preserving the absorbing proof (the post-completion LED need is ignored)
+    // and the toolCalls === [temperature] assertion.
     const trace = sm.run({
       turns: [
         { role: 'user', content: 'A temperature logger.' }, // fires temperature; gathering -> ready
-        { role: 'user', content: 'Go ahead.' }, // whole-message completion -> complete
+        { role: 'user', content: 'generate it' }, // the deterministic override -> complete
         { role: 'user', content: 'Actually add an LED.' }, // after completion: ignored
       ],
     });
@@ -143,13 +143,14 @@ describe('ConversationStateMachine — tool-call firing', () => {
   });
 });
 
-// #38 anchor-fix: completion fires only when a completion phrase is the user's WHOLE / ESSENTIAL message,
-// not when it appears as a SUBSTRING of a longer mid-interview answer. This is the INTERIM MITIGATION — the
-// remaining #38 faults (the phrase set conflates topic-level affirmation with completion intent; no
-// confirmation gate) are resolved by the LLM-based fix in #39; #38 stays open. The MUST-NOT cases are the
-// red-then-green: they terminate via substring BEFORE the anchor change and do not after.
-describe('ConversationStateMachine — completion is a whole-message signal, not a substring (#38)', () => {
-  // Natural mid-interview answers that CONTAIN a completion phrase but are not completion intent.
+// #39: deterministic completion in run() is the explicit OVERRIDE only — exact-match "generate it" (with the
+// #38/#40 essential-message normalization). Everything else — including whole-message affirmations — is
+// LLM-judged via judgeCompletion (see completion-judgment tests), because "that's all" answering a
+// sub-question vs. ending the design is a semantic call a regex cannot make. The MUST-NOT cases lock the
+// override from ever widening back; the FLIPPED cases (formerly deterministic completers under the #40
+// anchor-fix) are this increment's red-then-green anchor.
+describe('ConversationStateMachine — deterministic completion is the explicit override only (#39)', () => {
+  // Natural mid-interview answers that CONTAIN a completion-ish phrase but are not completion intent.
   const MUST_NOT_COMPLETE = [
     'three sounds good',
     'ok sounds good',
@@ -167,11 +168,20 @@ describe('ConversationStateMachine — completion is a whole-message signal, not
     });
   }
 
-  // Whole-message completion signals still terminate (incl. a punctuation case, to lock the normalization).
-  const MUST_COMPLETE = ['generate it', "that's all", 'looks good', "I'm done", 'Generate it!'];
-  for (const content of MUST_COMPLETE) {
-    it(`completes on a whole-message signal: ${JSON.stringify(content)}`, () => {
+  // The explicit override still terminates (incl. the punctuation case locking the normalization).
+  const OVERRIDE_COMPLETES = ['generate it', 'Generate it!'];
+  for (const content of OVERRIDE_COMPLETES) {
+    it(`completes on the explicit override: ${JSON.stringify(content)}`, () => {
       expect(sm.run({ turns: [{ role: 'user', content }] }).terminated).toBe(true);
+    });
+  }
+
+  // FLIPPED from the #40 anchor-fix: these whole-message affirmations are no longer DETERMINISTIC
+  // completions — their completion semantics moved to the LLM judgment (env-gated real-model tests).
+  const NO_LONGER_DETERMINISTIC = ["that's all", 'looks good', "I'm done"];
+  for (const content of NO_LONGER_DETERMINISTIC) {
+    it(`no longer deterministically completes (LLM-judged instead): ${JSON.stringify(content)}`, () => {
+      expect(sm.run({ turns: [{ role: 'user', content }] }).terminated).toBe(false);
     });
   }
 });

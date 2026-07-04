@@ -1,6 +1,67 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-04 — M6 #39: LLM-based completion + sufficiency detection (replaces the keyword regex); PR open
+- **What landed (branch `feat/m6-llm-completion`, off main `9bea4ce`).** Completion detection is now an LLM
+  judgment, not phrase matching. Evidence that forced this: the #40 anchor-fix hit its ceiling on the FIRST
+  natural conversation after merging — "That works." answering a screen-size question is a whole-message match
+  for a listed phrase and terminated mid-scope (identical strings, opposite intent — semantic by
+  construction); and the robot-arm run (#39) showed the SUFFICIENCY gap (2 exchanges → near-empty artifact —
+  a regex detects phrases, not adequacy). This is the seam the state-machine header always anticipated
+  ("M1 stand-in for LLM-driven classification").
+- **The judgment (#39, per user turn):** `ConversationStateMachine.judgeCompletion(transcript)` — constructor
+  injection of the shared `LlmClient` (optional param, mirroring `LlmConversationModule`; zero-arg
+  constructions still compile, ripple = `interview.ts` only). ONE small `extractStructured` call against the
+  new internal `CompletionJudgment` schema: `{done, sufficient, missing?}` — done = user signaled finished
+  (an affirmation answering the assistant's last question is NOT a finish signal), sufficient = MCU +
+  peripherals-with-interfaces + power pinned, missing = brief gap list. Result defensively narrowed
+  (`isCompletionJudgment`); completion requires done AND sufficient.
+- **Schema placement (layering):** `src/shared/models/completion-judgment.ts` (NEW) — shared/llm registers it
+  in `SCHEMA_BY_NAME` and must not reach up into modules/. Same anti-drift referential-identity lock as
+  Requirements (mirror `.toBe()` test added). **INTERNAL to the judgment call — NOT part of the Requirements
+  contract, NOT wired into validate.ts's ajv.** `requirements.ts` untouched.
+- **Deterministic overrides are ABSOLUTE:** `/done` (CLI, intercepted before the transcript — zero LLM by
+  construction, untouched) and exact-match **"generate it"** — the ONLY regex that remains
+  (`COMPLETION_OVERRIDE_RE = /^generate it$/i`, the #40 essential-message normalization retained so
+  "Generate it!" still works). The override bypasses the LLM inside judgeCompletion (spy call-count-0
+  asserted) and wins even over a sufficiency objection. **Failure behavior:** ANY judgment error/malformed
+  result → `{done:false, sufficient:false}` → interview continues — an LLM outage can never falsely complete
+  NOR strand (both escape hatches stay live). No-client construction degrades to deterministic-only.
+- **Sufficiency prompt-back (resolves #38's no-confirmation fault for the insufficient case):**
+  `done && !sufficient` → the interview does NOT terminate; `buildInterviewerPrompt(transcript, missing?)`
+  threads the gap summary as a one-turn instruction ("acknowledge they want to wrap up, ask ONE short
+  question about the most important missing item"; byte-identical without `missing` — locked).
+  **One prompt-back per interview** (`resolveCompletionAction`, a pure tested helper): missing summarizes ALL
+  gaps at once; a REPEATED done after the prompt-back is respected unconditionally — no nag loop.
+- **COMPLETION_RE disposition:** the 13-phrase list is REMOVED. Behavior change (stated): whole-message
+  "that's all" / "looks good" / "I'm done" no longer complete instantly — LLM-judged in context; only
+  "generate it" and /done are instant. **#40 table repurposed, coverage kept:** the 9 MUST-NOT phrases stay as
+  deterministic run() locks (the override can never widen back) AND reappear as env-gated real-model NOT-done
+  judgments; the that's-all/looks-good/I'm-done **flip to terminated:false was the red-then-green anchor**
+  (RED before the regex shrink, GREEN after); 3 structural tests intent-preserved AGAIN (completion turns →
+  "generate it"; staged red captured — they went RED on the source change exactly as in #40).
+- **Tests:** NEW `tests/completion-judgment.test.ts` (deterministic mechanism: action-rule matrix, override
+  zero-LLM, passthrough, failure/malformed → not-done, no-client, prompt contents) + NEW
+  `tests/completion-judgment.integration.test.ts` (env-gated real-model: E1 "That works." → NOT done; E2 the
+  9 repurposed phrases → NOT done; E3 complete interview + "that's all, generate it" — the comma form
+  deliberately exercises the LLM path, not the override → done AND sufficient; E4 robot-arm + "I'm done" →
+  done, NOT sufficient, missing names power/MCU). `interviewer.test.ts` +2 (prompt-back threading;
+  byte-identical back-compat). `anthropic-llm-client.test.ts` +1 (mirror anti-drift).
+- **Cost/latency (stated):** one small structured call per ordinary user turn (~1s, fractions of a cent on
+  Haiku 4.5; transcript + ~150-word rubric in, ~30 tokens out); same client/env config (`ANTHROPIC_MODEL`).
+  Attended single-operator posture (ADR-0015). Override paths cost nothing.
+- **Scope fences held:** NEED detection stays the M1 keyword stand-in (out of #39's scope);
+  `interviewer-prompt.ts` untouched (its "type exactly: generate it / /done" line stays accurate);
+  `requirements.ts`, `validate.ts`, checks, recommender, `evals/` untouched (eval isolation re-verified:
+  src/evals imports only shared/models).
+- **Gate (run, not assumed, in-container):** `npm ci` → lint → typecheck → test **276 passed | 17 skipped
+  (38 files)** → full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** (byte-identical). Env-gated
+  skips **5 → 17** (+12 judgment cases; CI hermetic).
+- **Closure:** PR closes **#39 ONLY** (operator decision). #38: commented that the LLM judgment supersedes
+  the regex and resolves the phrase-conflation fault; the operator closes #38 manually after live validation —
+  a done+sufficient judgment still terminates without confirmation, a design decision to validate by
+  conversing.
+
 ## 2026-07-04 — M6 completion-regex anchor-fix (interim mitigation for #38): substring → whole-message; PR open
 - **What landed (branch `feat/m6-completion-anchor-fix`, off main `a4b3491`).** Fixes the #38 premature
   completion where the interview terminated on a mid-interview affirmation. Root: `COMPLETION_RE` was applied

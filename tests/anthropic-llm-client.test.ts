@@ -13,6 +13,7 @@ import {
 } from '../src/shared/llm/anthropic-llm-client';
 import {
   requirementsSchema,
+  completionJudgmentSchema,
   applyRequirementsDefaults,
   validateRequirements,
   type Requirements,
@@ -30,6 +31,13 @@ describe('AnthropicLlmClient — schema resolution (anti-drift; network-free)', 
 
   it('throws on an unregistered schema name (never a guessed/empty schema)', () => {
     expect(() => resolveSchema('NotARealSchema')).toThrow(/no schema registered/);
+  });
+
+  // #39: the same anti-drift lock for the completion-judgment schema — the forced-tool input_schema IS the
+  // single-source object judgeCompletion narrows against.
+  it('resolves "CompletionJudgment" to the single-source schema object — referential identity (#39)', () => {
+    expect(resolveSchema('CompletionJudgment')).toBe(completionJudgmentSchema);
+    expect(SCHEMA_BY_NAME.CompletionJudgment).toBe(completionJudgmentSchema);
   });
 });
 

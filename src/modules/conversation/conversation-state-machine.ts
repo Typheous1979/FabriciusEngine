@@ -3,11 +3,18 @@
 // calls when a need is expressed, and detects termination — all as a pure function of a frozen
 // transcript (ADR-0005), so it is asserted structurally by equality/containment, never by a judge.
 //
-// M1 scope: the signal detectors (need / completion) are deterministic keyword matchers — the M1
-// stand-in for LLM-driven classification. M3 replaces the DETECTORS with the LLM while keeping this
-// state/transition/termination/tool-call CONTRACT stable. No recommendation-quality logic lives here.
+// Detector status: NEED detection remains the M1 keyword stand-in (out of #39's scope). COMPLETION detection
+// is now the LLM judgment (#39): judgeCompletion below makes one small structured call per user turn — done
+// (finish signaled) + sufficient (adequate to design from) + missing — replacing the keyword phrase list a
+// regex could never make semantic ("that works" answering a sub-question vs. ending the design are identical
+// strings). run() stays PURE (no LLM) and keeps the state/transition/termination/tool-call CONTRACT; its
+// completion check is only the deterministic OVERRIDE (exact "generate it"), which also bypasses the LLM in
+// judgeCompletion and survives an LLM outage. No recommendation-quality logic lives here.
 
 import type { Transcript, TranscriptTurn } from './conversation-module';
+import type { LlmClient } from '../../shared/llm/llm-client';
+import { isCompletionJudgment, type CompletionJudgment } from '../../shared/models';
+import { buildCompletionJudgmentPrompt } from './completion-judgment';
 
 export type ConversationState = 'gathering' | 'ready' | 'complete';
 
@@ -28,7 +35,7 @@ export interface ConversationTrace {
   states: ConversationState[]; // state after each turn, in order
   toolCalls: ComponentSearchToolCall[]; // all fired, in order
   finalState: ConversationState;
-  terminated: boolean; // reached the terminal 'complete' state
+  terminated: boolean; // explicit deterministic override seen (LLM-judged completion lives in judgeCompletion)
 }
 
 // Component needs -> the search query they fire. Intentionally small for M1 (matches the fixture
@@ -45,13 +52,11 @@ const NEED_PATTERNS: { re: RegExp; query: string }[] = [
   { re: /\bdisplay\b/i, query: 'display' },
 ];
 
-// Phrases by which the operator signals the dialogue is finished (-> terminal 'complete'). ANCHORED (^…$):
-// the WHOLE / ESSENTIAL user message must BE a completion phrase, not merely CONTAIN one — otherwise a
-// mid-interview answer like "three sounds good" (substring "sounds good") would wrongly terminate (#38). The
-// 13-phrase list is deliberately UNCHANGED here; teaching the detector to tell "affirming a sub-answer" from
-// "ending the design" is a semantic judgment a regex cannot make, tracked as the LLM-based fix in #39.
-const COMPLETION_RE =
-  /^(that'?s all|that works|looks good|sounds good|go ahead|build it|ship it|generate it|finalize|all set|i'?m done|we'?re done|that'?s it)$/i;
+// #39: the ONLY remaining completion regex — the explicit deterministic OVERRIDE. The interviewer prompt
+// tells the user to "type exactly: generate it", and an explicit command must complete deterministically even
+// during an LLM outage. The former 13-phrase list is REMOVED: whether an affirmation ends the design or just
+// answers a sub-question is judged in context by judgeCompletion (the LLM), not by phrase matching.
+const COMPLETION_OVERRIDE_RE = /^generate it$/i;
 
 /** Detect component needs in a turn, returned as queries ordered by first appearance, deduped. */
 function detectNeeds(content: string): string[] {
@@ -74,15 +79,47 @@ function detectNeeds(content: string): string[] {
   return ordered;
 }
 
-function isCompletionSignal(content: string): boolean {
-  // #38 anchor-fix: reduce the turn to its ESSENTIAL message — trim surrounding whitespace and punctuation
-  // (so "that's all!" / "generate it." still complete) — then require the anchored COMPLETION_RE to match the
-  // WHOLE string. Only LEADING/TRAILING punctuation is stripped; internal apostrophes ("i'm done") are kept.
+function isCompletionOverride(content: string): boolean {
+  // The #38/#40 essential-message normalization is retained: trim surrounding whitespace and punctuation
+  // (so "Generate it!" / "generate it." still override) then require the anchored full-string match. Only
+  // LEADING/TRAILING punctuation is stripped.
   const essential = content.trim().replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '');
-  return COMPLETION_RE.test(essential);
+  return COMPLETION_OVERRIDE_RE.test(essential);
 }
 
 export class ConversationStateMachine {
+  /** The client powering judgeCompletion (#39), injected like LlmConversationModule's. OPTIONAL: without it,
+   *  run() is unaffected and judgeCompletion degrades to deterministic-only (override or not-done). */
+  constructor(private readonly llm?: LlmClient) {}
+
+  /**
+   * The per-turn completion + sufficiency judgment (#39). Precedence:
+   *  1. The final user turn matches the deterministic override (exact "generate it") ->
+   *     {done, sufficient} with NO LLM call — the explicit command is absolute, even during an LLM outage.
+   *  2. No client -> {done:false, sufficient:false} (deterministic-only; never falsely completes).
+   *  3. One small structured judgment call, defensively narrowed.
+   *  4. ANY error or malformed result -> {done:false, sufficient:false} — a judgment failure must never
+   *     terminate, strand, or crash the interview (the /done + "generate it" escape hatches stay live).
+   */
+  async judgeCompletion(transcript: Transcript): Promise<CompletionJudgment> {
+    const last = transcript.turns[transcript.turns.length - 1];
+    if (last !== undefined && last.role === 'user' && isCompletionOverride(last.content)) {
+      return { done: true, sufficient: true };
+    }
+    if (!this.llm) {
+      return { done: false, sufficient: false };
+    }
+    try {
+      const raw: unknown = await this.llm.extractStructured<unknown>(
+        buildCompletionJudgmentPrompt(transcript),
+        'CompletionJudgment',
+      );
+      return isCompletionJudgment(raw) ? raw : { done: false, sufficient: false };
+    } catch {
+      return { done: false, sufficient: false };
+    }
+  }
+
   /** Run the deterministic state machine over a frozen transcript. Pure: no LLM, no network. */
   run(transcript: Transcript): ConversationTrace {
     let state: ConversationState = 'gathering';
@@ -100,7 +137,7 @@ export class ConversationStateMachine {
         if (toolCalls.length > 0 && state === 'gathering') {
           state = 'ready';
         }
-        if (isCompletionSignal(turn.content)) {
+        if (isCompletionOverride(turn.content)) {
           state = 'complete';
         }
       }

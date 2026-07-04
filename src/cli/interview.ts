@@ -16,6 +16,7 @@ import { stdin as input, stdout as output } from 'node:process';
 import { AnthropicLlmClient } from '../shared/llm/anthropic-llm-client';
 import { LlmConversationModule, type Transcript } from '../modules/conversation/conversation-module';
 import { ConversationStateMachine } from '../modules/conversation/conversation-state-machine';
+import { resolveCompletionAction } from '../modules/conversation/completion-judgment';
 import { Interviewer } from '../modules/conversation/interviewer';
 import { TrivialRecommender } from '../modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../modules/search/fixture-provider';
@@ -30,7 +31,7 @@ async function main(): Promise<void> {
   const interviewer = new Interviewer(client); // shares the one client (one key read, one SDK instance)
   const recommender = new TrivialRecommender();
   const provider = new FixtureComponentSearchProvider();
-  const stateMachine = new ConversationStateMachine();
+  const stateMachine = new ConversationStateMachine(client); // #39: the same shared client powers judgeCompletion
   const rl = createInterface({ input, output });
   const transcript: Transcript = { turns: [] };
 
@@ -38,6 +39,10 @@ async function main(): Promise<void> {
   const opening = await interviewer.nextTurn(transcript);
   transcript.turns.push({ role: 'assistant', content: opening });
   console.log(`assistant: ${opening}\n`);
+
+  // #39: one prompt-back per interview — when the user signals done but the conversation isn't sufficient,
+  // the interviewer asks about the biggest gap ONCE; a repeated done signal after that is respected.
+  let promptedBack = false;
 
   for (;;) {
     const line = (await rl.question('you: ')).trim();
@@ -49,13 +54,24 @@ async function main(): Promise<void> {
       continue; // re-prompt on an empty line
     }
     if (line === '/done') {
-      break; // explicit completion override (not added to the transcript)
+      break; // explicit completion override (not added to the transcript; never reaches the state machine)
     }
     transcript.turns.push({ role: 'user', content: line });
-    if (stateMachine.run(transcript).terminated) {
-      break; // COMPLETION_RE matched on this user turn (e.g. "generate it")
+    // #39: the per-turn completion + sufficiency judgment. Exact "generate it" completes deterministically
+    // inside judgeCompletion (no LLM call); a judgment failure returns not-done (the interview continues —
+    // never falsely completed, never stranded: /done and "generate it" stay live).
+    const judgment = await stateMachine.judgeCompletion(transcript);
+    const action = resolveCompletionAction(judgment, promptedBack);
+    if (action === 'terminate') {
+      break;
     }
-    const reply = await interviewer.nextTurn(transcript);
+    if (action === 'prompt-back') {
+      promptedBack = true;
+    }
+    const reply = await interviewer.nextTurn(
+      transcript,
+      action === 'prompt-back' ? judgment.missing : undefined,
+    );
     transcript.turns.push({ role: 'assistant', content: reply });
     console.log(`\nassistant: ${reply}\n`);
   }

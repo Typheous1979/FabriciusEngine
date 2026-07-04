@@ -1,0 +1,39 @@
+// Completion-judgment plumbing (#39) — the prompt that asks the model to JUDGE the interview state (done +
+// sufficient + what's missing), and the pure action rule the CLI loop applies to the result. The judgment
+// call itself lives on ConversationStateMachine.judgeCompletion (constructor-injected LlmClient, mirroring
+// LlmConversationModule); the result type/schema live in shared/models/completion-judgment (layering:
+// shared/llm registers the schema). Kept in its own small file so the judgment prompt can be iterated like
+// interviewer-prompt.ts without touching the state machine.
+
+import type { Transcript } from './conversation-module';
+import type { CompletionJudgment } from '../../shared/models';
+
+/**
+ * The per-turn judgment prompt: a short rubric + the role-labeled transcript (the buildExtractionPrompt body
+ * format). Deliberately SMALL — this is a classification, not a second interviewer.
+ */
+export function buildCompletionJudgmentPrompt(transcript: Transcript): string {
+  const body = transcript.turns.map((t) => `${t.role}: ${t.content}`).join('\n');
+  return `Judge the state of this hobbyist electronics design interview. You are NOT the interviewer — return only the judgment.
+
+- done: has the user signaled they are finished describing the project and want the parts list generated? An affirmation that merely answers the assistant's most recent question ("that works", "sounds good", "three sounds good") is NOT a finish signal — judge the final user message in the context of what it replies to.
+- sufficient: does the conversation pin down enough to design from — a microcontroller (chosen, or explicitly left to us to pick), each sensor/peripheral WITH how it connects, and how the project is powered?
+- missing: when not sufficient, a brief plain-language list of what is still missing.
+
+Conversation:
+${body}`;
+}
+
+export type CompletionAction = 'continue' | 'prompt-back' | 'terminate';
+
+/**
+ * The pure rule the CLI loop applies to a judgment — ONE prompt-back per interview: `missing` summarizes ALL
+ * gaps at once, so a single prompt-back covers them collectively, and a REPEATED done signal after it is
+ * respected unconditionally (no nag loop). Deterministic overrides (/done, exact "generate it") never reach
+ * this rule — they terminate upstream.
+ */
+export function resolveCompletionAction(j: CompletionJudgment, promptedBack: boolean): CompletionAction {
+  if (!j.done) return 'continue';
+  if (j.sufficient) return 'terminate';
+  return promptedBack ? 'terminate' : 'prompt-back';
+}
