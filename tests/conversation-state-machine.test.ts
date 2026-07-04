@@ -19,7 +19,9 @@ describe('ConversationStateMachine — transitions', () => {
         { role: 'user', content: 'A temperature logger.' },
         { role: 'assistant', content: 'Nice, on which MCU?' },
         { role: 'user', content: 'An ESP32, and add a status LED.' },
-        { role: 'user', content: "That's all, build it." },
+        // #38: whole-message completion signal (was "That's all, build it." — a multi-phrase form the
+        // anchor-fix no longer treats as completion; the state walk it drives is unchanged).
+        { role: 'user', content: "That's all." },
       ],
     };
     const trace = sm.run(transcript);
@@ -45,8 +47,10 @@ describe('ConversationStateMachine — transitions', () => {
 
 describe('ConversationStateMachine — termination', () => {
   it('terminates only on a completion signal (positive)', () => {
+    // #38: a WHOLE-MESSAGE completion signal terminates (was the longer "Build a temperature logger, that
+    // works, go ahead." — which only completed via substring matching, the bug this fix removes).
     const trace = sm.run({
-      turns: [{ role: 'user', content: 'Build a temperature logger, that works, go ahead.' }],
+      turns: [{ role: 'user', content: 'Go ahead.' }],
     });
     expect(trace.terminated).toBe(true);
     expect(trace.finalState).toBe('complete');
@@ -64,13 +68,18 @@ describe('ConversationStateMachine — termination', () => {
   });
 
   it('treats complete as an absorbing state — no transitions or tool calls after termination', () => {
+    // #38: a whole-message completion turn can no longer ALSO carry a need keyword (the old single turn
+    // "Build a temperature logger, that works, go ahead." both fired 'temperature' AND completed only via
+    // substring). Split so the need fires first, THEN a whole-message completion — preserving the absorbing
+    // proof (the post-completion LED need is ignored) and the toolCalls === [temperature] assertion.
     const trace = sm.run({
       turns: [
-        { role: 'user', content: 'Build a temperature logger, that works, go ahead.' },
+        { role: 'user', content: 'A temperature logger.' }, // fires temperature; gathering -> ready
+        { role: 'user', content: 'Go ahead.' }, // whole-message completion -> complete
         { role: 'user', content: 'Actually add an LED.' }, // after completion: ignored
       ],
     });
-    expect(trace.states).toEqual(['complete', 'complete']);
+    expect(trace.states).toEqual(['ready', 'complete', 'complete']);
     // The LED need on the post-completion turn must NOT fire a tool call.
     expect(trace.toolCalls).toEqual([{ kind: 'component-search', query: 'temperature' }]);
   });
@@ -132,4 +141,37 @@ describe('ConversationStateMachine — tool-call firing', () => {
     expect(trace.toolCalls).toEqual([{ kind: 'component-search', query: 'temperature' }]);
     expect(trace.steps[1].toolCalls).toEqual([]);
   });
+});
+
+// #38 anchor-fix: completion fires only when a completion phrase is the user's WHOLE / ESSENTIAL message,
+// not when it appears as a SUBSTRING of a longer mid-interview answer. This is the INTERIM MITIGATION — the
+// remaining #38 faults (the phrase set conflates topic-level affirmation with completion intent; no
+// confirmation gate) are resolved by the LLM-based fix in #39; #38 stays open. The MUST-NOT cases are the
+// red-then-green: they terminate via substring BEFORE the anchor change and do not after.
+describe('ConversationStateMachine — completion is a whole-message signal, not a substring (#38)', () => {
+  // Natural mid-interview answers that CONTAIN a completion phrase but are not completion intent.
+  const MUST_NOT_COMPLETE = [
+    'three sounds good',
+    'ok sounds good',
+    'yeah that works for me',
+    'go ahead and add a second sensor',
+    "let's build it around an ESP32",
+    "yes, that's it — the DS18B20",
+    "that's all the sensors for now",
+    "I'm done with the sensors, what about power?",
+    'the power side is all set',
+  ];
+  for (const content of MUST_NOT_COMPLETE) {
+    it(`does NOT complete on a mid-interview answer: ${JSON.stringify(content)}`, () => {
+      expect(sm.run({ turns: [{ role: 'user', content }] }).terminated).toBe(false);
+    });
+  }
+
+  // Whole-message completion signals still terminate (incl. a punctuation case, to lock the normalization).
+  const MUST_COMPLETE = ['generate it', "that's all", 'looks good', "I'm done", 'Generate it!'];
+  for (const content of MUST_COMPLETE) {
+    it(`completes on a whole-message signal: ${JSON.stringify(content)}`, () => {
+      expect(sm.run({ turns: [{ role: 'user', content }] }).terminated).toBe(true);
+    });
+  }
 });

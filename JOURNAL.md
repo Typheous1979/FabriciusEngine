@@ -1,6 +1,46 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-04 — M6 completion-regex anchor-fix (interim mitigation for #38): substring → whole-message; PR open
+- **What landed (branch `feat/m6-completion-anchor-fix`, off main `a4b3491`).** Fixes the #38 premature
+  completion where the interview terminated on a mid-interview affirmation. Root: `COMPLETION_RE` was applied
+  **unanchored** (`COMPLETION_RE.test(content)` against the whole turn, `\b(…)\b` wrapping only the
+  alternation), so any of the 13 phrases matching as a **SUBSTRING** of a longer answer terminated —
+  `"three sounds good"` matched `"sounds good"`.
+- **The fix (`conversation-state-machine.ts`), narrow and minimal — changes ONLY how the match is applied:**
+  `COMPLETION_RE` re-anchored `/\b(…)\b/i` → `/^(…)$/i` (the **13-phrase list is byte-identical**);
+  `isCompletionSignal` now reduces the turn to its essential message — `content.trim().replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '')` (strip **surrounding** whitespace + punctuation so `"that's all!"` / `"generate it."` still complete; **internal** apostrophes in `"i'm done"` untouched) — then requires the anchored regex to match the WHOLE string.
+- **Scope discipline (held):** did NOT make the regex "smart" about intent, did NOT prune/redesign the phrase
+  list, did NOT add a confirmation gate or touch the state-machine structure. `src/cli/interview.ts`
+  **untouched** — the explicit `/done` override (`:51-53`, intercepted before the transcript) survives; it is
+  not exercisable via `ConversationStateMachine.run()`, confirmed by leaving the file unchanged (diff empty).
+- **Tests (`tests/conversation-state-machine.test.ts`), staged red-then-green:**
+  - New table `— completion is a whole-message signal, not a substring (#38)`: **9 MUST-NOT** mid-interview
+    answers (`"three sounds good"`, `"ok sounds good"`, `"yeah that works for me"`,
+    `"go ahead and add a second sensor"`, `"let's build it around an ESP32"`, `"yes, that's it — the DS18B20"`,
+    `"that's all the sensors for now"`, `"I'm done with the sensors, what about power?"`,
+    `"the power side is all set"`) → `terminated === false`; **5 MUST-complete** whole-message signals
+    (`"generate it"`, `"that's all"`, `"looks good"`, `"I'm done"`, and a punctuation case `"Generate it!"`
+    locking the normalization) → `terminated === true`.
+  - **3 intent-preserving updates** to existing tests that ENCODED the substring behavior (they only passed
+    because of the bug): (1) the state-walk's final turn `"That's all, build it."` → `"That's all."` (state
+    sequence unchanged); (2) the positive-termination turn `"Build a temperature logger, that works, go
+    ahead."` → `"Go ahead."`; (3) the absorbing-state test SPLIT into a need turn (`"A temperature logger."`)
+    then a whole-message completion (`"Go ahead."`) — because a whole-message completion turn can no longer
+    also carry a need keyword — preserving both the absorbing proof and `toolCalls === [temperature]`
+    (`states` now `['ready','complete','complete']`).
+  - **Captured staging:** add table → 9 MUST-NOT RED (substring still active); apply source fix → 9 MUST-NOT
+    GREEN, the 3 substring-encoding existing tests RED (the proof they encoded the bug); apply the 3
+    intent-preserving updates → full file 23/23 GREEN.
+- **Change surface (verified):** `conversation-state-machine.ts` (anchor + normalize) + `conversation-state-machine.test.ts` (table + 3 updates). **`interview.ts`, `requirements.ts`, checks, recommender, and `evals/` all untouched.**
+- **Gate (run, not assumed, in-container):** `npm ci` → lint → typecheck → test **258 passed | 5 skipped
+  (36 files)** → full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** (completion detection is NOT on
+  the eval path — the state machine is never invoked by the eval runner). Deterministic passes 244→258 (+14).
+- **This is the INTERIM MITIGATION — #38 STAYS OPEN.** The two remaining #38 faults (the phrase set conflates
+  topic-level affirmation with completion intent; no confirmation gate) are NOT fixed by anchoring — they need
+  the semantic judgment only a model can make, tracked as the LLM-based completion + sufficiency detection in
+  **#39** (which supersedes the keyword regex). Cross-linked on #38.
+
 ## 2026-07-04 — M6 interviewer + extraction rail-awareness (part of #22): input-vs-logic voltage (Option 1, no schema change); PR open
 - **What landed (branch `feat/m6-interviewer-rail-awareness`, off main `65d2044`).** Teaches the two
   conversation surfaces the INPUT-vs-LOGIC voltage distinction so a real conversation stops flattening

@@ -45,9 +45,13 @@ const NEED_PATTERNS: { re: RegExp; query: string }[] = [
   { re: /\bdisplay\b/i, query: 'display' },
 ];
 
-// Phrases by which the operator signals the dialogue is finished (-> terminal 'complete').
+// Phrases by which the operator signals the dialogue is finished (-> terminal 'complete'). ANCHORED (^…$):
+// the WHOLE / ESSENTIAL user message must BE a completion phrase, not merely CONTAIN one — otherwise a
+// mid-interview answer like "three sounds good" (substring "sounds good") would wrongly terminate (#38). The
+// 13-phrase list is deliberately UNCHANGED here; teaching the detector to tell "affirming a sub-answer" from
+// "ending the design" is a semantic judgment a regex cannot make, tracked as the LLM-based fix in #39.
 const COMPLETION_RE =
-  /\b(that'?s all|that works|looks good|sounds good|go ahead|build it|ship it|generate it|finalize|all set|i'?m done|we'?re done|that'?s it)\b/i;
+  /^(that'?s all|that works|looks good|sounds good|go ahead|build it|ship it|generate it|finalize|all set|i'?m done|we'?re done|that'?s it)$/i;
 
 /** Detect component needs in a turn, returned as queries ordered by first appearance, deduped. */
 function detectNeeds(content: string): string[] {
@@ -71,7 +75,11 @@ function detectNeeds(content: string): string[] {
 }
 
 function isCompletionSignal(content: string): boolean {
-  return COMPLETION_RE.test(content);
+  // #38 anchor-fix: reduce the turn to its ESSENTIAL message — trim surrounding whitespace and punctuation
+  // (so "that's all!" / "generate it." still complete) — then require the anchored COMPLETION_RE to match the
+  // WHOLE string. Only LEADING/TRAILING punctuation is stripped; internal apostrophes ("i'm done") are kept.
+  const essential = content.trim().replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '');
+  return COMPLETION_RE.test(essential);
 }
 
 export class ConversationStateMachine {
