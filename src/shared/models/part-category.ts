@@ -26,6 +26,12 @@ export const PART_CATEGORIES = [
   'addressable-led-strip',
   'relay',
   'pushbutton',
+  // #42 Part 1: deliberately FIXTURELESS part-class categories (the strip pattern) — see the
+  // FUNCTION_ALLOWED_CATEGORIES entries below for why.
+  'potentiometer',
+  'rotary-encoder',
+  'speaker',
+  'audio-amplifier',
 ] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
 
@@ -64,6 +70,16 @@ export const FUNCTION_ALLOWED_CATEGORIES: Partial<Record<FunctionTag, PartCatego
   'addressable-led-strip': ['addressable-led-strip'],
   relay: ['relay'],
   button: ['pushbutton'],
+  // #42 Part 1: part-classes live testing showed degrade SILENTLY without a tag (pots captured only as
+  // io.analogIn and vanished — io-only requirements bypass both omission walks; encoder -> button,
+  // speaker -> buzzer, PAM8302 amp -> nothing). Mapped but deliberately FIXTURELESS like the strip above:
+  // a request resolves to the honest "no part available in its category" coverage line PLUS a job-fitness
+  // violation (dual surfacing) — never a substitute, never only a number. Real parts/templates come later
+  // (pots/encoders need pin modeling the netlist lacks; speaker/amp are #22-gated power consumers).
+  potentiometer: ['potentiometer'],
+  'rotary-encoder': ['rotary-encoder'],
+  speaker: ['speaker'],
+  'audio-amplifier': ['audio-amplifier'],
 };
 
 /** Controlled category for a Part via exact lookup, or undefined if its category is unmapped. */

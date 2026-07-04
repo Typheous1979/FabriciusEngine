@@ -91,3 +91,57 @@ describe('LlmConversationModule.extract — real-model rail-awareness (env-gated
     30000,
   );
 });
+
+// #42 Part 1 (Surface 2 behavioral proof): a requested part-class must surface as its function TAG —
+// never only as an io count (the pots vanished as io.analogIn:3, the robot-arm run) and never as a
+// nearest-tag mislabel (encoder->button, speaker->buzzer — the Warhammer run). The frozen-transcript
+// shapes mirror the live runs that exposed each degradation.
+describe('LlmConversationModule.extract — part-class tags (#42 Part 1; env-gated; SKIPPED without ANTHROPIC_API_KEY)', () => {
+  it.skipIf(!HAS_KEY)(
+    'E4: three pots for joint feedback extract the potentiometer TAG (not just io.analogIn)',
+    async () => {
+      const transcript: Transcript = {
+        turns: [
+          { role: 'user', content: 'A robot arm on an ESP32 with four servos, powered from a 12V supply with a 5V regulator.' },
+          { role: 'assistant', content: 'Got it. How will you sense each joint position?' },
+          { role: 'user', content: 'Three potentiometers, one per joint, for position feedback.' },
+          { role: 'assistant', content: 'Understood — three pots on analog inputs for joint feedback.' },
+        ],
+      };
+      const req = await new LlmConversationModule(new AnthropicLlmClient()).extract(transcript);
+      expect(req.functions).toContain('potentiometer');
+    },
+    30000,
+  );
+
+  it.skipIf(!HAS_KEY)(
+    'E5: a rotary encoder for setting the time extracts rotary-encoder (not the button mislabel)',
+    async () => {
+      const transcript: Transcript = {
+        turns: [
+          { role: 'user', content: 'An ESP32 desk clock with an OLED. I want to set the time by turning a rotary encoder that also has a push function.' },
+          { role: 'assistant', content: 'Nice — a rotary encoder for menu navigation and setting the time.' },
+        ],
+      };
+      const req = await new LlmConversationModule(new AnthropicLlmClient()).extract(transcript);
+      expect(req.functions).toContain('rotary-encoder');
+    },
+    30000,
+  );
+
+  it.skipIf(!HAS_KEY)(
+    'E6: a speaker through a PAM8302 amp extracts speaker AND audio-amplifier (not the buzzer mislabel)',
+    async () => {
+      const transcript: Transcript = {
+        turns: [
+          { role: 'user', content: 'An ESP32 sound machine: it plays chimes through a small speaker driven by a PAM8302 amplifier, USB powered.' },
+          { role: 'assistant', content: 'Got it — audio out through a PAM8302 class-D amp into a speaker.' },
+        ],
+      };
+      const req = await new LlmConversationModule(new AnthropicLlmClient()).extract(transcript);
+      expect(req.functions).toContain('speaker');
+      expect(req.functions).toContain('audio-amplifier');
+    },
+    30000,
+  );
+});

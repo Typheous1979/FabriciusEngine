@@ -89,3 +89,20 @@ describe('buildExtractionPrompt — power/voltage guidance (#22)', () => {
     expect(prompt).toContain('log temperature with an ESP32 over wifi, USB powered');
   });
 });
+
+// #42 Part 1 (Surface 2): the extraction prompt must carry the parts/function-tag rules so a requested
+// part is never captured ONLY as an io count — io-only requirements bypass omission detection (the #42
+// blind spot). This is the deterministic anchor for our code's contribution; the model's actual tagging
+// behavior is proven by the env-gated tests in conversation-extraction.integration.test.ts.
+describe('buildExtractionPrompt — parts/function-tag guidance (#42 Part 1)', () => {
+  it('includes the part-representation rules and still carries the #22 power block + transcript body', () => {
+    const prompt = buildExtractionPrompt(transcript);
+    expect(prompt).toContain('MUST appear in functions[]');
+    expect(prompt).toContain('NEVER substitute');
+    expect(prompt).toContain('record the exact part in notes');
+    // the #22 power guidance coexists (this block is additive)
+    expect(prompt).toMatch(/logic voltage/i);
+    // Regression guard: the transcript body is still threaded into the prompt.
+    expect(prompt).toContain('log temperature with an ESP32 over wifi, USB powered');
+  });
+});

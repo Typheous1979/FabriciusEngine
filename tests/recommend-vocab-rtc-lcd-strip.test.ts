@@ -100,3 +100,47 @@ describe('schema — the extraction enum accepts the new tags and stays closed',
     expect(validateRequirements(bad).valid).toBe(false);
   });
 });
+
+// #42 Part 1 (M6). Live testing showed part-classes with NO function tag silently degrade: three pots
+// became io.analogIn:3 + notes and VANISHED (io-only requirements bypass both omission walks — the #42
+// blind spot); an encoder degraded to `button`, a speaker to `buzzer`, a PAM8302 amp to nothing (the
+// Warhammer run). These lock the fix's first line: the part-classes exist as TAGS — fixtureless, the
+// strip pattern above — so a request flows through the EXISTING omission guarantee: the empty-category
+// coverage line AND a job-fitness violation (dual surfacing, per current design; the #35 walk-asymmetry
+// is deliberately untouched). Part 2 of #42 (the io-consumption audit backstop) stays open.
+describe('#42 Part 1 — part-class tags surface honestly (fixtureless, the strip pattern)', () => {
+  const NEW_TAGS = ['potentiometer', 'rotary-encoder', 'speaker', 'audio-amplifier'] as const;
+
+  for (const tag of NEW_TAGS) {
+    it(`${tag}: no part in the BOM, the empty-category coverage line, and a job-fitness violation naming it`, async () => {
+      const req = applyRequirementsDefaults({
+        projectType: 'other',
+        mcu: { family: 'esp32' },
+        functions: [tag],
+      });
+      const result = await recommender.recommend(req, provider);
+
+      // fixtureless: nothing but the MCU is selected — no nearest-part substitute
+      expect(result.bom.lines.length).toBe(1);
+      expect(result.bom.lines[0].role).toBe('microcontroller');
+      // the honest in-vocabulary-but-empty-category coverage line (the strip reason, NOT the no-mapping reason)
+      expect(result.coverage).toContainEqual({
+        request: `${tag} (function)`,
+        reason: 'no part available in its category',
+      });
+      // dual surfacing: job-fitness ALSO flags it (mapped-but-partless -> violated, per current design)
+      const fitness = result.claims.find((c) => c.verifierId === 'job-fitness');
+      expect(fitness?.status).toBe('violated');
+      expect(fitness?.scope).toContain(tag);
+    });
+  }
+
+  it('schema: the extraction enum accepts all four part-class tags and stays closed', () => {
+    const ok = applyRequirementsDefaults({
+      functions: ['potentiometer', 'rotary-encoder', 'speaker', 'audio-amplifier'],
+    });
+    expect(validateRequirements(ok).valid).toBe(true);
+    const bad = { ...ok, functions: ['servo-driver'] } as unknown as Requirements;
+    expect(validateRequirements(bad).valid).toBe(false);
+  });
+});

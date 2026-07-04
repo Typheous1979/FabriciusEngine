@@ -1,6 +1,56 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-04 — M6 #42 Part 1: part-class function tags (extraction must not degrade parts to io counts); PR open
+- **Why (the #42 blind spot, robot-arm run):** three potentiometers were discussed and agreed; extraction
+  captured them ONLY as `io.analogIn:3` + notes (no tag existed) and they VANISHED — no BOM line, no coverage
+  line, job-fitness MET. Both omission walks (select()'s coverage block, `trivial-recommender.ts:212-227`,
+  and the job-fitness rule) quantify exclusively over `req.functions`; anything captured only as a count is
+  invisible. Part 2 of #42 (the io-consumption audit) is the backstop and a separate design; THIS increment
+  fixes the first line: requested parts become TAGS, which flow through the existing, working guarantee.
+- **Surface 1 — 4 new FUNCTION_TAGS, all OBSERVED degradations** (criterion: observed or clearly common —
+  breadth is #25's milestone): `potentiometer` (#42 pots → count), `rotary-encoder` (Warhammer run: encoder →
+  `button` partial substitution), `speaker` (Warhammer: speaker → `buzzer` mislabel), `audio-amplifier`
+  (Warhammer: PAM8302 → nothing). Excluded with reasons: GPS/microphone/camera/joystick (unobserved; joystick
+  decomposes to pot+button), power-supply/regulator parts (supply-side domain, #22/#24), servo-driver (never
+  discussed in a run). Each tag = enum member (`requirements.ts` — the schema `enum: [...FUNCTION_TAGS]`
+  extends at module load; `SCHEMA_BY_NAME.Requirements` identity and the anti-drift `.toBe()` hold — the #33
+  mechanism) + a deliberately FIXTURELESS PartCategory + FUNCTION_ALLOWED_CATEGORIES entry (the #33 strip
+  pattern; comments state why). NO fixtures, NO wiring templates, NO CATEGORY_TO_ENUM entries — the
+  deliverable is honest surfacing, not catalog breadth.
+- **Dual surfacing locked (per current design):** requesting a new tag yields the empty-category coverage line
+  ("no part available in its category") AND a `job-fitness: violated` claim naming it — identical to the
+  strip today. The #35 walk-asymmetry (unmapped tags: coverage reports, job-fitness skips) is deliberately
+  untouched. `FUNCTION_IO_FIELD` deliberately NOT extended (fixtureless tags never select a part; the
+  quantity path never runs — dead data until a real pot fixture lands).
+- **Surface 2 — extraction guidance** (`buildExtractionPrompt`, new block after the #22 power block): every
+  requested/agreed part MUST appear as a function tag; io counts describe PIN USAGE and never substitute for
+  representing a part; nearest tag only if the part genuinely is that kind, else the nearest honest tag +
+  the exact part in notes (mislabeled surfacing beats invisible — the true no-fit residue is Part 2's
+  territory); do not drop a tag on catalog doubt. Header comment records the #42 rationale.
+- **Tests (dual-tier):** deterministic +6 — 4 per-tag strip-pattern locks (BOM = MCU only, the coverage line,
+  the job-fitness violation naming the tag) + schema accepts-all-4/stays-closed + guidance-present (in the
+  #33 vocab test file and conversation.test.ts). Env-gated +3 — E4 pots → `potentiometer`, E5 encoder →
+  `rotary-encoder`, E6 speaker+PAM8302 → `speaker` AND `audio-amplifier` — in
+  conversation-extraction.integration.test.ts, transcript shapes mirroring the live runs; **skips 17→20**,
+  CI hermetic (no key in the gate shell; operator runs E4–E6 locally). **Staged red at BOTH levels:**
+  5×TS2322 compile errors (the FunctionTag union rejected the literals) + 6 runtime failures (schema rejected
+  the tags; coverage showed the unmapped reason, not the empty-category reason; no job-fitness claim;
+  guidance strings absent) → source change → all green.
+- **Census audit (operator correction honored):** the fixture census literal is **`toBe(12)`**
+  (`search-by-category.test.ts:78`) — the plan's "10" was stale (bumped 10→12 in #34; the line's inline
+  comment still says "8 → 10", pre-existing and untouched). No fixtures added → literal untouched, test green
+  unmodified. The `sd-storage` unmapped-tag probe stays valid (sd-storage deliberately NOT mapped).
+- **Gate (in-container, run not assumed):** `npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **282 passed |
+  20 skipped (38 files)** ✓ → full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ (existing
+  scenarios use existing tags; the validators compile the same schema objects). Fence: 6 files, +141/−0 —
+  `trivial-recommender.ts` NOT in the diff (zero recommender-core change, the #33 receipt); no `evals/`, no
+  `settings.json`, no checks/wiring/fixtures/interviewer files.
+- **Delivery:** branch `feat/m6-part-class-tags` off main `5f929f5`; PR references **#42 (partial)** + **#25**;
+  **#42 stays OPEN for Part 2 (the io-consumption audit)**. PROGRESS.md updated (standing rule). Handoff:
+  operator review + merge-commit, then live re-run of the robot-arm/Warhammer shapes (`npm run cli`); Part 2
+  design is operator-side, scoped from the 2026-07-04 recon.
+
 ## 2026-07-04 — M6 #39: LLM-based completion + sufficiency detection (replaces the keyword regex); PR open
 - **What landed (branch `feat/m6-llm-completion`, off main `9bea4ce`).** Completion detection is now an LLM
   judgment, not phrase matching. Evidence that forced this: the #40 anchor-fix hit its ceiling on the FIRST
