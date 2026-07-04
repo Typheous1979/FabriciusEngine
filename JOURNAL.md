@@ -1,6 +1,65 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-04 — M6 #35 fix: jobFitness unmapped→violated, family-aware MCU-intrinsic carve-out, coverage fold; PR open (Fixes #35)
+- **Why:** #35 — the coverage walk reports unmapped tags while jobFitness skips them by design: the scored
+  check reads "met" beside an omission line (the contradiction), and an only-unmapped design never runs the
+  rule at all. Operator decision: the oracle moves to meet the coverage surface — an unmapped requested tag
+  is a VIOLATION — except MCU-intrinsic tags, **family-aware** (operator modification to the plan: an
+  affirmative "provided by the MCU" claim must be TRUE for the selected family; atmega+wifi is genuinely
+  unfulfillable, so it is violated, not carved out — a cautious flag beats a false capability assurance;
+  the uart analogy fails because that exemption suppresses a warning, this one asserts a capability).
+- **The three edits + the fold (operator modification 2: fold the coverage side IN — shipping the residual
+  would have created a NEW contradiction the day it merged, esp32+wifi "satisfied — provided by the MCU"
+  beside "no matching part category"):**
+  1. `job-fitness.ts` quantifies over ALL requested tags: intrinsic-for-the-family → never unmet; unmapped
+     non-intrinsic → unmet unconditionally; mapped → category-presence unchanged. **SPLIT violated detail**
+     mirrors coverage's two reasons — `no part fulfills: motor-servo (no category in the catalog),
+     display-lcd (no part in its category)` — so the surfaces agree in verdict AND evidence. Satisfied
+     detail: "every requested function is covered by a selected part category or provided by the MCU
+     itself" (accurate in all worlds — the second disjunct fires only when the family actually provides
+     it). Vacuous branch: functions:[] → 'no functions requested' (direct-call only; the predicate excludes
+     it from scored runs). Header rewritten; still always-decidable, still quantifies over tags only.
+  2. `rule.ts`: `hasMappedFunction` → `hasFunction` (functions.length > 0) — the only-unmapped design RUNS
+     the rule (the asymmetry's worst case is gone). Now-unused FUNCTION_ALLOWED_CATEGORIES import removed.
+  3. `part-category.ts`: NEW **`MCU_INTRINSIC_TAGS: Partial<Record<FunctionTag, {providedBy: McuFamily[];
+     reason: string}>>`** — wifi/ble → `providedBy: ['esp32']` — plus the shared **`mcuIntrinsicReason(tag,
+     family)`** helper that BOTH walks import (single membership implementation — drift structurally
+     impossible, the #35 lesson). Family none/other falls through to violated. The former "MCU-intrinsic:
+     wifi, ble … skipped" prose (header + table note) now points at the table it formalized. Table home:
+     part-category.ts (tag-keyed vocabulary; io-consumption's MCU_INTRINSIC_IO stays field-keyed — sibling,
+     cross-referenced).
+  4. `trivial-recommender.ts` (fence deliberately amended, coverage region ONLY, zero selection logic):
+     the functions walk skips tags intrinsic FOR THE SELECTED FAMILY — nothing is missing, not an omission,
+     no coverage line. esp32+wifi: no line + satisfied check; atmega+wifi: line + violated check —
+     **the two surfaces agree in every case.**
+- **Tests (+11 deterministic; skips stay 20):** flips flagged — evals-rule-applicability `:58-59` (wifi
+  N/A → applicable AND satisfied via the carve-out, intent preserved: wifi-on-esp32 never a false defect) +
+  NEW only-unmapped applicable-and-violated; evals-job-fitness — wifi-on-esp32 stays `satisfied`
+  (intent-preserving comment/title move to the carve-out branch; green before AND after), NEW red cases:
+  motor-servo → violated '(no category in the catalog)', **atmega+wifi → violated** (the family-aware
+  negative), none+wifi → violated, display-lcd split annotation '(no part in its category)', mixed
+  [temperature, motor-servo, wifi] → unmet EXACTLY motor-servo; evals-part-category — `:85-88` title
+  updated (assertions byte-identical: wifi/ble stay UNMAPPED) + NEW disjointness invariant (carve-out ∩
+  mapped = ∅; providedBy ⊆ MCU_FAMILIES; the rule tests the carve-out first, so overlap would silently
+  shadow); recommend-vocab — 3 NEW e2e surface-agreement cases (motor-servo: line + violated; esp32+wifi:
+  NO line + satisfied; atmega+wifi: line + violated). **Staged red:** TS2305/TS2339 (missing table) + 12
+  runtime failures → the four source edits → 46/46 targeted, 312 total.
+- **Wording blast radius (grep-verified before landing):** nothing asserts the old detail strings; src/evals
+  never reads `.detail` — both wording changes are assertion- and eval-invisible.
+- **Eval safety (re-confirmed in-run):** all 9 scenarios have ≥1 mapped function → old/new predicates agree
+  → applicableRuleIds unchanged → expectRules drift check silent; zero scenarios carry unmapped or
+  intrinsic tags → every unmet set unchanged → **9/9, suiteMean 1.000, 0 violations, S/V/U byte-identical**.
+  Family-awareness changes nothing eval-side (no scenario names wifi/ble). `evals/` untouched.
+- **Gate (in-container, run not assumed):** `npm ci` ✓ → lint ✓ → typecheck ✓ → test **312 passed |
+  20 skipped (39 files)** ✓ → full eval ✓ (above). Fence: 8 files (4 src + 4 tests), +225/−44 — no evals/,
+  no settings.json, no requirements/io-consumption/wiring/fixtures/interviewer/presentation.
+- **Delivery:** branch `fix/m6-job-fitness-unmapped` off main `c822456`. **PR-body discipline (the #42
+  incident lesson): "Fixes #35" is the ONLY closing-keyword phrase; grep self-check on the body + commit
+  message before submission.** PROGRESS.md updated (standing rule). Handoff: operator review +
+  merge-commit; #35 closes on merge; live validation of the #42 Part 2a bypass (+ optionally the #35
+  surfaces) then manual #42 close.
+
 ## 2026-07-04 — M6 #42 Part 2a: the io-consumption audit, coverage-side only; PR open (reference-only)
 - **Why:** Part 1 (PR #43, merged `c936b36`) made requested part-classes into tags; this is the BACKSTOP for
   requirements that STILL arrive only as io counts — the #42 blind spot itself (both omission walks quantify

@@ -53,10 +53,20 @@ describe('applicableRuleIds — N/A rules are excluded', () => {
     expect(applicableRuleIds(ctxOf({ io: { ...zeroIo(), i2c: 1 } }))).toContain('pullup-present');
   });
 
-  it('a mapped function tag makes job-fitness applicable', () => {
+  it('any requested function makes job-fitness applicable — incl. MCU-intrinsic (#35 widening)', () => {
     expect(applicableRuleIds(ctxOf({ functions: ['temperature'] }))).toContain('job-fitness');
-    // wifi is MCU-intrinsic (no category) -> job-fitness stays N/A
-    expect(applicableRuleIds(ctxOf({ functions: ['wifi'] }))).not.toContain('job-fitness');
+    // #35 FLIP: wifi no longer makes the rule N/A — it is APPLICABLE, and satisfied via the family-aware
+    // carve-out (esp32 provides it). The old test's intent is preserved in its new form: wifi on an ESP32
+    // never yields a false defect.
+    const wifiCtx = ctxOf({ functions: ['wifi'], mcu: { family: 'esp32' } });
+    expect(applicableRuleIds(wifiCtx)).toContain('job-fitness');
+    expect(runRules(wifiCtx).find((r) => r.id === 'job-fitness')?.status).toBe('satisfied');
+  });
+
+  it('an only-unmapped design RUNS job-fitness and is violated (#35 — the worst-case skip is gone)', () => {
+    const ctx = ctxOf({ functions: ['motor-servo'], mcu: { family: 'esp32' } });
+    expect(applicableRuleIds(ctx)).toContain('job-fitness');
+    expect(runRules(ctx).find((r) => r.id === 'job-fitness')?.status).toBe('violated');
   });
 
   it('a requested constraint makes its rule applicable', () => {

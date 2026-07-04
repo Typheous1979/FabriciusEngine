@@ -4,8 +4,8 @@
 // keep their own internal edge handling; `applies` is the explicit, scoring-level gate.
 //
 // Universal rules (always apply): the well-formedness/topology checks + supply-rail. Conditional rules
-// apply only when their feature is present (an LED, an I²C bus, a mapped function tag, or a requested
-// constraint).
+// apply only when their feature is present (an LED, an I²C bus, a requested function — ANY function
+// since #35, so an only-unmapped design runs job-fitness instead of skipping it — or a constraint).
 
 import type { Check, CheckContext, CheckResult } from './types';
 import type { Constraint } from '../shared/models/requirements';
@@ -38,7 +38,6 @@ import {
   CHECK_CONSTRAINT_BUDGET,
 } from './constraint';
 import { jobFitness, CHECK_JOB_FITNESS } from './job-fitness';
-import { FUNCTION_ALLOWED_CATEGORIES } from '../shared/models/part-category';
 
 export interface Rule {
   id: string;
@@ -49,8 +48,9 @@ export interface Rule {
 const always = (): boolean => true;
 const hasLed = (ctx: CheckContext): boolean => ctx.netlist.components.some((c) => c.kind === 'led');
 const hasI2c = (ctx: CheckContext): boolean => ctx.requirements.io.i2c > 0;
-const hasMappedFunction = (ctx: CheckContext): boolean =>
-  ctx.requirements.functions.some((tag) => FUNCTION_ALLOWED_CATEGORIES[tag] !== undefined);
+// #35: ANY requested function makes job-fitness applicable (was: mapped functions only, which let an
+// only-unmapped design skip the rule entirely — the asymmetry's worst case).
+const hasFunction = (ctx: CheckContext): boolean => ctx.requirements.functions.length > 0;
 const requests =
   (kind: Constraint['kind']) =>
   (ctx: CheckContext): boolean =>
@@ -61,7 +61,7 @@ export const RULES: readonly Rule[] = [
   { id: CHECK_PARTS_RESOLVABLE, check: partsResolvable, applies: always },
   { id: CHECK_BOM_COMPLETENESS, check: bomCompleteness, applies: always },
   { id: CHECK_NETLIST_GRAPH, check: netlistGraph, applies: always },
-  { id: CHECK_JOB_FITNESS, check: jobFitness, applies: hasMappedFunction },
+  { id: CHECK_JOB_FITNESS, check: jobFitness, applies: hasFunction },
   { id: CHECK_LED_SERIES_RESISTOR, check: ledSeriesResistor, applies: hasLed },
   { id: CHECK_LED_RESISTOR_VALUE, check: ledResistorValue, applies: hasLed },
   { id: CHECK_PULLUP_PRESENT, check: pullupPresent, applies: hasI2c },
