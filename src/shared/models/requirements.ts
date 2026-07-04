@@ -33,6 +33,8 @@ export const FUNCTION_TAGS = [
   'temperature', 'humidity', 'soil-moisture', 'motion-pir', 'distance', 'light',
   'display-oled', 'display-lcd', 'display-led', 'addressable-led-strip', 'button', 'relay',
   'motor-dc', 'motor-servo', 'buzzer', 'rtc', 'sd-storage', 'wifi', 'ble',
+  // #42 Part 1: part-classes live testing showed degrade silently to io counts / nearest tags.
+  'potentiometer', 'rotary-encoder', 'speaker', 'audio-amplifier',
 ] as const;
 export type FunctionTag = (typeof FUNCTION_TAGS)[number];
 
