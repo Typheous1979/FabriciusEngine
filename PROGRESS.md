@@ -5,20 +5,22 @@ _Loop-writable working memory. Updated every run._
 was re-chartered into M4+M5 and is satisfied). **Last tag: `v0.3.0-m5`** (M5 closure, on `c461693`).
 Post-M5 work is **operator-directed per increment**: the CLI conversation interface (PRs #14–#16,
 `npm run cli`), the recommender honesty fixes (PR #17), and the **M6 milestone** — representational
-honesty: vocabulary (PR #33, merged), MCU family→part resolution (PR #34, merged), power-model
-rail-awareness — schema + checks (PR #36, merged), interviewer + extraction rail-awareness — input-vs-logic
-voltage (PR #37, merged, main tip `a4b3491`), and the completion-regex anchor-fix — interim mitigation for the
-#38 premature-completion bug (this run, PR open). Live CLI testing surfaced observations #24/#25/#35, the
-premature-completion bug #38, and its long-term fix #39 (2026-07-04).
+honesty: vocabulary (PR #33), MCU family→part resolution (PR #34), power-model rail-awareness — schema +
+checks (PR #36), interviewer + extraction rail-awareness — input-vs-logic voltage (PR #37), the
+completion-regex anchor-fix — #38 interim mitigation (PR #40, merged, main tip `9bea4ce`), and **#39 —
+LLM-based completion + sufficiency detection replacing the keyword regex** (this run, PR open; closes #39
+only — #38 closes manually after the operator's live validation). Live CLI testing surfaced observations
+#24/#25/#35, the premature-completion bug #38, and #39 (2026-07-04).
 **Tracking surface: GitHub issues #18–#35** (source of truth for open defects/work-items, NOT this file).
 Milestones: M6 (#21/#22/#25/#26/#30/#35) + Docs & contract sweep (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-04 on `feat/m6-completion-anchor-fix`, off main `a4b3491`, in-container — not assumed):**
-`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **258 passed | 5 skipped, 36 files** ✓ → full eval
-**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ (completion detection is NOT on the eval path — the
-`ConversationStateMachine` is never invoked by the eval runner). Deterministic passes 244→258 (+14: a 9-case
-MUST-NOT / 5-case MUST-complete completion table; the MUST-NOT cases are the staged red-then-green); env-gated
-skips unchanged at 5.
+**Gate (RUN 2026-07-04 on `feat/m6-llm-completion`, off main `9bea4ce`, in-container — not assumed):**
+`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **276 passed | 17 skipped, 38 files** ✓ → full eval
+**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ (byte-identical — eval isolation re-verified: src/evals
+imports only shared/models, never the state machine or an LLM client). Deterministic passes 258→276 (judgment
+mechanism + prompt-back + anti-drift mirror; the that's-all/looks-good/I'm-done flip was the red-then-green
+anchor); env-gated skips **5→17** — the 12 new real-model judgment tests (E1–E4) self-skip without
+`ANTHROPIC_API_KEY`; CI stays hermetic.
 
 **Standing reporting rule (operator, 2026-07-03):** every increment report must explicitly confirm
 PROGRESS.md and JOURNAL.md were updated — treat that as part of gate-green. (This file had gone stale
@@ -74,24 +76,35 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   real-model extraction (env-gated, drives `extract()` so the guidance is in the loop — the ONLY proof the
   model populates rails; skip in CI). **#22 stays OPEN** — the two netlist rail-blind gaps (rail-to-rail
   short, wrong-rail pull-up) remain deferred netlist-rail-identity work.
-- **M6 completion-regex anchor-fix (interim mitigation for #38) — BUILT, PR open, awaiting operator review +
-  merge.** Fixes premature interview termination: `COMPLETION_RE` was applied **unanchored**, so any of the 13
-  phrases matching as a **substring** of a longer answer terminated (`"three sounds good"` → `"sounds good"`).
-  Narrow fix in `conversation-state-machine.ts` only — re-anchored `/\b(…)\b/i` → `/^(…)$/i` (phrase list
-  **byte-identical**) + `isCompletionSignal` normalizes the turn (trim surrounding whitespace/punctuation,
-  internal apostrophes kept) then full-matches. New table: 9 MUST-NOT mid-interview answers + 5 MUST-complete
-  whole-message signals; 3 intent-preserving updates to existing tests that only passed via the bug (incl. the
-  absorbing-state split — a whole-message completion turn can no longer also carry a need keyword).
-  `interview.ts` untouched (`/done` survives). **This is the INTERIM MITIGATION — #38 STAYS OPEN** for the
-  phrase-conflation + no-confirmation faults, resolved by the LLM-based fix in **#39** (supersedes the regex).
+- **M6 completion-regex anchor-fix (#38 interim mitigation) — MERGED** (PR #40, main tip `9bea4ce`).
+  Anchored the 13-phrase regex to the whole/essential message (substring bug fixed); superseded by #39 below.
+- **M6 #39: LLM-based completion + sufficiency detection — BUILT, PR open, awaiting operator review + merge.**
+  The anchor-fix hit its ceiling immediately ("That works." answering a screen-size question — whole-message
+  match, terminated mid-scope), and the robot-arm run showed the sufficiency gap. Now:
+  `ConversationStateMachine.judgeCompletion(transcript)` (constructor-injected shared client, optional param)
+  makes ONE small structured call per user turn → internal `{done, sufficient, missing?}` (schema in
+  `shared/models/completion-judgment.ts` for layering; SCHEMA_BY_NAME anti-drift mirror lock; NOT part of the
+  Requirements contract). Completion = done AND sufficient. `done && !sufficient` → **one prompt-back per
+  interview**: the missing summary threads into `buildInterviewerPrompt(transcript, missing?)` (byte-identical
+  without it); a repeated done is respected. **Deterministic overrides absolute:** `/done` (zero-LLM by
+  construction) + exact `"generate it"` (`COMPLETION_OVERRIDE_RE`, the only regex left; #40 normalization
+  retained) — bypass the LLM (call-count-0 asserted) and survive an outage; ANY judgment failure →
+  `{done:false}` → keep interviewing (never falsely complete, never strand). The 13-phrase list is REMOVED
+  (behavior change: "that's all"/"looks good"/"I'm done" are now LLM-judged, not instant). #40 table
+  repurposed: 9 MUST-NOT as deterministic run() locks AND env-gated real-model NOT-done judgments (E2); plus
+  E1 "That works.", E3 complete+comma-form, E4 robot-arm done-but-insufficient. NEED detection stays the M1
+  keyword stand-in (out of scope). **PR closes #39 ONLY** — #38 is commented (superseded) and the operator
+  closes it manually after live validation (a done+sufficient judgment still terminates without confirmation —
+  a design decision to validate by conversing).
 
 ## Next
-1. **Operator:** review + merge the completion anchor-fix PR (merge-commit; **interim mitigation — #38 stays
-   OPEN**). Human-gated long-term follow-on: **#39** (LLM-based completion + sufficiency detection —
-   supersedes the keyword regex). #22 follow-ons still remain: **netlist rail identity** (rail-to-rail-short +
-   wrong-rail-pull-up gaps — a netlist change) and, only if live testing shows the model still conflates
-   input/logic, the **Option 2 `inputVolts` schema field** escalation (documented, not built). The un-gateable
-   interviewer prompt (PR #37) is best validated by conversing (`npm run cli` with a key; run E1–E3).
+1. **Operator:** review + merge the #39 LLM-completion PR (merge-commit; closes **#39 only**), then validate
+   live by conversing (`npm run cli`): the judgment quality (mid-interview affirmations no longer terminate),
+   the prompt-back on insufficient-done, the +~1s per-turn latency, and the no-confirmation termination on
+   done+sufficient — then close **#38 manually** if satisfied. With a key, run the E1–E4 judgment tests.
+   #22 follow-ons still remain: **netlist rail identity** (rail-to-rail-short + wrong-rail-pull-up gaps) and,
+   only if live testing shows input/logic conflation persists, the **Option 2 `inputVolts`** escalation
+   (documented, not built).
 2. Human-gated contract sweep: #26 / C1 eval scenario — a multi-peripheral / multi-count / multi-family /
    **multi-rail** scenario would regression-lock #17/#21/#30 and this increment (operator authors
    `evals/`; the loop must not); #28 / C3 LLM-client ADR, #29 / C4 doc reconciliation, #31 / C6 roadmap.
@@ -104,11 +117,12 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
 
 ## Known issues / deferred
 - **Open defects / work-items: GitHub issues #21–#31 + #35 + #38/#39** (B1 #21 + B2 #22 = `safety` +
-  `priority:high`; B5 #25 = the epic tracking B1/B2/B4; #35 = coverage/oracle disagreement, M6; **#38 =
-  premature interview completion — the anchor-fix this run is the interim mitigation, #38 stays OPEN for the
-  phrase-conflation + no-confirmation faults; #39 = the LLM-based completion + sufficiency detection that
-  supersedes the keyword regex**). #22's netlist rail-blind gaps (rail-to-rail short, wrong-rail pull-up) need
-  netlist rail identity — deferred beyond the checks-only increment.
+  `priority:high`; B5 #25 = the epic tracking B1/B2/B4; #35 = coverage/oracle disagreement, M6; **#39 = the
+  LLM-based completion + sufficiency detection — BUILT this run, PR closes it on merge; #38 = premature
+  completion — superseded by the #39 judgment (commented), the operator closes it manually after live
+  validation** of the remaining design decision (done+sufficient terminates without confirmation)). #22's
+  netlist rail-blind gaps (rail-to-rail short, wrong-rail pull-up) need netlist rail identity — deferred
+  beyond the checks-only increment.
 - 5 dev-only npm-audit advisories in the vitest/vite/esbuild toolchain (unchanged; none reachable in
   our flow — no Vitest UI server, no Vite dev server; Windows-specific items N/A in the Linux
   container; production deps clean). Fix requires a breaking `vitest@4` upgrade — a deferred

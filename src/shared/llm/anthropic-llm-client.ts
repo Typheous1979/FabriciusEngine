@@ -17,11 +17,14 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import type { LlmClient } from './llm-client';
-import { requirementsSchema } from '../models';
+import { requirementsSchema, completionJudgmentSchema } from '../models';
 
 /** schema NAME -> the single-source schema object (the very object ajv compiles in shared/models). */
 export const SCHEMA_BY_NAME: Record<string, object> = {
   Requirements: requirementsSchema,
+  // #39: the INTERNAL per-turn completion+sufficiency judgment result — not part of the Requirements
+  // contract and not ajv-validated (the forced-tool schema constrains the model; judgeCompletion narrows).
+  CompletionJudgment: completionJudgmentSchema,
 };
 
 /** Resolve a schema name to its single-source object. Throws on an unknown name — never a guessed schema. */

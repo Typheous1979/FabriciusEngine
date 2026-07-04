@@ -50,4 +50,32 @@ describe('Interviewer — mechanics (network-free)', () => {
     expect(prompt).toContain('assistant: What do you want to build?');
     expect(prompt).toContain('user: A soil moisture logger with an OLED.');
   });
+
+  // #39 sufficiency prompt-back: the missing summary from the completion judgment reaches the interviewer's
+  // next turn as a one-turn instruction (ask about the biggest gap instead of generating).
+  it('threads the missing summary into the complete() prompt on a prompt-back (#39)', async () => {
+    let captured = '';
+    const spy: LlmClient = {
+      async complete(prompt: string): Promise<string> {
+        captured = prompt;
+        return 'ok';
+      },
+      async extractStructured<T>(_prompt: string, _schemaName: string): Promise<T> {
+        return undefined as T;
+      },
+    };
+    await new Interviewer(spy).nextTurn(transcript, 'how the project is powered');
+    expect(captured).toContain('Still missing: how the project is powered');
+    expect(captured).toContain('signaled they want to finish');
+    expect(captured).toContain('Do not generate');
+  });
+
+  // Back-compat lock: without `missing` the built prompt is BYTE-IDENTICAL to the pre-#39 shape and carries
+  // no prompt-back text (so ordinary turns are unchanged).
+  it('buildInterviewerPrompt without missing is byte-identical and has no prompt-back text (#39)', () => {
+    const plain = buildInterviewerPrompt(transcript);
+    expect(buildInterviewerPrompt(transcript, undefined)).toBe(plain);
+    expect(plain).not.toContain('Still missing');
+    expect(plain).not.toContain('signaled they want to finish');
+  });
 });
