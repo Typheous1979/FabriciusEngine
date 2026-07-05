@@ -16,7 +16,9 @@ export interface Transcript {
 }
 
 export interface ConversationModule {
-  extract(transcript: Transcript): Promise<Requirements>;
+  /** `priorInvalidTags` (#49): known-bad values from EARLIER failed generations — pre-seeds attempt 1
+   * with the corrective guidance, so the recovery message's notes promise is mechanically honest. */
+  extract(transcript: Transcript, priorInvalidTags?: string[]): Promise<Requirements>;
 }
 
 /**
@@ -40,6 +42,11 @@ export class ExtractionValidationError extends Error {
 // `${instancePath} ${message}` formatter. tests/extraction-recovery locks this exact string against a
 // real invalid tag, so an ajv message change goes red there — never a silently dead retry.
 const FUNCTIONS_ENUM_ERROR_RE = /^\/functions\/(\d+) must be equal to one of the allowed values$/;
+
+/** Order-preserving dedup union (#49 — invalid values accumulate, never get discarded). */
+function union(a: string[], b: string[]): string[] {
+  return [...new Set([...a, ...b])];
+}
 
 /** The enum-violating functions[] values named by the validation errors (deduped, extraction order). */
 function invalidFunctionTags(errors: string[], req: Requirements): string[] {
@@ -100,23 +107,33 @@ ${body}`;
 export class LlmConversationModule implements ConversationModule {
   constructor(private readonly llm: LlmClient) {}
 
-  async extract(transcript: Transcript): Promise<Requirements> {
-    const first = await this.attempt(buildExtractionPrompt(transcript));
+  async extract(transcript: Transcript, priorInvalidTags: string[] = []): Promise<Requirements> {
+    // #49 pre-seed: known-bad values from EARLIER failed generations put the corrective guidance in
+    // attempt 1 — the recovery message's "I'll keep them in the design notes" is mechanically honest
+    // because the next /done extraction is ALREADY instructed to route those parts to notes.
+    const prior = [...new Set(priorInvalidTags)];
+    const first = await this.attempt(buildExtractionPrompt(transcript, prior));
     if (first.valid) {
       return first.req;
     }
-    // #47: ONE automatic retry, ONLY on enum-violation at /functions/N — the model invented a tag, and
-    // the corrective guidance names every violating value and routes those parts to notes. Every other
-    // failure class goes straight to the recoverable error: a generic retry could mask schema-drift bugs.
-    const invalidTags = invalidFunctionTags(first.errors, first.req);
-    if (invalidTags.length === 0) {
-      throw new ExtractionValidationError(first.errors, []);
+    // #47: ONE automatic retry, ONLY on a NEW enum-violation at /functions/N — the model invented a tag,
+    // and the corrective guidance names every violating value and routes those parts to notes. Every
+    // other failure class goes straight to the recoverable error: a generic retry could mask schema-drift
+    // bugs. #49: the thrown invalidTags is the UNION across prior + both attempts — the live run's
+    // nameless message came from discarding the first attempt's values when the retry failed differently.
+    const firstTags = invalidFunctionTags(first.errors, first.req);
+    const known = union(prior, firstTags);
+    if (firstTags.length === 0) {
+      throw new ExtractionValidationError(first.errors, known);
     }
-    const second = await this.attempt(buildExtractionPrompt(transcript, invalidTags));
+    const second = await this.attempt(buildExtractionPrompt(transcript, known));
     if (second.valid) {
       return second.req;
     }
-    throw new ExtractionValidationError(second.errors, invalidFunctionTags(second.errors, second.req));
+    throw new ExtractionValidationError(
+      second.errors,
+      union(known, invalidFunctionTags(second.errors, second.req)),
+    );
   }
 
   /** One structured call + defaults + structural validation — the unit the retry repeats. */

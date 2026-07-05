@@ -19,20 +19,38 @@ import { INTERVIEWER_SYSTEM_PROMPT } from './interviewer-prompt';
  * ask about the most important gap instead of generating. Absent `missing`, the prompt is byte-identical to
  * before (back-compat locked in tests).
  */
-export function buildInterviewerPrompt(transcript: Transcript, missing?: string): string {
+export function buildInterviewerPrompt(
+  transcript: Transcript,
+  missing?: string,
+  extractionFailed?: string[],
+): string {
   const body = transcript.turns.map((turn) => `${turn.role}: ${turn.content}`).join('\n');
   const promptBack =
     missing === undefined
       ? ''
       : `\n\nThe person has signaled they want to finish, but the interview does not yet cover enough to design from. Still missing: ${missing}. Do not generate; acknowledge they want to wrap up and ask ONE short question about the most important missing item.`;
-  return `${INTERVIEWER_SYSTEM_PROMPT}\n\nConversation so far:\n${body}${promptBack}\n\nWrite the assistant's next message:`;
+  // #49 gap 2 — the interviewer must never GUESS about system state it cannot observe: after a failed
+  // generation the session threads the failure in for ONE turn (the grounded reply then lives in the
+  // transcript, so no persistence). The HONESTY CONSTRAINT is in the note itself: state only what the
+  // system reported, never speculate about other causes, never promise the parts will appear in the list.
+  const failureNote =
+    extractionFailed === undefined
+      ? ''
+      : `\n\nSystem note (not part of the conversation): the app just tried to convert this conversation into its structured parts list and the conversion FAILED validation. ${
+          extractionFailed.length > 0
+            ? `Requested parts that could not be represented as any known part type: ${extractionFailed
+                .map((t) => `"${t}"`)
+                .join(', ')}. The app keeps unrepresentable parts in the design notes; they will not appear as catalog parts in the generated list. In your next message, address this honestly and state only what this note reports: tell the person which parts cannot be filed under a known part type and that they stay in the design notes, then continue the interview.`
+            : 'The app could not determine which specific parts caused the failure. In your next message, address this honestly and state only what this note reports: tell the person the conversion failed and that the app could not pinpoint which parts caused it, then continue the interview.'
+        } Never speculate about other causes, and never promise these parts will appear in the parts list.`;
+  return `${INTERVIEWER_SYSTEM_PROMPT}\n\nConversation so far:\n${body}${promptBack}${failureNote}\n\nWrite the assistant's next message:`;
 }
 
 export class Interviewer {
   constructor(private readonly llm: LlmClient) {}
 
   /** The assistant's next message given the conversation so far (empty transcript => the opening turn). */
-  async nextTurn(transcript: Transcript, missing?: string): Promise<string> {
-    return this.llm.complete(buildInterviewerPrompt(transcript, missing));
+  async nextTurn(transcript: Transcript, missing?: string, extractionFailed?: string[]): Promise<string> {
+    return this.llm.complete(buildInterviewerPrompt(transcript, missing, extractionFailed));
   }
 }
