@@ -1,6 +1,18 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-05 — M7 Layer 3 MERGED (PR #55, `9c1f919`)
+- **Merge:** PR #55 merged as a **merge commit** (not squash/rebase) — `9c1f919`, two parents
+  (`eed0538` + `2ad3fb8`); main advanced `eed0538`→`9c1f919`; **`v0.3.0-m5` remains an ancestor** (tag
+  ancestry preserved). `closingIssuesReferences: []` — nothing auto-closed; **#46/#50/#52/#53 re-checked
+  post-merge: all OPEN under M7**, untouched.
+- **Gate re-verified ON MAIN post-merge:** test **404 passed | 22 skipped** → full eval **9/9,
+  suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5) → property suite **green with the
+  committed seed 20260705** (P1/P2/P3 + the registry meta-test).
+- **Handoff (unchanged):** the operator's first attended adversary run with a live key (the smoke via
+  `ANTHROPIC_API_KEY=… npm test`, or `npm run adversary` under the $2.00 cap); price table verification;
+  Layer 4 promotion is operator-signed. #52/#53 still await the operator's manual closes from Layer 1.
+
 ## 2026-07-05 — M7 Layer 3: the LLM adversary (reference #53) — attended scout, never gates; PR open (closes nothing by keyword)
 - **Why:** Layers 1–2 verify what deterministic code can reach; the silent-omission class was DISCOVERED
   live, by a human talking to the system. Layer 3 industrializes that discovery: an LLM hobbyist persona

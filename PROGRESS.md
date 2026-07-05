@@ -27,14 +27,19 @@ mcu.part conservation defects — silent omission + silent substitution, found b
 totality walk, FIXED this run) + **#53** (Layer 1: the seeded property suite — P1 conservation / P2
 oracle-safety / P3 claim-integrity, BUILT this run, **PR #54 MERGED 2026-07-05 — merge commit `85fb4f2`;
 #52/#53 await the operator's manual closure**); #46 + #50 moved
-onto M7. **M7 Layer 3 (reference #53): the LLM adversary — BUILT this run, PR open** (attended
+onto M7. **M7 Layer 3 (reference #53): the LLM adversary — MERGED 2026-07-05 (PR #55, merge commit
+`9c1f919`; closed nothing by keyword)** (attended
 `npm run adversary`, never gates: an LLM hobbyist drives the PRODUCTION session, every token/dollar
-metered under a hard cap, a rendered-only judge, propose-first reports for the Layer 4 queue).
+metered under a hard cap, a rendered-only judge, propose-first reports for the Layer 4 queue;
+**first attended run with a live key = the operator's next step**).
 **Tracking surface: GitHub issues #18–#53** (source of truth for open defects/work-items, NOT
 this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
 (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-05 on `feat/m7-layer3-adversary`, off main `eed0538`, in-container — not assumed):**
+**Gate (M7 Layer 3 MERGED 2026-07-05 — PR #55, merge commit `9c1f919`, main `eed0538`→`9c1f919`,
+two-parent merge, `v0.3.0-m5` ancestry preserved; re-verified ON MAIN post-merge: test 404|22, full eval
+9/9 byte-identical, property suite green on seed 20260705; #46/#50/#52/#53 all OPEN — nothing closed at
+merge. Branch-run gate below):**
 `npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **404 passed | 22 skipped, 51 files** (358→404: +46 green —
 the meter, the session result contract + turn cap + budget stop, the two rethrow guards, the verdict
 mirror, personas/judge/driver/report; skips 21→22: the ONE new env-gated adversary smoke, self-skipping
@@ -260,12 +265,12 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   stays the contract, a faked Requirements is never produced.
 
 ## Next
-1. **Operator (M7 Layer 3 PR):** review + merge (merge-commit; closes nothing by keyword), then the
-   first ATTENDED `npm run adversary` with a live key — the smoke (`ANTHROPIC_API_KEY=… npm test` runs
-   the one env-gated adversary test) or a full run; the meter's measured numbers over attended runs are
-   the chartered gate for any future scheduled/unattended decision. Verify the PRICE_PER_MTOK figures
-   (usage-meter.ts) against current pricing at review. Layer 4 intake: findings arrive as issue-drafts
-   under reports/adversary/ — promotion is operator-signed, nothing auto-files.
+1. **Operator (M7 Layer 3 — MERGED, PR #55 `9c1f919`):** the first ATTENDED `npm run adversary` with a
+   live key — the smoke (`ANTHROPIC_API_KEY=… npm test` runs the one env-gated adversary test) or a full
+   run; the meter's measured numbers over attended runs are the chartered gate for any future
+   scheduled/unattended decision. Verify the PRICE_PER_MTOK figures (usage-meter.ts) against current
+   pricing. Layer 4 intake: findings arrive as issue-drafts under reports/adversary/ — promotion is
+   operator-signed, nothing auto-files.
 2. **Operator (M7 Part C — DONE except the manual closes):** `/PROPERTIES.md` placed (`5ec5545`), the
    three deny-globs added + staged (`1fd5014`, the file is now write-locked and enforcement is live),
    PR #54 merged (merge commit `85fb4f2`, closed nothing by keyword). **Remaining:** close **#52**
