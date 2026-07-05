@@ -209,15 +209,43 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     }
   }
 
-  // Coverage (#1): what was requested but could NOT be represented — surfaced so the design NEVER silently
-  // omits. A requested MCU family with no catalog part, and any requested function NOT covered by a
-  // selected peripheral's category (dedup-aware: a temp+humidity part already covers `humidity`). This does
-  // NOT detect wrong-category substitution (a representable-but-wrong upstream tag) — that needs vocabulary.
+  const { coverage, unaccountedIo } = detectCoverage(req, mcuPart, peripherals);
+  return { mcu, peripherals, i2cBuses, coverage, unaccountedIo };
+}
+
+/**
+ * The surfacing walk (#1 coverage + the #42 Part 2a io audit), CENTRALIZED (M7 Layer 1, #52/#53): what
+ * was requested but could NOT be represented — surfaced so the design NEVER silently omits. Pure over its
+ * inputs and SELECTION-INDEPENDENT: it consumes whatever selection produced (possibly nothing), so the
+ * same requirements yield byte-equal surfacing whether or not an MCU or any part was found (the
+ * cross-path lock in tests/recommend-coverage-mcu-part). #50's future cross-tag attribution machinery
+ * lands HERE — centralized, not pre-built. This does NOT detect wrong-category substitution of a
+ * representable-but-wrong upstream tag — that class needs vocabulary (#25).
+ */
+function detectCoverage(
+  req: Requirements,
+  mcuPart: Part | null,
+  peripherals: Peripheral[],
+): { coverage: UnmetRequest[]; unaccountedIo: UnaccountedIo[] } {
   const coverage: UnmetRequest[] = [];
+  // A requested MCU family with no catalog part ('none' is a requested absence, never an omission).
   if (req.mcu.family !== 'none' && !mcuPart) {
     coverage.push({
       request: `microcontroller family ${req.mcu.family}`,
       reason: 'no matching part in the catalog',
+    });
+  }
+  // #52 (H1/H2): a NAMED part request is its own obligation. Unresolvable + family 'none' was fully
+  // silent (the omission); unresolvable + a resolvable family silently substituted the family-level part
+  // (the substitution class, #25). Either way the named part is surfaced — omitted or substituted, never
+  // silent. An exact getByMpn hit sets mcuPart to that very part, so this line cannot false-fire.
+  if (req.mcu.part !== undefined && (mcuPart === null || mcuPart.mpn !== req.mcu.part)) {
+    coverage.push({
+      request: `microcontroller part ${req.mcu.part}`,
+      reason:
+        mcuPart === null
+          ? 'no matching part in the catalog'
+          : `no exact match in the catalog; a family-level ${req.mcu.family} part was selected instead`,
     });
   }
   const coveredCategories = new Set(peripherals.map((p) => p.category));
@@ -249,7 +277,7 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
   const consumers = peripherals.map((p) => ({ category: p.category, quantity: p.main.quantity ?? 1 }));
   const unaccountedIo = auditUnaccountedIo(req.io, consumers, unfulfilledMappedTags);
 
-  return { mcu, peripherals, i2cBuses, coverage, unaccountedIo };
+  return { coverage, unaccountedIo };
 }
 
 function flatten(sel: Selection): Selected[] {
