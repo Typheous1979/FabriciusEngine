@@ -30,7 +30,8 @@
       "Edit(/SPEC.md)", "Write(/SPEC.md)", "MultiEdit(/SPEC.md)",
       "Edit(/ARCHITECTURE.md)", "Write(/ARCHITECTURE.md)", "MultiEdit(/ARCHITECTURE.md)",
       "Edit(/ROADMAP.md)", "Write(/ROADMAP.md)", "MultiEdit(/ROADMAP.md)",
-      "Edit(/CLAUDE.md)", "Write(/CLAUDE.md)", "MultiEdit(/CLAUDE.md)"
+      "Edit(/CLAUDE.md)", "Write(/CLAUDE.md)", "MultiEdit(/CLAUDE.md)",
+      "Edit(/PROPERTIES.md)", "Write(/PROPERTIES.md)", "MultiEdit(/PROPERTIES.md)"
     ],
     "ask": [
       "Bash(curl *)", "Bash(wget *)"
