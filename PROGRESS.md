@@ -25,24 +25,28 @@ consumption — count-attribution semantics, #24/#25 territory, deferred). **#42
 the operator's live validation. **NEW: milestone M7 — Automated verification** (this run): **#52** (the
 mcu.part conservation defects — silent omission + silent substitution, found by the Layer 1 recon
 totality walk, FIXED this run) + **#53** (Layer 1: the seeded property suite — P1 conservation / P2
-oracle-safety / P3 claim-integrity, BUILT this run, PR open, closes nothing by keyword); #46 + #50 moved
+oracle-safety / P3 claim-integrity, BUILT this run, **PR #54 MERGED 2026-07-05 — merge commit `85fb4f2`;
+#52/#53 await the operator's manual closure**); #46 + #50 moved
 onto M7. **Tracking surface: GitHub issues #18–#53** (source of truth for open defects/work-items, NOT
 this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
 (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-05 on `feat/m7-layer1-properties`, off main `c36f158`, in-container — not assumed):**
-`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **357 passed | 21 skipped | 1 DESIGNED-RED, 46 files** →
-full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ byte-identical (S/V/U 5/6/5/7/7/8/6/5/5;
-the coverage additions are read by nothing in src/evals; no scenario sets mcu.part; no schema change).
-The one red is `tests/properties/property-registry.test.ts` — BY DESIGN: /PROPERTIES.md (operator-authored,
-write-locked registry) is not yet placed; the meta-test refuses to gate against an unratified ID set and
-goes green the moment the operator commits the ratified file (M7 Part C). Deterministic passes 346→357
-(+11 green: 8 Part-A/#52 unit tests incl. the cross-path byte-equality lock + 3 properties at 1,000 cases
-each); skips stay 21. **Property suite measured: ~130ms total for 3×1,000 cases** (P1 51ms / P2 38ms /
-P3 41ms; whole-suite wall 1.81s→1.90s — vs the ≤30s budget). Staged red: P1 caught #52 LIVE pre-fix at
-case 20/1000, shrunk to `{mcu:{family:'esp32',part:'NOT-A-CATALOG-PART'},…}` with seed 20260705 + path
-printed (the layer catching the bug it exists to prevent); H1/H2 unit tests runtime-red; P2/P3 green on
-arrival (no crash exists — the A2 claim did not reproduce; pinned instead).
+**Gate (M7 Layer 1 MERGED 2026-07-05 — PR #54, merge commit `85fb4f2`, main `c36f158`→`85fb4f2`;
+re-verified in-container ON MAIN — not assumed):** `npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test`
+**358 passed | 21 skipped | 0 designed-red, 46 files** → full eval **9/9, suiteMean 1.000, 0 violations,
+gate=pass** ✓ byte-identical (S/V/U 5/6/5/7/7/8/6/5/5; the coverage additions are read by nothing in
+src/evals; no scenario sets mcu.part; no schema change). The registry meta-test
+`tests/properties/property-registry.test.ts` — designed-red on the branch until Part C landed — went
+GREEN when the operator placed `/PROPERTIES.md` (`5ec5545`, byte-identical to the ratified draft) and the
+loop added the three ratified deny-globs to `.claude/settings.json` (`1fd5014`, operator-authorized,
+staged on the branch); **the lock is ACTIVE** — a live Edit probe on PROPERTIES.md is denied at the
+permission layer. Deterministic passes 346→358 (+12 green: 8 Part-A/#52 unit tests incl. the cross-path
+byte-equality lock + 3 properties at 1,000 cases each + the now-green registry meta-test); skips stay 21.
+**Property suite measured: ~130ms total for 3×1,000 cases** (P1 51ms / P2 38ms / P3 41ms; whole-suite wall
+1.81s→1.90s — vs the ≤30s budget); re-run green on main with the committed seed 20260705. Staged red
+(pre-fix): P1 caught #52 LIVE at case 20/1000, shrunk to `{mcu:{family:'esp32',part:'NOT-A-CATALOG-PART'},…}`
+with seed 20260705 + path printed (the layer catching the bug it exists to prevent); H1/H2 unit tests
+runtime-red; P2/P3 green on arrival (no crash exists — the A2 claim did not reproduce; pinned instead).
 
 **Standing reporting rule (operator, 2026-07-03):** every increment report must explicitly confirm
 PROGRESS.md and JOURNAL.md were updated — treat that as part of gate-green. (This file had gone stale
@@ -149,8 +153,8 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   carve-out∩mapped = ∅. (4) The coverage walk skips tags intrinsic FOR THE SELECTED FAMILY (nothing is
   missing — not an omission), so esp32+wifi shows NO coverage line AND a satisfied check; atmega+wifi shows
   the coverage line AND a violated check — **the two surfaces agree in every case** (e2e-locked).
-- **M7 Layer 1 (#52 + #53): the mcu.part conservation fix + the seeded property suite — BUILT this run,
-  PR open (closes nothing by keyword; operator closes #52/#53 manually after proof).** Charter
+- **M7 Layer 1 (#52 + #53): the mcu.part conservation fix + the seeded property suite — MERGED 2026-07-05
+  (PR #54, merge commit `85fb4f2`; closed nothing by keyword — #52/#53 await the operator's manual closure).** Charter
   verification first: the A1/A2 mechanisms as chartered did NOT reproduce on main (the coverage walk was
   already selection-independent; no `netCounter` exists; zero throws in the recommend() tree) — pinned
   green with unit tests; the REAL recon-found defects were both on the `mcu.part` axis: **H1** silent
@@ -169,9 +173,10 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   surfaced ∨ folded ∨ exempt — plumbing-conservation, attribution-blind by ratified scope), **P2 Oracle
   safety** (resolves + schema-valid artifacts; scope: recommend()→checks, eval plumbing out of generated
   reach), **P3 Claim integrity** (trichotomy statuses, no empty lines, render never throws, headings track
-  blocks). **Governance (Part C, Option B-2):** /PROPERTIES.md is the operator-placed, write-locked
-  registry; the meta-test enforces implemented ⊆ ratified and is deliberately RED until the operator
-  commits the ratified file (content delivered in the report; lock-globs as a separate authorization).
+  blocks). **Governance (Part C, Option B-2) — LANDED:** the operator placed `/PROPERTIES.md` (`5ec5545`,
+  byte-identical to the ratified draft) and the loop added the three deny-globs to `.claude/settings.json`
+  (`1fd5014`, operator-authorized, staged on the branch); the file is now WRITE-LOCKED (a live Edit probe
+  is denied at the permission layer) and the meta-test — implemented ⊆ ratified — is GREEN on main.
 - **M6 #47: extraction-failure recovery — MERGED (PR #48, main tip `3f6a37f`; #47 CLOSED by the merge).**
   The DC-motor crash run:
   a schema-invalid extraction (enum violation — the motor/driver parts have no tags, #46) threw, the CLI's
@@ -217,13 +222,11 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   stays the contract, a faked Requirements is never produced.
 
 ## Next
-1. **Operator (M7 Part C + the #53 PR):** (a) place `/PROPERTIES.md` with the ratified P1–P3 content
-   (delivered verbatim in the increment report) and commit it to the PR branch — the registry meta-test
-   and CI go green; (b) add the three PROPERTIES.md deny-globs to `.claude/settings.json` (the separate
-   authorization in the same report; the loop treats the file as locked from creation and never writes
-   either artifact); (c) review + merge the PR (merge-commit; it closes NOTHING by keyword); (d) close
-   **#52** manually once satisfied the properties prove the fix (P1's named-part clause at 1,000 cases +
-   the H1/H2 unit locks), and **#53** when Layer 1 is accepted as landed.
+1. **Operator (M7 Part C — DONE except the manual closes):** `/PROPERTIES.md` placed (`5ec5545`), the
+   three deny-globs added + staged (`1fd5014`, the file is now write-locked and enforcement is live),
+   PR #54 merged (merge commit `85fb4f2`, closed nothing by keyword). **Remaining:** close **#52**
+   manually once satisfied the properties prove the fix (P1's named-part clause at 1,000 cases + the
+   H1/H2 unit locks), and **#53** when Layer 1 is accepted as landed.
 2. **#46 (operator vocabulary decision, epic #25, now M7):** whether/which motor/driver tags to add
    (fixtureless strip-pattern entries would give the DC-motor stack the honest-omission path instead of
    the notes fallback). Deferred — human-authored. **#50** (encoder absorbs the buttons' digitalIn —

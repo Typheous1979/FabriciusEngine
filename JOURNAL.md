@@ -1,6 +1,32 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-05 — M7 Layer 1 MERGED (PR #54, `85fb4f2`) + `/PROPERTIES.md` write-locked (Part C landed)
+- **Why:** close out the M7 Layer 1 increment. The operator placed the ratified registry and authorized
+  the lock; this run added the lock edit, re-verified the gate, and merged.
+- **What landed:** (1) The operator committed `/PROPERTIES.md` on the branch (`5ec5545`) — byte-identical
+  to the ratified P1–P3 draft (verified via diff). (2) The loop added the three deny-globs
+  `Edit/Write/MultiEdit(/PROPERTIES.md)` to `.claude/settings.json` (`1fd5014`) — **operator-authorized and
+  staged on the branch**, a deliberate ratified exception to the standing "settings.json is never staged"
+  rule, scoped to this lock edit; JSON re-validated, the block sits alongside the evals/ and contract-file
+  locks. (3) **The lock is ACTIVE** — a live Edit probe on PROPERTIES.md is denied at the permission layer
+  ("File is in a directory that is denied by your permission settings"); the file is untouched.
+- **Gate (re-verified in-container, then on main):** `npm ci` ✓ → lint ✓ → typecheck ✓ → test
+  **358 passed | 21 skipped | 0 designed-red** (the registry meta-test flipped green the moment
+  PROPERTIES.md existed) → full eval **9/9, suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5).
+  Property suite re-run green on main with the committed **seed 20260705** (P1 35ms / P2 36ms / P3 38ms +
+  the registry meta-test). Zero closing-keyword hits across both new branch commits.
+- **Merge:** PR #54 merged as a **merge commit** (not squash/rebase) — `85fb4f2`, two parents
+  (`c36f158` + `1fd5014`); main advanced `c36f158`→`85fb4f2`; **`v0.3.0-m5` remains an ancestor** (tag
+  ancestry preserved). `closingIssuesReferences: []` — nothing auto-closed.
+- **Issue states (re-checked, all OPEN under M7):** #46 (motor vocabulary), #50 (encoder count
+  attribution), #52 (the fixed mcu.part defects — awaiting the operator's manual close after the properties
+  prove it), #53 (Layer 1 tracking — awaiting acceptance). Untouched.
+- **How to apply / next:** the operator closes #52 (P1's named-part clause at 1,000 cases + the H1/H2 unit
+  locks prove the fix) and #53 (Layer 1 accepted) manually. Layer 2 candidates unchanged (signal-
+  connectivity check; 10k nightly via PROPERTY_RUNS). #46/#50 stay human-gated, machinery home = the
+  now-centralized detectCoverage().
+
 ## 2026-07-05 — M7 Layer 1: the mcu.part conservation fix (#52) + the seeded property suite (#53); PR open (closes nothing by keyword)
 - **Why:** Layer 1 of the automated-verification architecture converts the silent-omission bug class from
   one-at-a-time live discovery into a permanent, LLM-free, seeded CI gate. New milestone **M7 — Automated
