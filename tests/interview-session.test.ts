@@ -5,6 +5,12 @@
 // cannot instantly re-terminate past the user); judging then resumes normally; and /done after a failure
 // re-runs generation over the FULL transcript including every turn added since. Deterministic — the deps
 // are stubs; the module-tier retry mechanics live in tests/extraction-recovery.test.ts.
+//
+// #49 — recovery transparency: the session now COMPOSES the failure message (names the values; escalates
+// to the /done recommendation on a repeat — never the identical message twice), hands the failed values to
+// the interviewer's next turn as a system note (one turn only — the grounded reply enters the transcript,
+// so the note must never leak into later turns), and threads the ACCUMULATED bad values into the next
+// generation (the pre-seed that makes the message's notes promise mechanically honest).
 
 import { describe, it, expect } from 'vitest';
 import { runInterviewSession, type GenerateOutcome } from '../src/cli/interview-session';
@@ -29,16 +35,16 @@ function scriptedIo(lines: string[]) {
   };
 }
 
-/** Recording deps: judgments and outcomes are consumed in order; every call snapshots the transcript. */
+/** Recording deps: judgments and outcomes are consumed in order; every call snapshots its arguments. */
 function recordingDeps(judgments: CompletionJudgment[], outcomes: GenerateOutcome[]) {
   const judgeSeen: string[][] = [];
-  const nextTurnSeen: { turns: string[]; missing: string | undefined }[] = [];
-  const generateSeen: string[][] = [];
+  const nextTurnSeen: { turns: string[]; missing: string | undefined; failed: string[] | undefined }[] = [];
+  const generateSeen: { turns: string[]; prior: string[] }[] = [];
   const contents = (t: Transcript) => t.turns.map((turn) => turn.content);
   return {
     deps: {
-      nextTurn: (t: Transcript, missing?: string) => {
-        nextTurnSeen.push({ turns: contents(t), missing });
+      nextTurn: (t: Transcript, missing?: string, extractionFailed?: string[]) => {
+        nextTurnSeen.push({ turns: contents(t), missing, failed: extractionFailed });
         return Promise.resolve(`reply-${nextTurnSeen.length}`);
       },
       judge: (t: Transcript) => {
@@ -47,8 +53,8 @@ function recordingDeps(judgments: CompletionJudgment[], outcomes: GenerateOutcom
         if (j === undefined) throw new Error('judge called more often than the test scripted');
         return Promise.resolve(j);
       },
-      generate: (t: Transcript, print: (line: string) => void) => {
-        generateSeen.push(contents(t));
+      generate: (t: Transcript, print: (line: string) => void, priorInvalidTags: string[]) => {
+        generateSeen.push({ turns: contents(t), prior: [...priorInvalidTags] });
         const o = outcomes.shift();
         if (o === undefined) throw new Error('generate called more often than the test scripted');
         if (o.ok) print('ARTIFACT');
@@ -61,7 +67,9 @@ function recordingDeps(judgments: CompletionJudgment[], outcomes: GenerateOutcom
   };
 }
 
-const FAIL: GenerateOutcome = { ok: false, message: 'RECOVERY-MESSAGE' };
+const TAGS = ['motor-dc', 'motor-driver'];
+const FAIL: GenerateOutcome = { ok: false, invalidTags: TAGS };
+const FAIL_GENERIC: GenerateOutcome = { ok: false, invalidTags: [] };
 const OK: GenerateOutcome = { ok: true };
 
 describe('runInterviewSession — the session survives a failed generation (#47)', () => {
@@ -76,8 +84,8 @@ describe('runInterviewSession — the session survives a failed generation (#47)
 
     const transcript = await runInterviewSession(deps, io);
 
-    // the failure was surfaced, not fatal
-    expect(said.some((l) => l.includes('RECOVERY-MESSAGE'))).toBe(true);
+    // the failure was surfaced, not fatal — and the message NAMES the values (#49 gap 1)
+    expect(said.some((l) => l.includes('"motor-dc"') && l.includes('"motor-driver"'))).toBe(true);
     // the judgment ran ONLY for the pre-failure turn — the post-failure turn skipped it (latch reset)
     expect(judgeSeen).toHaveLength(1);
     // the post-failure turn genuinely reached the interviewer, with the new content in view
@@ -86,9 +94,9 @@ describe('runInterviewSession — the session survives a failed generation (#47)
     expect(last.missing).toBeUndefined();
     // /done after the failure re-ran generation over the FULL transcript: old + new turns
     expect(generateSeen).toHaveLength(2);
-    expect(generateSeen[1]).toContain('A robot arm with three DC motors');
-    expect(generateSeen[1]).toContain('the motor driver is an L298N dual H-bridge');
-    expect(generateSeen[1].length).toBeGreaterThan(generateSeen[0].length);
+    expect(generateSeen[1].turns).toContain('A robot arm with three DC motors');
+    expect(generateSeen[1].turns).toContain('the motor driver is an L298N dual H-bridge');
+    expect(generateSeen[1].turns.length).toBeGreaterThan(generateSeen[0].turns.length);
     // the returned transcript survived the whole episode
     expect(transcript.turns.map((t) => t.content)).toContain('A robot arm with three DC motors');
   });
@@ -103,7 +111,7 @@ describe('runInterviewSession — the session survives a failed generation (#47)
     expect(judgeSeen).toHaveLength(2);
     expect(judgeSeen[1]).toContain('ok generate it now');
     expect(generateSeen).toHaveLength(2);
-    expect(generateSeen[1]).toContain('a rephrased detail');
+    expect(generateSeen[1].turns).toContain('a rephrased detail');
   });
 
   it('/quit after a failure exits deliberately with the transcript intact (never a crash path)', async () => {
@@ -113,8 +121,72 @@ describe('runInterviewSession — the session survives a failed generation (#47)
     const transcript = await runInterviewSession(deps, io);
 
     expect(generateSeen).toHaveLength(1);
-    expect(said.some((l) => l.includes('RECOVERY-MESSAGE'))).toBe(true);
+    expect(said.some((l) => l.includes('"motor-dc"'))).toBe(true);
     expect(transcript.turns.map((t) => t.content)).toContain('hello there');
+  });
+});
+
+describe('runInterviewSession — recovery transparency (#49)', () => {
+  it('the post-failure interviewer turn receives the failed values as the system note; a second failure ESCALATES', async () => {
+    const { io, said } = scriptedIo([
+      'A robot arm with motors',
+      '/done',
+      'What parts are not fitting?',
+      '/done',
+    ]);
+    const { deps, nextTurnSeen } = recordingDeps([CONTINUE], [FAIL, FAIL]);
+
+    const transcript = await runInterviewSession(deps, io);
+
+    // the interviewer was INFORMED (#49 gap 2): the recovering turn carried the failed values
+    const informed = nextTurnSeen.filter((c) => c.failed !== undefined);
+    expect(informed).toHaveLength(1);
+    expect(informed[0].failed).toEqual(TAGS);
+    expect(informed[0].turns).toContain('What parts are not fitting?');
+    // the second failure message differs and recommends /done (#49 gap 3 — no identical-message loop)
+    const failureMessages = said.filter((l) => l.includes('"motor-dc"'));
+    expect(failureMessages.length).toBeGreaterThanOrEqual(2);
+    const first = failureMessages[0];
+    const second = failureMessages[failureMessages.length - 1];
+    expect(second).not.toBe(first);
+    expect(second).toContain("I still couldn't represent");
+    expect(second).toContain('I recommend typing /done');
+    // transcript intact throughout
+    expect(transcript.turns.map((t) => t.content)).toContain('What parts are not fitting?');
+  });
+
+  it('the note does NOT leak: fail once, keep talking, succeed — exactly ONE nextTurn call carries it', async () => {
+    const { io } = scriptedIo(['a robot', '/done', 'post-failure turn', 'another ordinary turn', '/done']);
+    const { deps, nextTurnSeen } = recordingDeps([CONTINUE, CONTINUE], [FAIL, OK]);
+
+    await runInterviewSession(deps, io);
+
+    const informed = nextTurnSeen.filter((c) => c.failed !== undefined);
+    expect(informed).toHaveLength(1); // the recovering turn only — never a later one
+    expect(informed[0].turns).toContain('post-failure turn');
+    expect(nextTurnSeen[nextTurnSeen.length - 1].failed).toBeUndefined();
+  });
+
+  it('the ACCUMULATED bad values pre-seed the next generation (the notes promise is mechanically honest)', async () => {
+    const { io } = scriptedIo(['motors please', '/done', 'ok', '/done']);
+    const { deps, generateSeen } = recordingDeps([CONTINUE], [FAIL, OK]);
+
+    await runInterviewSession(deps, io);
+
+    expect(generateSeen[0].prior).toEqual([]); // nothing known before the first generation
+    expect(generateSeen[1].prior).toEqual(TAGS); // the failure's values carried into the retry generation
+  });
+
+  it('a values-unknown failure gets the generic message and still informs the interviewer (empty values)', async () => {
+    const { io, said } = scriptedIo(['a thing', '/done', 'hm', '/quit']);
+    const { deps, nextTurnSeen } = recordingDeps([CONTINUE], [FAIL_GENERIC]);
+
+    await runInterviewSession(deps, io);
+
+    expect(said.some((l) => l.includes('Something went wrong'))).toBe(true);
+    const informed = nextTurnSeen.filter((c) => c.failed !== undefined);
+    expect(informed).toHaveLength(1);
+    expect(informed[0].failed).toEqual([]);
   });
 });
 

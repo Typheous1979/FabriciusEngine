@@ -79,3 +79,51 @@ describe('Interviewer — mechanics (network-free)', () => {
     expect(plain).not.toContain('signaled they want to finish');
   });
 });
+
+// #49 gap 2 — the interviewer must never be blind to an extraction failure: when the user asked "What
+// parts are not fitting?" the model GUESSED about system state it cannot observe (confabulation risk,
+// worst for novices). The failure now reaches the next interviewer turn as a system note — with the
+// honesty constraint IN the note: state only what the system reported, never speculate about other
+// causes, never promise the parts will appear in the parts list.
+describe('buildInterviewerPrompt — the extraction-failure system note (#49)', () => {
+  it('names the failed values and carries the honesty constraint verbatim, after the transcript body', () => {
+    const prompt = buildInterviewerPrompt(transcript, undefined, ['motor-dc', 'motor-driver']);
+    expect(prompt).toContain('FAILED validation');
+    expect(prompt).toContain('"motor-dc"');
+    expect(prompt).toContain('"motor-driver"');
+    expect(prompt).toContain('state only what this note reports');
+    expect(prompt).toContain('Never speculate about other causes');
+    expect(prompt).toContain('never promise these parts will appear in the parts list');
+    // system-side, not dialogue: the note sits AFTER the conversation body
+    expect(prompt.indexOf('FAILED validation')).toBeGreaterThan(prompt.indexOf('A soil moisture logger'));
+  });
+
+  it('values-unknown variant: the note still informs, without inventing values', () => {
+    const prompt = buildInterviewerPrompt(transcript, undefined, []);
+    expect(prompt).toContain('FAILED validation');
+    expect(prompt).toContain('could not determine which specific parts');
+    expect(prompt).toContain('Never speculate about other causes');
+  });
+
+  it('threads through Interviewer.nextTurn to the complete() call', async () => {
+    let captured = '';
+    const spy: LlmClient = {
+      async complete(prompt: string): Promise<string> {
+        captured = prompt;
+        return 'ok';
+      },
+      async extractStructured<T>(_prompt: string, _schemaName: string): Promise<T> {
+        return undefined as T;
+      },
+    };
+    await new Interviewer(spy).nextTurn(transcript, undefined, ['motor-dc']);
+    expect(captured).toContain('"motor-dc"');
+    expect(captured).toContain('FAILED validation');
+  });
+
+  it('back-compat: without the parameter the prompt is byte-identical and note-free', () => {
+    const plain = buildInterviewerPrompt(transcript);
+    expect(buildInterviewerPrompt(transcript, undefined, undefined)).toBe(plain);
+    expect(plain).not.toContain('FAILED validation');
+  });
+});

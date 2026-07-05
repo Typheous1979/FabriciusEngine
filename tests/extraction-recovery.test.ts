@@ -1,10 +1,17 @@
 // #47 — extraction-failure recovery, module tier. A schema-invalid extraction was CORRECT rejection
 // (the ajv honesty layer worked); the defect was the session dying around it. These lock the module's
 // half: ONE automatic retry on enum-violation at /functions/N with corrective guidance that names EVERY
-// violating value and routes the unrepresentable part to notes — NEVER a similar-looking stand-in tag
+// violating value and routes the unrepresentable part to notes — NEVER a similar-looking tag stand-in
 // (the substitution class is worse than an omission) — and a typed, recoverable error otherwise. The
 // session loop's half (transcript survives, the interview continues) is tests/interview-session.test.ts.
 // ChatApp inherits this retry for free: it calls the same extract() (the layering payoff).
+//
+// #49 — recovery transparency (the first live run's gaps): the error's invalidTags is now the UNION
+// across attempts (the live run's nameless message: the second failure's class differed, so the first
+// attempt's known values were discarded before the user saw them); extract() accepts prior known-bad
+// values and PRE-SEEDS attempt 1 with the corrective guidance (what makes the recovery message's "I'll
+// keep them in the design notes" mechanically honest on the next /done); recoveryMessage names the
+// values and ESCALATES on a repeat failure (recommend /done, never the identical message twice).
 
 import { describe, it, expect } from 'vitest';
 import {
@@ -124,6 +131,53 @@ describe('LlmConversationModule.extract — one automatic retry on enum-violatio
   });
 });
 
+// #49 gap 1, the confirmed live mechanism: the thrown invalidTags came from the SECOND attempt only, so
+// a retry that failed in a DIFFERENT class discarded the first attempt's known values — the user got the
+// nameless generic message although the information existed in-process. The union closes that.
+describe('#49 — invalidTags is the UNION across attempts (the values are never discarded)', () => {
+  it('enum first, non-enum second: the error still names the first attempt\'s value', async () => {
+    const mock = new MockLlmClient({ structuredSequence: [INVALID_ONE, { projectType: 'nonsense' }] });
+    const err = await new LlmConversationModule(mock).extract(transcript).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ExtractionValidationError);
+    expect((err as ExtractionValidationError).invalidTags).toContain('motor-driver');
+  });
+
+  it('different enum values per attempt: the error carries them ALL', async () => {
+    const mock = new MockLlmClient({ structuredSequence: [INVALID_ONE, INVALID_TWO] });
+    const err = await new LlmConversationModule(mock).extract(transcript).catch((e: unknown) => e);
+    const tags = (err as ExtractionValidationError).invalidTags;
+    expect(tags).toContain('motor-driver');
+    expect(tags).toContain('dc-motor');
+  });
+});
+
+// #49 — the pre-seed: after a failed generation the session remembers the accumulated bad values and the
+// NEXT generation's FIRST attempt already carries the corrective guidance for them. This is load-bearing:
+// it is what makes the recovery message's notes promise mechanically honest on the next /done.
+describe('#49 — extract() pre-seeds attempt 1 with prior known-bad values', () => {
+  it('prior values put the corrective guidance (with the honesty sentence) in the FIRST prompt', async () => {
+    const mock = new MockLlmClient({ structuredSequence: [VALID] });
+    await new LlmConversationModule(mock).extract(transcript, ['motor-dc']);
+    expect(mock.extractPrompts).toHaveLength(1);
+    expect(mock.extractPrompts[0]).toContain('"motor-dc"');
+    expect(mock.extractPrompts[0]).toContain(NOTES_NOT_SUBSTITUTE);
+  });
+
+  it('a pre-seeded attempt that STILL fails retries with the union of prior + new values', async () => {
+    const mock = new MockLlmClient({ structuredSequence: [INVALID_ONE, VALID] });
+    await new LlmConversationModule(mock).extract(transcript, ['motor-dc']);
+    expect(mock.extractPrompts).toHaveLength(2);
+    expect(mock.extractPrompts[1]).toContain('"motor-dc"');
+    expect(mock.extractPrompts[1]).toContain('"motor-driver"');
+  });
+
+  it('no prior values (the empty array) leaves the first prompt correction-free (base behavior)', async () => {
+    const mock = new MockLlmClient({ structuredSequence: [VALID] });
+    await new LlmConversationModule(mock).extract(transcript, []);
+    expect(mock.extractPrompts[0]).not.toContain('Correction');
+  });
+});
+
 // Defense-in-depth (operator condition 5): the retry routes unrepresentable parts to NOTES, whose io
 // counts remain — the #42 Part 2a audit must PROVABLY catch that shape downstream. Motors dropped to
 // notes with pwmOut/digitalOut declared -> the "Declared connections nothing in this list uses:" lines
@@ -150,36 +204,37 @@ describe('#47 × #42 — a notes-routed retry result is caught by the unaccounte
   });
 });
 
-describe('generateDesign — the recoverable generation seam the CLI uses', () => {
+describe('generateDesign — the recoverable generation seam the CLI uses (#49: outcome carries the values)', () => {
   const deps = (mock: MockLlmClient) => ({
     conversation: new LlmConversationModule(mock),
     recommender: new TrivialRecommender(),
     provider: new FixtureComponentSearchProvider(),
   });
 
-  it('failure: plain-language message (names the value, no stack trace), transcript untouched', async () => {
+  it('failure: {ok:false} carries the violating values for the session to compose from; transcript untouched', async () => {
     const mock = new MockLlmClient({ structuredSequence: [INVALID_ONE, INVALID_ONE] });
     const snapshot = JSON.parse(JSON.stringify(transcript)) as Transcript;
     const printed: string[] = [];
 
-    const outcome = await generateDesign(deps(mock), transcript, (l) => printed.push(l));
+    const outcome = await generateDesign(deps(mock), transcript, (l) => printed.push(l), []);
 
     expect(outcome.ok).toBe(false);
-    const message = outcome.ok ? '' : outcome.message;
-    expect(message).toContain('"motor-driver"');
-    expect(message).toContain('Nothing is lost');
-    expect(message).toContain('/done');
-    expect(message).toContain('/quit');
-    expect(message).not.toContain('    at '); // no stack frames
-    expect(message).not.toContain('ExtractionValidationError'); // no error-class jargon
+    expect(outcome.ok ? [] : outcome.invalidTags).toContain('motor-driver');
     expect(transcript).toEqual(snapshot); // the loop state survives the failure
+  });
+
+  it('threads prior known-bad values through to the pre-seeded extraction (#49)', async () => {
+    const mock = new MockLlmClient({ structuredSequence: [VALID] });
+    const outcome = await generateDesign(deps(mock), transcript, () => undefined, ['motor-dc']);
+    expect(outcome.ok).toBe(true);
+    expect(mock.extractPrompts[0]).toContain('"motor-dc"');
   });
 
   it('the SAME transcript object then succeeds against a valid extraction (recover-then-retry)', async () => {
     const mock = new MockLlmClient({ structured: VALID });
     const printed: string[] = [];
 
-    const outcome = await generateDesign(deps(mock), transcript, (l) => printed.push(l));
+    const outcome = await generateDesign(deps(mock), transcript, (l) => printed.push(l), []);
 
     expect(outcome.ok).toBe(true);
     const text = printed.join('\n');
@@ -187,13 +242,43 @@ describe('generateDesign — the recoverable generation seam the CLI uses', () =
     expect(text).toContain('"projectType"');
     expect(text).toContain('── Suggested design ──');
   });
+});
 
-  it('recoveryMessage: a non-extraction error gets the generic wording (still transcript-safe, three paths)', () => {
-    const message = recoveryMessage(new Error('boom'));
+// #49 gaps 1 + 3 — the user-facing wordings, session-composed (the repeat state lives in the loop).
+describe('recoveryMessage — names the values; escalates on repeat; generic boundary unchanged', () => {
+  const VALUES = ['motor-dc', 'motor-driver'];
+
+  it('first failure: names every value, promises notes, says no rephrase needed, three paths, no jargon', () => {
+    const message = recoveryMessage(VALUES, false);
+    expect(message).toContain("I couldn't represent these as known part types");
+    expect(message).toContain('"motor-dc"');
+    expect(message).toContain('"motor-driver"');
+    expect(message).toContain('design notes');
+    expect(message).toContain("don't need to rephrase");
     expect(message).toContain('Nothing is lost');
     expect(message).toContain('/done');
     expect(message).toContain('/quit');
-    expect(message).not.toContain('boom'); // plain language, never internals
+    expect(message).not.toContain('    at '); // no stack frames
+    expect(message).not.toContain('ExtractionValidationError'); // no error-class jargon
+  });
+
+  it('repeat failure ESCALATES: still-couldn\'t phrasing + the explicit /done recommendation — never the identical message twice', () => {
+    const first = recoveryMessage(VALUES, false);
+    const repeat = recoveryMessage(VALUES, true);
+    expect(repeat).not.toBe(first);
+    expect(repeat).toContain("I still couldn't represent");
+    expect(repeat).toContain('"motor-dc"');
+    expect(repeat).toContain('"motor-driver"');
+    expect(repeat).toContain('I recommend typing /done');
+    expect(repeat).toContain('the rest stays in the design notes');
+  });
+
+  it('values unknown (non-enum failure): the generic wording, first AND repeat — the documented boundary (no notes fallback to promise, so no /done recommendation)', () => {
+    const generic = recoveryMessage([], false);
+    expect(generic).toContain('Something went wrong');
+    expect(generic).toContain('Nothing is lost');
+    expect(generic).toContain('/quit');
+    expect(recoveryMessage([], true)).toBe(generic);
   });
 });
 

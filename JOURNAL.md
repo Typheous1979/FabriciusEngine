@@ -1,6 +1,62 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-05 — M6 #49 fix: recovery transparency — name the values, inform the interviewer, escalate, pre-seed; PR open (Fixes #49)
+- **Why:** the first live run of the #48 recovery (DC-motor arm, extraction failed twice) validated the
+  survival mechanics but exposed three transparency gaps (**#49**, filed this run, bug+priority:med, M6):
+  the message never named the failing values although they existed in-process; the interviewer, asked
+  "What parts are not fitting?", GUESSED about system state it cannot observe (confabulation-about-system-
+  state — worst for the novices this app targets); and the second failure repeated the identical message.
+  Same run also surfaced **#50** (2 buttons + encoder → the encoder's `{digitalIn:2}` consumption absorbs
+  the buttons' count; correctly-silent audit, buttons vanish surface-free — cross-tag count attribution,
+  #24/#25 territory, unmilestoned, deferred). **Root cause of gap 1 CONFIRMED in recon:** extract() threw
+  with `invalidTags` from the SECOND attempt only — a retry failing in a different class discarded the
+  first attempt's known values, so the generic nameless wording fired.
+- **The four behaviors (operator-approved plan + conditions):**
+  1. **Union:** `ExtractionValidationError.invalidTags` = prior ∪ attempt-1 ∪ attempt-2 values — never
+     discarded. The message names every one: "I couldn't represent these as known part types: "motor-dc",
+     "motor-driver". … I'll keep them in the design notes — you don't need to rephrase them." plus the
+     three paths. Session-composed (`recoveryMessage(invalidTags, repeat)` — the repeat state lives in
+     the loop, not in generateDesign; `GenerateOutcome` failure arm now carries `invalidTags`).
+  2. **Pre-seed (load-bearing, operator):** `extract(transcript, priorInvalidTags?)` — the session
+     accumulates every failed generation's values and the NEXT generation's FIRST attempt already carries
+     the corrective guidance for them; a pre-seeded attempt that still fails retries with the full union.
+     This is what makes the message's notes promise mechanically honest on the next /done.
+  3. **The interviewer is informed (one turn, no leak):** `buildInterviewerPrompt(transcript, missing?,
+     extractionFailed?)` — the #41 additive-param pattern, byte-back-compat locked. The recovering turn
+     (which already skips the judgment) passes the accumulated values; the note carries the HONESTY
+     CONSTRAINT verbatim: "state only what this note reports … Never speculate about other causes, and
+     never promise these parts will appear in the parts list." The grounded reply enters the transcript,
+     so persistence is unnecessary — the no-leak test proves exactly ONE nextTurn call ever carries it.
+     Valueless variant ("could not determine which specific parts") keeps the interviewer non-blind on
+     non-enum failures.
+  4. **Escalation:** failureCount ≥ 2 → "I still couldn't represent these as known part types: …
+     Rephrasing is unlikely to help — … I recommend typing /done: I'll generate what I can represent,
+     and the rest stays in the design notes." — never the identical message twice. Values-unknown
+     boundary: the generic wording first AND repeat (a non-enum failure has no notes fallback — a /done
+     recommendation there would be false hope). Consciously accepted (operator): no force-generate floor;
+     pathological repeat-failure leaves a live honest session with /quit — the schema stays the contract,
+     a faked Requirements is never produced.
+- **Tests (+16 deterministic; skips stay 21):** extraction-recovery — union (enum-then-non-enum keeps the
+  first attempt's value: the live gap's exact shape), cross-attempt value union, pre-seed in attempt 1 +
+  union-on-pre-seeded-failure + empty-prior-is-correction-free, recoveryMessage wording locks (first /
+  repeat / generic boundary), generateDesign outcome shape + prior threading (flagged intent-preserving
+  updates from the #47 shapes); interview-session — note-threading + escalation e2e, no-leak, accumulated
+  pre-seed reaches generate, values-unknown generic + empty note (stub shapes updated); interviewer — the
+  system note with the verbatim honesty constraint, valueless variant, nextTurn threading, byte
+  back-compat. E7 sharpened (flagged): any failure on the crash-run shape must NAME actual values
+  (invalidTags non-empty + recoveryMessage contains each). Staged red at BOTH levels: TS2554/TS2339/TS2353
+  across all four seams, then 12 runtime failures with shapes in and the four behaviors absent.
+- **Gate (in-container):** `npm ci` ✓ lint ✓ typecheck ✓ test **346 passed | 21 skipped (41 files)** ✓;
+  full eval **9/9, suiteMean 1.000, 0 violations, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5; not in the
+  eval path; no schema change; evals/ untouched). ChatApp boundary note: it inherits the richer union on
+  the error object; its own display (raw err.message) unchanged — web surfacing parity is an unchartered
+  follow-up.
+- **Handoff:** operator review + merge (merge-commit; "Fixes #49" the only closing keyword, grep-checked);
+  live-validate: the message names the values, the interviewer answers from the report, the second
+  failure recommends /done, /done lands motors in notes + the #42 audit lines. #46 (vocabulary) and #50
+  (count attribution) remain the operator's open decisions; #42 live validation still pending.
+
 ## 2026-07-05 — M6 #47 fix: extraction-failure recovery — the session survives, one honest retry; PR open (Fixes #47)
 - **Why:** the DC-motor live run (25 turns: 3× DC motor + 2× L298N + joystick + 3 pots + WS2812B,
   dual-rail): extraction emitted a tag outside the closed enum for the motor/driver parts (they have no

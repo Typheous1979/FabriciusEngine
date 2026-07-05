@@ -37,10 +37,11 @@ async function main(): Promise<void> {
   try {
     await runInterviewSession(
       {
-        nextTurn: (transcript, missing) => interviewer.nextTurn(transcript, missing),
+        nextTurn: (transcript, missing, extractionFailed) =>
+          interviewer.nextTurn(transcript, missing, extractionFailed),
         judge: (transcript) => stateMachine.judgeCompletion(transcript),
-        generate: (transcript, print) =>
-          generateDesign({ conversation, recommender, provider }, transcript, print),
+        generate: (transcript, print, priorInvalidTags) =>
+          generateDesign({ conversation, recommender, provider }, transcript, print, priorInvalidTags),
       },
       {
         ask: () => rl.question('you: '),

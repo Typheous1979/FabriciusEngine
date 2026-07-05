@@ -14,6 +14,7 @@ import {
 } from '../src/modules/conversation/conversation-module';
 import { AnthropicLlmClient } from '../src/shared/llm/anthropic-llm-client';
 import { validateRequirements } from '../src/shared/models';
+import { recoveryMessage } from '../src/cli/interview-session';
 import { makeCheckContext, constraintSupplyRail } from '../src/checks';
 import { normalizeAttributeValue } from '../src/modules/search/normalize';
 import type { Part, BillOfMaterials, Netlist, CheckContext, Requirements } from '../src/checks';
@@ -173,6 +174,13 @@ describe('LlmConversationModule.extract — #47 recovery on the crash-run shape 
         expect(validateRequirements(req).valid).toBe(true);
       } catch (err) {
         expect(err).toBeInstanceOf(ExtractionValidationError);
+        // #49 sharpening: this shape's failure class is the invented tag, so any failure must NAME the
+        // actual values (the union across attempts) — the recovery message composes from exactly these.
+        const tags = (err as ExtractionValidationError).invalidTags;
+        expect(tags.length).toBeGreaterThan(0);
+        for (const tag of tags) {
+          expect(recoveryMessage(tags, false)).toContain(`"${tag}"`);
+        }
       }
     },
     60000, // up to two model calls (the corrective retry)
