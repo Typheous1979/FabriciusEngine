@@ -9,24 +9,29 @@ honesty: vocabulary (PR #33), MCU family→part resolution (PR #34), power-model
 checks (PR #36), interviewer + extraction rail-awareness — input-vs-logic voltage (PR #37), the
 completion-regex anchor-fix (PR #40), LLM-based completion + sufficiency detection (PR #41, merged;
 **#38 + #39 CLOSED** after the operator's live validation), #42 Part 1 — part-class function tags
-(PR #43, merged), #42 Part 2a — the io-consumption audit, coverage-side only (PR #44, merged, main tip
-`c822456`; **#42 OPEN** — reopened after an accidental keyword-close at merge, awaiting the operator's
-live validation; **Part 2b DEFERRED gated on #24**), and **the #35 fix — jobFitness treats unmapped tags
-as violated with a family-aware MCU-intrinsic carve-out, coverage folds intrinsic tags** (this run, PR
-open, Fixes #35). Live CLI testing surfaced observations #24/#25/#35, the premature-completion bug #38
-(closed), and the #42 coverage blind spot (robot-arm run, 2026-07-04).
-**Tracking surface: GitHub issues #18–#42** (source of truth for open defects/work-items, NOT this file).
-Milestones: M6 (#21/#22/#25/#26/#30/#35/#42) + Docs & contract sweep (#27/#28/#29/#31).
+(PR #43, merged), #42 Part 2a — the io-consumption audit, coverage-side only (PR #44, merged; **#42
+OPEN** — reopened after an accidental keyword-close at merge, awaiting the operator's live validation;
+**Part 2b DEFERRED gated on #24**), the #35 fix — jobFitness treats unmapped tags as violated with a
+family-aware MCU-intrinsic carve-out, coverage folds intrinsic tags (PR #45, merged, main tip `0dcb772`;
+**#35 CLOSED** by the merge), and **the #47 fix — extraction-failure recovery: the session survives, one
+honest retry on enum-violation** (this run, PR open, Fixes #47). Live CLI testing surfaced observations
+#24/#25/#35, the premature-completion bug #38 (closed), the #42 coverage blind spot (robot-arm run,
+2026-07-04), and the DC-motor crash run (2026-07-05): **#46** (no motor/driver tags — vocabulary,
+deferred to the operator under epic #25) + **#47** (the session-killing extraction failure — fixed this
+run). **Tracking surface: GitHub issues #18–#47** (source of truth for open defects/work-items, NOT this
+file). Milestones: M6 (#21/#22/#25/#26/#30/#42/#47) + Docs & contract sweep (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-04 on `fix/m6-job-fitness-unmapped`, off main `c822456`, in-container — not assumed):**
-`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **312 passed | 20 skipped, 39 files** ✓ → full eval
-**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ — per-scenario S/V/U byte-identical and the
-expectRules drift check silent (all 9 scenarios have ≥1 mapped function so the widened predicate agrees
-with the old one everywhere; zero scenarios carry unmapped/intrinsic tags; detail strings are read nowhere
-in src/evals). Deterministic passes 301→312 (+11: family-aware carve-out cases incl. atmega+wifi violated,
-the split-wording locks, the only-unmapped applicability case, the disjointness invariant, and the three
-e2e surface-agreement cases); **skips stay 20**. Staged red at BOTH levels: TS2305/TS2339 compile errors
-(missing MCU_INTRINSIC_TAGS export/shape) + 12 runtime failures before the source change.
+**Gate (RUN 2026-07-05 on `fix/m6-extraction-recovery`, off main `0dcb772`, in-container — not assumed):**
+`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **330 passed | 21 skipped, 41 files** ✓ → full eval
+**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ — byte-identical (extraction is not in the eval path:
+the runner feeds frozen Requirements JSONs straight to recommend; checks/recommend/presentation untouched;
+no schema change). Deterministic passes 312→330 (+18: the retry mechanics incl. every-value naming, the
+verbatim notes-not-substitute prompt lock, the ajv enum-message detection contract, the session-loop
+recovery/latch-reset//done-full-transcript cases, the #47×#42 notes-routed-backstop e2e, the recoverable
+generateDesign seam); **skips 20→21** (E7, the env-gated crash-run shape). Staged red at BOTH levels:
+2 suites failed to load (interview-session module + ExtractionValidationError export absent), then 6
+runtime failures (4 retry-dependent, 2 latch-reset-dependent) with the infrastructure in but the two
+chartered behaviors deliberately absent.
 
 **Standing reporting rule (operator, 2026-07-03):** every increment report must explicitly confirm
 PROGRESS.md and JOURNAL.md were updated — treat that as part of gate-green. (This file had gone stale
@@ -119,7 +124,8 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   awaiting the operator's live validation of the bypass case. New PR-body discipline: no closing verb
   adjacent to any issue number except an intended closure, enforced by a grep self-check before submission.
 - **M6 #35 fix: jobFitness treats unmapped tags as violated; family-aware MCU-intrinsic carve-out;
-  coverage folds intrinsic tags — BUILT this run, PR open (Fixes #35).** Three coordinated edits + the
+  coverage folds intrinsic tags — MERGED (PR #45, main tip `0dcb772`; #35 CLOSED by the merge).**
+  Three coordinated edits + the
   fold: (1) `job-fitness.ts` quantifies over ALL requested tags — unmapped non-intrinsic → violated (the
   oracle now agrees with the coverage surface); mapped-partless unchanged; SPLIT violated detail mirrors
   coverage's two reasons (`no part fulfills: motor-servo (no category in the catalog), display-lcd (no
@@ -132,36 +138,60 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   carve-out∩mapped = ∅. (4) The coverage walk skips tags intrinsic FOR THE SELECTED FAMILY (nothing is
   missing — not an omission), so esp32+wifi shows NO coverage line AND a satisfied check; atmega+wifi shows
   the coverage line AND a violated check — **the two surfaces agree in every case** (e2e-locked).
+- **M6 #47: extraction-failure recovery — BUILT this run, PR open (Fixes #47).** The DC-motor crash run:
+  a schema-invalid extraction (enum violation — the motor/driver parts have no tags, #46) threw, the CLI's
+  catch printed one line and exited, and a 25-turn transcript died. The rejection was CORRECT; the session
+  dying was the defect — **fail-honest is now fail-recoverable.** (1) The retry lives in
+  `LlmConversationModule.extract()` (the only holder of the raw pre-validation object): ONE automatic
+  retry, ONLY on ajv enum-failure at `/functions/N` (every other failure class goes straight to the
+  recoverable path — no generic retries that could mask schema drift); the corrective guidance names
+  EVERY violating value and carries the honesty constraint VERBATIM — "do not pick a similar-looking tag
+  as a stand-in; record it verbatim in notes." — never nearest-tag (a notes-routed part stays invisible
+  to coverage — known, accepted — but its io counts remain visible to the #42 Part 2a backstop,
+  e2e-locked). **ChatApp inherits the retry for free** (same extract() — the layering payoff). (2) NEW
+  `ExtractionValidationError` (typed, recoverable; message format unchanged). (3) NEW
+  `src/cli/interview-session.ts` — the session loop + generateDesign factored out of interview.ts
+  (wiring-only now) so the recovery is deterministically testable: on failure the transcript is preserved,
+  a plain-language message prints (no stack trace; names what didn't fit; states the three paths:
+  keep talking / `/done` retry / `/quit`), and the loop continues — the FIRST post-failure turn skips the
+  completion judgment (the latch reset: a stale "done" cannot bounce the user back into the failing
+  generation) and genuinely reaches the interviewer; judging resumes next turn; `/done` regenerates over
+  the FULL transcript including turns added since. MockLlmClient gained additive `structuredSequence` +
+  `extractPrompts` capture.
 
 ## Next
-1. **Operator:** review + merge the #35 PR (merge-commit; closes #35 via "Fixes #35"), then live-validate
-   the Part 2a bypass case (`npm run cli`): an io count with no tag must surface the "Declared connections
-   nothing in this list uses:" line; the tagged pots shape must fold. Optionally also eyeball the #35
+1. **Operator:** review + merge the #47 PR (merge-commit; closes #47 via "Fixes #47"), then live-validate:
+   re-run the DC-motor interview shape — the session must survive the failure (or succeed via the retry
+   with motors in notes + the #42 audit lines). Still pending from earlier increments: live-validate the
+   Part 2a bypass case (an io count with no tag → the "Declared connections nothing in this list uses:"
+   line; the tagged pots shape must fold), then close **#42 manually**. Optionally eyeball the #35
    surfaces live (esp32+wifi: no coverage line, check met; a servo request: coverage line + check not
-   met). Then close **#42 manually**. With a key, the Part 1 E4–E6 extraction tests remain runnable.
-2. **#42 Part 2b (DEFERRED, operator-gated):** the scored oracle rule — gated on **#24** (io counts need a
+   met). With a key, E4–E7 extraction tests remain runnable.
+2. **#46 (operator vocabulary decision, epic #25):** whether/which motor/driver tags to add (fixtureless
+   strip-pattern entries would give the DC-motor stack the honest-omission path instead of the notes
+   fallback). Deferred — human-authored.
+3. **#42 Part 2b (DEFERRED, operator-gated):** the scored oracle rule — gated on **#24** (io counts need a
    trustable/undetermined state; a rule over always-potentially-confabulated input is perpetual-unknown =
    false assurance) and eval-coupled (operator `expectRules` edits in 3–5 locked scenarios). Recorded on
    #42 + cross-referenced on #24 at PR time.
-3. #22 follow-ons: **netlist rail identity** (rail-to-rail-short + wrong-rail-pull-up gaps) and, only if
+4. #22 follow-ons: **netlist rail identity** (rail-to-rail-short + wrong-rail-pull-up gaps) and, only if
    live testing shows input/logic conflation persists, the **Option 2 `inputVolts`** escalation (documented,
    not built).
-4. Human-gated contract sweep: #26 / C1 eval scenario — a multi-peripheral / multi-count / multi-family /
+5. Human-gated contract sweep: #26 / C1 eval scenario — a multi-peripheral / multi-count / multi-family /
    **multi-rail** scenario would regression-lock #17/#21/#30 and the recent increments (operator authors
    `evals/`; the loop must not); #28 / C3 LLM-client ADR, #29 / C4 doc reconciliation, #31 / C6 roadmap.
-5. **#35 — FIXED this run (PR open, closes on merge):** the quantification asymmetry is gone; both walks
-   consult the same family-aware tables. #25 (substitution class) remains the open epic.
 - **Optional follow-up (not chartered):** the coarse-`mcu`-category resolution debt (`mcu-queries.ts`).
 
 ## Blockers
 - None.
 
 ## Known issues / deferred
-- **Open defects / work-items: GitHub issues #21–#31 + #35 + #42** (B1 #21 + B2 #22 = `safety` +
-  `priority:high`; B5 #25 = the epic tracking B1/B2/B4; **#35 = FIXED this run — closes when the PR
-  merges** (jobFitness unmapped→violated + family-aware intrinsic carve-out + coverage fold);
+- **Open defects / work-items: GitHub issues #21–#31 + #42 + #46 + #47** (B1 #21 + B2 #22 = `safety` +
+  `priority:high`; B5 #25 = the epic tracking B1/B2/B4; **#35 CLOSED 2026-07-04** by the PR #45 merge;
   **#42 = the coverage blind spot: Parts 1 + 2a MERGED (PRs #43/#44); Part 2b DEFERRED gated on #24;
-  OPEN (reopened after an accidental keyword-close) until the operator live-validates the bypass case.**
+  OPEN (reopened after an accidental keyword-close) until the operator live-validates the bypass case;**
+  **#46 = no motor/driver tags (unmilestoned, epic-#25 vocabulary territory, operator decision);
+  #47 = the session-killing extraction failure — FIXED this run, closes when the PR merges.**
   #38/#39 CLOSED 2026-07-04 after live validation of the #41 LLM judgment). #22's netlist rail-blind gaps
   (rail-to-rail short, wrong-rail pull-up) need netlist rail identity — deferred beyond the checks-only
   increment.

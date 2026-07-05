@@ -19,8 +19,60 @@ export interface ConversationModule {
   extract(transcript: Transcript): Promise<Requirements>;
 }
 
-export function buildExtractionPrompt(transcript: Transcript): string {
+/**
+ * Extraction produced a schema-invalid Requirements even after any retry — the RECOVERABLE failure class
+ * (#47). The rejection itself is the honesty layer working; callers (the CLI session loop, ChatApp's
+ * catch) turn this into a message and keep the conversation alive, never a dead session. `invalidTags` =
+ * the enum-violating functions[] values (empty for non-enum validation failures); the message keeps the
+ * pre-#47 `…failed validation…` format.
+ */
+export class ExtractionValidationError extends Error {
+  constructor(
+    readonly errors: string[],
+    readonly invalidTags: string[],
+  ) {
+    super(`Requirements extraction failed validation: ${errors.join('; ')}`);
+    this.name = 'ExtractionValidationError';
+  }
+}
+
+// The retry trigger (#47): ajv's enum failure at a functions[] index, as flattened by validate.ts's
+// `${instancePath} ${message}` formatter. tests/extraction-recovery locks this exact string against a
+// real invalid tag, so an ajv message change goes red there — never a silently dead retry.
+const FUNCTIONS_ENUM_ERROR_RE = /^\/functions\/(\d+) must be equal to one of the allowed values$/;
+
+/** The enum-violating functions[] values named by the validation errors (deduped, extraction order). */
+function invalidFunctionTags(errors: string[], req: Requirements): string[] {
+  const tags = new Set<string>();
+  for (const error of errors) {
+    const match = FUNCTIONS_ENUM_ERROR_RE.exec(error);
+    if (match !== null) {
+      const value = (req.functions as readonly unknown[])[Number(match[1])];
+      if (value !== undefined) {
+        tags.add(String(value));
+      }
+    }
+  }
+  return [...tags];
+}
+
+export function buildExtractionPrompt(transcript: Transcript, invalidTags?: string[]): string {
   const body = transcript.turns.map((t) => `${t.role}: ${t.content}`).join('\n');
+  // #47 corrective retry — the HONESTY CONSTRAINT lives in this text: the failed part goes to notes,
+  // VERBATIM, never a similar-looking stand-in tag. For the rejected part this deliberately overrides the
+  // base guidance's nearest-honest-tag line (the model already tried a tag and validation said no; notes
+  // is the only honest landing place left). A notes-routed part is invisible to coverage (known, accepted
+  // — the #42 Part 2b / #25 territory) but its io counts stay visible to the unaccounted-io backstop; a
+  // silently swapped tag would misrepresent the design, which is worse than an omission.
+  const correction =
+    invalidTags === undefined || invalidTags.length === 0
+      ? ''
+      : `Correction — your previous extraction was rejected by validation:
+${invalidTags.map((t) => `- functions[] contained "${t}", which is not one of the allowed tags.`).join('\n')}
+- Use ONLY the allowed function tags. For each part that produced a rejected value: do not pick a similar-looking tag as a stand-in; record it verbatim in notes. Leaving it out of functions[] and recording it in notes is honest — a wrong-but-valid tag would silently misrepresent the design, which is worse than an omission.
+- Everything else in the conversation must still be extracted normally.
+
+`;
   // #22 Surface B — power/voltage guidance. The schema alone (rails?: Rail[]) does not tell the model that
   // supply.railVolts is the MCU's LOGIC voltage, not the INPUT voltage; without this, "ESP32 over USB"
   // flattens to railVolts:5 and the 3.3V ESP32 false-flags (the #35 bug). This teaches logic-vs-input and
@@ -41,7 +93,7 @@ Parts and function-tag guidance:
 - When no tag exactly names a requested part, use the closest tag ONLY if the part genuinely is one of that kind; if nothing fits, still choose the nearest honest tag and record the exact part in notes — never let a requested part become only a number.
 - Do not drop a tag because you doubt the catalog has such a part — unavailable parts are reported honestly downstream; represent what was requested.
 
-Conversation:
+${correction}Conversation:
 ${body}`;
 }
 
@@ -49,13 +101,29 @@ export class LlmConversationModule implements ConversationModule {
   constructor(private readonly llm: LlmClient) {}
 
   async extract(transcript: Transcript): Promise<Requirements> {
-    const prompt = buildExtractionPrompt(transcript);
+    const first = await this.attempt(buildExtractionPrompt(transcript));
+    if (first.valid) {
+      return first.req;
+    }
+    // #47: ONE automatic retry, ONLY on enum-violation at /functions/N — the model invented a tag, and
+    // the corrective guidance names every violating value and routes those parts to notes. Every other
+    // failure class goes straight to the recoverable error: a generic retry could mask schema-drift bugs.
+    const invalidTags = invalidFunctionTags(first.errors, first.req);
+    if (invalidTags.length === 0) {
+      throw new ExtractionValidationError(first.errors, []);
+    }
+    const second = await this.attempt(buildExtractionPrompt(transcript, invalidTags));
+    if (second.valid) {
+      return second.req;
+    }
+    throw new ExtractionValidationError(second.errors, invalidFunctionTags(second.errors, second.req));
+  }
+
+  /** One structured call + defaults + structural validation — the unit the retry repeats. */
+  private async attempt(prompt: string): Promise<{ valid: boolean; errors: string[]; req: Requirements }> {
     const raw = await this.llm.extractStructured<Partial<Requirements>>(prompt, 'Requirements');
     const req = applyRequirementsDefaults(raw);
     const result = validateRequirements(req);
-    if (!result.valid) {
-      throw new Error(`Requirements extraction failed validation: ${result.errors.join('; ')}`);
-    }
-    return req;
+    return { valid: result.valid, errors: result.errors, req };
   }
 }
