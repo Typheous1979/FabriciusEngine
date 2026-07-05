@@ -95,9 +95,10 @@ Power/voltage guidance:
 - When everything in the design runs at a single voltage (for example a bare ESP32 on USB, or an all-3.3V sensor design), leave rails out entirely and set railVolts to that one logic voltage. This is the common case.
 
 Parts and function-tag guidance:
-- Every physical part or component the person requested or agreed to MUST appear in functions[] as a function tag. The io counts describe PIN USAGE and NEVER substitute for representing a part — a part captured only as an io count silently disappears from the parts list.
+- Every physical part or component the person requested or agreed to MUST be represented: as a function tag when one genuinely names it, otherwise verbatim in notes. The io counts describe PIN USAGE and NEVER substitute for representing a part — a part captured only as an io count silently disappears from the parts list.
 - Example: three potentiometers for joint feedback -> functions[] includes "potentiometer" (io.analogIn may also be 3; the count complements the tag, never replaces it).
-- When no tag exactly names a requested part, use the closest tag ONLY if the part genuinely is one of that kind; if nothing fits, still choose the nearest honest tag and record the exact part in notes — never let a requested part become only a number.
+- A tag ASSERTS the part is that thing. Use a tag ONLY for parts genuinely of that kind — a reed switch is NOT a button, a manual power switch is NOT a relay, a GPS module is NOT a distance sensor. When no tag names the part, put NO tag for it: record the part verbatim in notes and keep its pins in the io counts. Unrepresentable parts are reported honestly downstream; a wrong-but-plausible tag silently misrepresents the design, which is worse than an omission.
+- functionCounts: for every tag in functions[], record how many of THAT part the person asked for (for example {"button": 2}). Distinct part types sharing a pin type must never merge into one tag's count — the io counts may legitimately exceed the sum of functionCounts, and the difference is surfaced honestly downstream.
 - Do not drop a tag because you doubt the catalog has such a part — unavailable parts are reported honestly downstream; represent what was requested.
 
 ${correction}Conversation:

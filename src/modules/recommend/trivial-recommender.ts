@@ -21,7 +21,7 @@ import type {
   NetConnection,
   UnaccountedIo,
 } from '../../shared/models';
-import { auditUnaccountedIo } from '../../shared/models';
+import { auditUnaccountedIo, AUDITED_IO_FIELDS, CATEGORY_IO_CONSUMPTION } from '../../shared/models';
 import {
   FUNCTION_ALLOWED_CATEGORIES,
   mcuIntrinsicReason,
@@ -58,6 +58,14 @@ const FUNCTION_IO_FIELD: Partial<Record<FunctionTag, keyof IoCounts>> = {
 };
 
 function requestedCount(req: Requirements, fn: FunctionTag): number {
+  // #50: an explicit per-tag attribution wins — extraction said HOW MANY of this part were asked for,
+  // so a shared io field can no longer multiply this tag's part (the door-alarm shape: 2 door sensors +
+  // 1 button merged to digitalIn:3 must never yield 3 pushbuttons). ABSENT functionCounts falls through
+  // to the legacy io-field heuristic byte-for-byte (the eval-compat contract).
+  const attributed = req.functionCounts?.[fn];
+  if (attributed !== undefined) {
+    return attributed;
+  }
   const field = FUNCTION_IO_FIELD[fn];
   return field ? Math.max(1, req.io[field]) : 1;
 }
@@ -276,6 +284,45 @@ function detectCoverage(
   // absent from CATEGORY_IO_CONSUMPTION by design, so they can never account for io.
   const consumers = peripherals.map((p) => ({ category: p.category, quantity: p.main.quantity ?? 1 }));
   const unaccountedIo = auditUnaccountedIo(req.io, consumers, unfulfilledMappedTags);
+
+  // #50 — the attribution-remainder check (the GUARANTEE; the extraction guidance is the ergonomics).
+  // The zero-vs-nonzero audit above cannot see a SHORTFALL: with quantity io-driven, one tag absorbs a
+  // shared field's whole count (2 door sensors + 1 button -> 3 silent pushbuttons). Once functionCounts
+  // caps quantities, declared counts can exceed what the selected parts attribute — that remainder is
+  // surfaced here, per field: "N declared; M attributed — R unattributed". Selection-independent like
+  // everything in this walk (expected is computed from the same peripherals on every path). Fold and
+  // exemption discipline unchanged: a folded field is already explained by its tag's coverage line, and
+  // the audit's own entries (accounted 0) already cover the no-consumer case — the remainder fires only
+  // when something consumed PART of the field. #24 posture: counts are declared, the line only SURFACES.
+  const folded = new Set<keyof IoCounts>();
+  for (const tag of unfulfilledMappedTags) {
+    for (const category of FUNCTION_ALLOWED_CATEGORIES[tag] ?? []) {
+      for (const [field, perUnit] of Object.entries(CATEGORY_IO_CONSUMPTION[category] ?? {})) {
+        if ((perUnit ?? 0) > 0) {
+          folded.add(field as keyof IoCounts);
+        }
+      }
+    }
+  }
+  for (const field of AUDITED_IO_FIELDS) {
+    const declared = req.io[field];
+    if (declared === 0 || folded.has(field)) {
+      continue;
+    }
+    let attributed = 0;
+    for (const c of consumers) {
+      attributed += (CATEGORY_IO_CONSUMPTION[c.category]?.[field] ?? 0) * c.quantity;
+    }
+    const remainder = declared - attributed;
+    if (attributed > 0 && remainder > 0) {
+      unaccountedIo.push({
+        field,
+        declared,
+        request: `${remainder} of ${declared} declared ${field} connections`,
+        reason: `${declared} declared; ${attributed} attributed — ${remainder} unattributed (parts discussed but not representable may account for the rest; see the design notes)`,
+      });
+    }
+  }
 
   return { coverage, unaccountedIo };
 }
