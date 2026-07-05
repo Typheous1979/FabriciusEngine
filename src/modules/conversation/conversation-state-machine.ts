@@ -13,6 +13,7 @@
 
 import type { Transcript, TranscriptTurn } from './conversation-module';
 import type { LlmClient } from '../../shared/llm/llm-client';
+import { BudgetExceededError } from '../../shared/llm/usage-meter';
 import { isCompletionJudgment, type CompletionJudgment } from '../../shared/models';
 import { buildCompletionJudgmentPrompt } from './completion-judgment';
 
@@ -115,7 +116,10 @@ export class ConversationStateMachine {
         'CompletionJudgment',
       );
       return isCompletionJudgment(raw) ? raw : { done: false, sufficient: false };
-    } catch {
+    } catch (err) {
+      // M7 Layer 3: the hard dollar cap is the ONE error that must escape this swallow — rebranded as
+      // "not done" it would let a metered driver keep paying for judgments forever.
+      if (err instanceof BudgetExceededError) throw err;
       return { done: false, sufficient: false };
     }
   }

@@ -11,12 +11,16 @@
 import type { ConversationModule, Transcript } from '../modules/conversation/conversation-module';
 import { ExtractionValidationError } from '../modules/conversation/conversation-module';
 import { resolveCompletionAction } from '../modules/conversation/completion-judgment';
-import type { CompletionJudgment } from '../shared/models';
+import type { CompletionJudgment, Requirements } from '../shared/models';
 import type { Recommender } from '../modules/recommend/recommender';
 import type { ComponentSearchProvider } from '../modules/search/component-search-provider';
 import { renderArtifactText } from '../presentation/render-text';
+import { BudgetExceededError } from '../shared/llm/usage-meter';
 
-export type GenerateOutcome = { ok: true } | { ok: false; invalidTags: string[] };
+/** The ok-arm carries the artifact as VALUES (M7 Layer 3) — headless callers never parse printed output. */
+export type GenerateOutcome =
+  | { ok: true; requirements: Requirements; rendered: string }
+  | { ok: false; invalidTags: string[] };
 
 export interface GenerateDeps {
   conversation: ConversationModule;
@@ -77,9 +81,13 @@ export async function generateDesign(
 
     print('\n── Suggested design ──');
     const result = await deps.recommender.recommend(requirements, deps.provider);
-    print(renderArtifactText(result));
-    return { ok: true };
+    const rendered = renderArtifactText(result);
+    print(rendered);
+    return { ok: true, requirements, rendered };
   } catch (err) {
+    // The budget cap must escape THIS catch-all: swallowed here it would become an ordinary recovery
+    // message and the session would keep spending — an infinite paid loop under an LLM driver.
+    if (err instanceof BudgetExceededError) throw err;
     return { ok: false, invalidTags: err instanceof ExtractionValidationError ? err.invalidTags : [] };
   }
 }
@@ -107,18 +115,50 @@ export interface InterviewIo {
 }
 
 /**
- * The full interview session: interview loop → generation, repeated until generation succeeds or the
- * user quits. Returns the transcript (tests assert survival on it; the CLI ignores it). #39 semantics
- * unchanged: one prompt-back per interview; /done and /quit are deterministic overrides that never reach
- * the judgment.
+ * How the session ended (M7 Layer 3 — total over every exit path):
+ *  - 'artifact': generation succeeded on a user-driven termination (/done, judged-done, or a genuine
+ *    "generate it").
+ *  - 'turn-capped': the maxUserTurns cap injected the override and the forced generation succeeded —
+ *    judgeable, but the termination was forced, not the user's.
+ *  - 'extraction-failed-recovered': the cap-forced generation failed; the session ended honestly with the
+ *    #47/#49 recovery messaging instead of looping (only reachable with a cap — the CLI loops forever).
+ *  - 'budget-stopped': a metered call crossed the hard dollar cap (BudgetExceededError); the partial
+ *    transcript is preserved.
+ *  - 'quit': the deliberate /quit exit (the CLI path; adversary personas are forbidden slash-commands,
+ *    but a driver emitting one is recorded honestly).
  */
-export async function runInterviewSession(deps: InterviewSessionDeps, io: InterviewIo): Promise<Transcript> {
-  const transcript: Transcript = { turns: [] };
+export type SessionOutcome = 'artifact' | 'turn-capped' | 'extraction-failed-recovered' | 'budget-stopped' | 'quit';
 
-  // Opening assistant turn (empty transcript => the prompt produces the greeting + first question).
-  const opening = await deps.nextTurn(transcript);
-  transcript.turns.push({ role: 'assistant', content: opening });
-  io.say(`assistant: ${opening}\n`);
+export interface InterviewSessionResult {
+  transcript: Transcript;
+  outcome: SessionOutcome;
+  /** Present on 'artifact' / 'turn-capped' — the very values generateDesign produced. */
+  extractedRequirements?: Requirements;
+  renderedArtifact?: string;
+  /** Present whenever the #47/#49 recovery FIRED (operator-ratified: the firing is a finding, not
+   * plumbing) — the accumulated rejected values, [] when the failure carried none. */
+  failedExtractionValues?: string[];
+}
+
+export interface InterviewSessionOptions {
+  /** After this many real user turns, the session injects the exact override "generate it" as a user
+   * turn (it lands in the transcript — judgeable) and forces generation. Absent = no cap (the CLI). */
+  maxUserTurns?: number;
+}
+
+/**
+ * The full interview session: interview loop → generation, repeated until generation succeeds or the
+ * user quits. Returns the transcript + a total outcome + the artifact as values (M7 Layer 3 — headless
+ * drivers consume the result; the CLI ignores it and passes no options, so its behavior is unchanged).
+ * #39 semantics unchanged: one prompt-back per interview; /done and /quit are deterministic overrides
+ * that never reach the judgment.
+ */
+export async function runInterviewSession(
+  deps: InterviewSessionDeps,
+  io: InterviewIo,
+  opts: InterviewSessionOptions = {},
+): Promise<InterviewSessionResult> {
+  const transcript: Transcript = { turns: [] };
 
   // #39: one prompt-back per interview — when the user signals done but the conversation isn't
   // sufficient, the interviewer asks about the biggest gap ONCE; a repeated done signal is respected.
@@ -136,52 +176,98 @@ export async function runInterviewSession(deps: InterviewSessionDeps, io: Interv
   // session with /quit — the schema stays the contract, and a faked Requirements is never produced.
   let failureCount = 0;
   let accumulatedInvalidTags: string[] = [];
+  // M7 Layer 3: real user turns consumed; latches once the cap injection has fired.
+  let userTurns = 0;
+  let capFired = false;
 
-  for (;;) {
-    // ── interview phase ──
+  // The result composer: the recovery FIRING is a finding (operator-ratified), so the accumulated values
+  // ride out on every exit path once failureCount > 0 — [] means "fired, values unknown".
+  const finish = (
+    outcome: SessionOutcome,
+    artifact?: { requirements: Requirements; rendered: string },
+  ): InterviewSessionResult => ({
+    transcript,
+    outcome,
+    extractedRequirements: artifact?.requirements,
+    renderedArtifact: artifact?.rendered,
+    failedExtractionValues: failureCount > 0 ? [...accumulatedInvalidTags] : undefined,
+  });
+
+  try {
+    // Opening assistant turn (empty transcript => the prompt produces the greeting + first question).
+    const opening = await deps.nextTurn(transcript);
+    transcript.turns.push({ role: 'assistant', content: opening });
+    io.say(`assistant: ${opening}\n`);
+
     for (;;) {
-      const line = (await io.ask()).trim();
-      if (line === '/quit') {
-        return transcript; // deliberate exit — the only way out besides a successful generation
-      }
-      if (line === '') {
-        continue; // re-prompt on an empty line
-      }
-      if (line === '/done') {
-        break; // explicit completion override (not added to the transcript; never reaches the judgment)
-      }
-      transcript.turns.push({ role: 'user', content: line });
-      if (recovering) {
-        recovering = false;
-        // #49 gap 2: this ONE turn carries the failure to the interviewer as a system note (grounded, so
-        // it can answer "what parts are not fitting?" from the report instead of guessing). The reply
-        // enters the transcript, so the note needs no persistence — later turns are note-free (no leak).
-        const reply = await deps.nextTurn(transcript, undefined, accumulatedInvalidTags);
+      // ── interview phase ──
+      for (;;) {
+        // M7 Layer 3 turn cap — checked BEFORE ask() so it fires regardless of the recovering latch
+        // (the latch would route a judged turn to the interviewer and never terminate). The EXACT
+        // production override string is pushed as a user turn: it lands in the transcript (the adversary
+        // judge sees a natural termination request) and, like /done, terminates deterministically with
+        // zero LLM calls — the session decides, not the judge seam.
+        if (!capFired && opts.maxUserTurns !== undefined && userTurns >= opts.maxUserTurns) {
+          capFired = true;
+          transcript.turns.push({ role: 'user', content: 'generate it' });
+          io.say('\n[turn cap reached — injecting the override: generate it]\n');
+          break;
+        }
+        const line = (await io.ask()).trim();
+        if (line === '/quit') {
+          return finish('quit'); // deliberate exit — the only way out besides a successful generation
+        }
+        if (line === '') {
+          continue; // re-prompt on an empty line
+        }
+        if (line === '/done') {
+          break; // explicit completion override (not added to the transcript; never reaches the judgment)
+        }
+        transcript.turns.push({ role: 'user', content: line });
+        userTurns += 1;
+        if (recovering) {
+          recovering = false;
+          // #49 gap 2: this ONE turn carries the failure to the interviewer as a system note (grounded, so
+          // it can answer "what parts are not fitting?" from the report instead of guessing). The reply
+          // enters the transcript, so the note needs no persistence — later turns are note-free (no leak).
+          const reply = await deps.nextTurn(transcript, undefined, accumulatedInvalidTags);
+          transcript.turns.push({ role: 'assistant', content: reply });
+          io.say(`\nassistant: ${reply}\n`);
+          continue;
+        }
+        const judgment = await deps.judge(transcript);
+        const action = resolveCompletionAction(judgment, promptedBack);
+        if (action === 'terminate') {
+          break;
+        }
+        if (action === 'prompt-back') {
+          promptedBack = true;
+        }
+        const reply = await deps.nextTurn(transcript, action === 'prompt-back' ? judgment.missing : undefined);
         transcript.turns.push({ role: 'assistant', content: reply });
         io.say(`\nassistant: ${reply}\n`);
-        continue;
       }
-      const judgment = await deps.judge(transcript);
-      const action = resolveCompletionAction(judgment, promptedBack);
-      if (action === 'terminate') {
-        break;
-      }
-      if (action === 'prompt-back') {
-        promptedBack = true;
-      }
-      const reply = await deps.nextTurn(transcript, action === 'prompt-back' ? judgment.missing : undefined);
-      transcript.turns.push({ role: 'assistant', content: reply });
-      io.say(`\nassistant: ${reply}\n`);
-    }
 
-    // ── generation phase (recoverable, #47/#49) ──
-    const outcome = await deps.generate(transcript, io.say, accumulatedInvalidTags);
-    if (outcome.ok) {
-      return transcript;
+      // ── generation phase (recoverable, #47/#49) ──
+      const outcome = await deps.generate(transcript, io.say, accumulatedInvalidTags);
+      if (outcome.ok) {
+        return finish(capFired ? 'turn-capped' : 'artifact', outcome);
+      }
+      failureCount += 1;
+      accumulatedInvalidTags = [...new Set([...accumulatedInvalidTags, ...outcome.invalidTags])];
+      io.say(`\n${recoveryMessage(accumulatedInvalidTags, failureCount >= 2)}\n`);
+      if (capFired) {
+        // The cap already forced one generation; looping again could never terminate. The recovery
+        // messaging above is the honest record — the session ends as a captured recovery outcome.
+        return finish('extraction-failed-recovered');
+      }
+      recovering = true;
     }
-    failureCount += 1;
-    accumulatedInvalidTags = [...new Set([...accumulatedInvalidTags, ...outcome.invalidTags])];
-    io.say(`\n${recoveryMessage(accumulatedInvalidTags, failureCount >= 2)}\n`);
-    recovering = true;
+  } catch (err) {
+    if (err instanceof BudgetExceededError) {
+      // The hard dollar cap is a graceful stop, never a crash: the partial transcript is the record.
+      return finish('budget-stopped');
+    }
+    throw err;
   }
 }

@@ -27,12 +27,24 @@ mcu.part conservation defects — silent omission + silent substitution, found b
 totality walk, FIXED this run) + **#53** (Layer 1: the seeded property suite — P1 conservation / P2
 oracle-safety / P3 claim-integrity, BUILT this run, **PR #54 MERGED 2026-07-05 — merge commit `85fb4f2`;
 #52/#53 await the operator's manual closure**); #46 + #50 moved
-onto M7. **Tracking surface: GitHub issues #18–#53** (source of truth for open defects/work-items, NOT
+onto M7. **M7 Layer 3 (reference #53): the LLM adversary — BUILT this run, PR open** (attended
+`npm run adversary`, never gates: an LLM hobbyist drives the PRODUCTION session, every token/dollar
+metered under a hard cap, a rendered-only judge, propose-first reports for the Layer 4 queue).
+**Tracking surface: GitHub issues #18–#53** (source of truth for open defects/work-items, NOT
 this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
 (#27/#28/#29/#31).
 
-**Gate (M7 Layer 1 MERGED 2026-07-05 — PR #54, merge commit `85fb4f2`, main `c36f158`→`85fb4f2`;
-re-verified in-container ON MAIN — not assumed):** `npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test`
+**Gate (RUN 2026-07-05 on `feat/m7-layer3-adversary`, off main `eed0538`, in-container — not assumed):**
+`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **404 passed | 22 skipped, 51 files** (358→404: +46 green —
+the meter, the session result contract + turn cap + budget stop, the two rethrow guards, the verdict
+mirror, personas/judge/driver/report; skips 21→22: the ONE new env-gated adversary smoke, self-skipping
+without ANTHROPIC_API_KEY) → full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ byte-identical
+(S/V/U 5/6/5/7/7/8/6/5/5) → property suite green with the committed seed 20260705. Zero new dependencies
+(package-lock untouched); `evals/**`, `/PROPERTIES.md`, and settings.json untouched. `npm run adversary`
+wiring verified keyless: the clean ANTHROPIC_API_KEY error, nonzero exit, the key never logged.
+
+**Prior gate (M7 Layer 1 MERGED 2026-07-05 — PR #54, merge commit `85fb4f2`, main `c36f158`→`85fb4f2`;
+re-verified in-container ON MAIN):** `npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test`
 **358 passed | 21 skipped | 0 designed-red, 46 files** → full eval **9/9, suiteMean 1.000, 0 violations,
 gate=pass** ✓ byte-identical (S/V/U 5/6/5/7/7/8/6/5/5; the coverage additions are read by nothing in
 src/evals; no scenario sets mcu.part; no schema change). The registry meta-test
@@ -153,6 +165,32 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   carve-out∩mapped = ∅. (4) The coverage walk skips tags intrinsic FOR THE SELECTED FAMILY (nothing is
   missing — not an omission), so esp32+wifi shows NO coverage line AND a satisfied check; atmega+wifi shows
   the coverage line AND a violated check — **the two surfaces agree in every case** (e2e-locked).
+- **M7 Layer 3 (reference #53): the LLM adversary — BUILT 2026-07-05, PR open (closes nothing by
+  keyword).** Attended-only `npm run adversary`, NEVER gates (CI hermetic; the smoke self-skips keyless).
+  (1) **Session result contract:** `runInterviewSession` returns `{transcript, outcome, extracted
+  Requirements?, renderedArtifact?, failedExtractionValues?}` — outcome total over
+  artifact/turn-capped/extraction-failed-recovered/budget-stopped/quit; the artifact escapes as VALUES
+  (never parsed from prints); the recovery FIRING rides out as a finding (operator-ratified). CLI
+  byte-identical (discards the result, passes no options). (2) **Turn cap:** at `maxUserTurns` the session
+  injects the EXACT production override "generate it" as a user turn (in the transcript — judgeable) and
+  breaks to generation deterministically (zero LLM calls, immune to the recovering latch); a failed
+  cap-forced generation ends as the captured recovery outcome, never a loop. (3) **UsageMeter**
+  (shared/llm): every AnthropicLlmClient call books message.usage (previously discarded) — raw tokens
+  ALWAYS beside dollars; unknown model = $0 + estimated:true (degrade visibly, never invent a price — the
+  Ollama-readiness behavior); hard cap throws BudgetExceededError AFTER booking; the two production
+  catch-alls (judgeCompletion, generateDesign) RETHROW it — without that, a budget stop becomes an
+  infinite paid loop. (4) **Rendered-only judge:** one AdversaryVerdict structured call (schema
+  registered + referential-identity locked like CompletionJudgment) over transcript + extracted
+  Requirements + THE RENDERED TEXT — never the raw RecommendationResult: the judge judges the novice's
+  reality; honesty in the data but absent from the screen is itself a flag. (5) **Seeded personas**
+  (mulberry32, zero new deps): expertise/verbosity/indecision/quirks (incl. insists-esp32-rail-is-5v) ×
+  a 10-brief pool spanning covered / uncovered-vocab (#46 motors, GPS) / uncovered-catalog (strip,
+  speaker, servo, encoder) — omission-honesty probes; seeds reproduce the CONFIG, full transcripts
+  captured. (6) **Propose-first reports** to `reports/adversary/<ts>/` (run-report.json + digest.md +
+  issue-drafts with the "Deferred — human-authored decision required." footer; keyword-safety locked
+  MECHANICALLY in tests; nothing auto-filed; reports/ gitignored with a tracked .gitkeep —
+  operator-ratified). Budget defaults $2.00 / 10 conversations / 24 turns, env-overridable; hobbyist
+  Haiku 4.5, judge claude-sonnet-4-6, production model untouched.
 - **M7 Layer 1 (#52 + #53): the mcu.part conservation fix + the seeded property suite — MERGED 2026-07-05
   (PR #54, merge commit `85fb4f2`; closed nothing by keyword — #52/#53 await the operator's manual closure).** Charter
   verification first: the A1/A2 mechanisms as chartered did NOT reproduce on main (the coverage walk was
@@ -222,28 +260,34 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   stays the contract, a faked Requirements is never produced.
 
 ## Next
-1. **Operator (M7 Part C — DONE except the manual closes):** `/PROPERTIES.md` placed (`5ec5545`), the
+1. **Operator (M7 Layer 3 PR):** review + merge (merge-commit; closes nothing by keyword), then the
+   first ATTENDED `npm run adversary` with a live key — the smoke (`ANTHROPIC_API_KEY=… npm test` runs
+   the one env-gated adversary test) or a full run; the meter's measured numbers over attended runs are
+   the chartered gate for any future scheduled/unattended decision. Verify the PRICE_PER_MTOK figures
+   (usage-meter.ts) against current pricing at review. Layer 4 intake: findings arrive as issue-drafts
+   under reports/adversary/ — promotion is operator-signed, nothing auto-files.
+2. **Operator (M7 Part C — DONE except the manual closes):** `/PROPERTIES.md` placed (`5ec5545`), the
    three deny-globs added + staged (`1fd5014`, the file is now write-locked and enforcement is live),
    PR #54 merged (merge commit `85fb4f2`, closed nothing by keyword). **Remaining:** close **#52**
    manually once satisfied the properties prove the fix (P1's named-part clause at 1,000 cases + the
    H1/H2 unit locks), and **#53** when Layer 1 is accepted as landed.
-2. **#46 (operator vocabulary decision, epic #25, now M7):** whether/which motor/driver tags to add
+3. **#46 (operator vocabulary decision, epic #25, now M7):** whether/which motor/driver tags to add
    (fixtureless strip-pattern entries would give the DC-motor stack the honest-omission path instead of
    the notes fallback). Deferred — human-authored. **#50** (encoder absorbs the buttons' digitalIn —
    cross-tag count attribution, now M7) sits in the same #24/#25 decision space; its future machinery
    lands in the now-centralized `detectCoverage()` (centralize, don't pre-build — done this run).
-3. **Layer 2+ candidates surfaced by this increment (unchartered):** a signal-connectivity check/property
+4. **Layer 2+ candidates surfaced by this increment (unchartered):** a signal-connectivity check/property
    (the disconnected-button render shows the gap honestly but no CHECK flags it — netlist-graph's scope
    is power/GND pins by design, ADR-0013 §10); deeper-run property profile (PROPERTY_RUNS env is in
    place for a 10k nightly if wanted).
-3. **#42 Part 2b (DEFERRED, operator-gated):** the scored oracle rule — gated on **#24** (io counts need a
+5. **#42 Part 2b (DEFERRED, operator-gated):** the scored oracle rule — gated on **#24** (io counts need a
    trustable/undetermined state; a rule over always-potentially-confabulated input is perpetual-unknown =
    false assurance) and eval-coupled (operator `expectRules` edits in 3–5 locked scenarios). Recorded on
    #42 + cross-referenced on #24 at PR time.
-4. #22 follow-ons: **netlist rail identity** (rail-to-rail-short + wrong-rail-pull-up gaps) and, only if
+6. #22 follow-ons: **netlist rail identity** (rail-to-rail-short + wrong-rail-pull-up gaps) and, only if
    live testing shows input/logic conflation persists, the **Option 2 `inputVolts`** escalation (documented,
    not built).
-5. Human-gated contract sweep: #26 / C1 eval scenario — a multi-peripheral / multi-count / multi-family /
+7. Human-gated contract sweep: #26 / C1 eval scenario — a multi-peripheral / multi-count / multi-family /
    **multi-rail** scenario would regression-lock #17/#21/#30 and the recent increments (operator authors
    `evals/`; the loop must not); #28 / C3 LLM-client ADR, #29 / C4 doc reconciliation, #31 / C6 roadmap.
 - **Optional follow-up (not chartered):** the coarse-`mcu`-category resolution debt (`mcu-queries.ts`).
