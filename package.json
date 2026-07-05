@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "cli": "vite-node src/cli/interview.ts",
+    "adversary": "vite-node src/adversary/cli.ts",
     "eval:smoke": "vite-node src/evals/runner/cli.ts smoke",
     "eval": "vite-node src/evals/runner/cli.ts full",
     "eval:calibrate": "vite-node src/evals/runner/cli.ts calibrate"

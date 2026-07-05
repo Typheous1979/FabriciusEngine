@@ -17,7 +17,8 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import type { LlmClient } from './llm-client';
-import { requirementsSchema, completionJudgmentSchema } from '../models';
+import type { UsageMeter } from './usage-meter';
+import { requirementsSchema, completionJudgmentSchema, adversaryVerdictSchema } from '../models';
 
 /** schema NAME -> the single-source schema object (the very object ajv compiles in shared/models). */
 export const SCHEMA_BY_NAME: Record<string, object> = {
@@ -25,6 +26,8 @@ export const SCHEMA_BY_NAME: Record<string, object> = {
   // #39: the INTERNAL per-turn completion+sufficiency judgment result — not part of the Requirements
   // contract and not ajv-validated (the forced-tool schema constrains the model; judgeCompletion narrows).
   CompletionJudgment: completionJudgmentSchema,
+  // M7 Layer 3: the adversary judge's verdict — internal like CompletionJudgment (narrowed, never ajv'd).
+  AdversaryVerdict: adversaryVerdictSchema,
 };
 
 /** Resolve a schema name to its single-source object. Throws on an unknown name — never a guessed schema. */
@@ -48,6 +51,10 @@ export interface AnthropicLlmClientOptions {
   maxTokens?: number;
   /** Injectable client for network-free unit tests; when set, the API key is not read. */
   client?: Anthropic;
+  /** M7 Layer 3: optional usage metering — every call books its message.usage (previously discarded).
+   * Observation-only, EXCEPT that a meter with a hard budget throws BudgetExceededError past the cap.
+   * Absent (all production paths today): behavior is byte-identical. */
+  meter?: UsageMeter;
 }
 
 export class AnthropicLlmClient implements LlmClient {
@@ -55,10 +62,12 @@ export class AnthropicLlmClient implements LlmClient {
   readonly model: string;
   private readonly client: Anthropic;
   private readonly maxTokens: number;
+  private readonly meter?: UsageMeter;
 
   constructor(options: AnthropicLlmClientOptions = {}) {
     this.model = options.model ?? process.env.ANTHROPIC_MODEL ?? DEFAULT_MODEL;
     this.maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
+    this.meter = options.meter;
     if (options.client) {
       this.client = options.client;
     } else {
@@ -79,6 +88,7 @@ export class AnthropicLlmClient implements LlmClient {
       max_tokens: this.maxTokens,
       messages: [{ role: 'user', content: prompt }],
     });
+    this.book(message);
     if (message.stop_reason === 'refusal') {
       throw new Error('AnthropicLlmClient.complete: the model declined (stop_reason "refusal").');
     }
@@ -109,6 +119,7 @@ export class AnthropicLlmClient implements LlmClient {
       tool_choice: { type: 'tool', name: toolName },
       messages: [{ role: 'user', content: prompt }],
     });
+    this.book(message);
     const toolUse = message.content.find(
       (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
     );
@@ -118,5 +129,15 @@ export class AnthropicLlmClient implements LlmClient {
       );
     }
     return toolUse.input as T;
+  }
+
+  /** Book the call's usage into the meter (M7 Layer 3). May throw BudgetExceededError at the hard cap —
+   *  AFTER the SDK reported the usage, so the crossing spend is always in the books. */
+  private book(message: Anthropic.Message): void {
+    this.meter?.record({
+      model: this.model,
+      inputTokens: message.usage.input_tokens,
+      outputTokens: message.usage.output_tokens,
+    });
   }
 }

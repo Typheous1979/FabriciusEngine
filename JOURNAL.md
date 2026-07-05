@@ -1,6 +1,68 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-05 — M7 Layer 3: the LLM adversary (reference #53) — attended scout, never gates; PR open (closes nothing by keyword)
+- **Why:** Layers 1–2 verify what deterministic code can reach; the silent-omission class was DISCOVERED
+  live, by a human talking to the system. Layer 3 industrializes that discovery: an LLM hobbyist persona
+  drives the PRODUCTION interview stack (never substituted), a rendered-only judge audits each
+  conversation's honesty, and findings land as propose-first drafts for the Layer 4 queue. Attended-only
+  (`npm run adversary`, key from env like the CLI); CI stays hermetic — the one live smoke self-skips
+  keyless. Scheduled/unattended execution stays a LATER operator decision, gated on the meter proving
+  itself over attended runs.
+- **Charter verification honored (plan's deltas, all ratified):** the io seam was World 1 (already
+  injectable — no refactor); "generate it" verified as the exact production override (`/^generate it$/i`,
+  pre-LLM, transcript-visible); outcome totality added 'quit'; and the recon-found BUDGET TRAP — two
+  production catch-alls (judgeCompletion, generateDesign) would swallow the cap into "not done"/generic
+  recovery = an infinite paid loop — fixed with typed rethrows, each locked by a test.
+- **Session result contract** (interview-session.ts): `runInterviewSession(deps, io, opts?)` returns
+  `{transcript, outcome, extractedRequirements?, renderedArtifact?, failedExtractionValues?}` — outcome ∈
+  artifact | turn-capped | extraction-failed-recovered | budget-stopped | quit. The artifact escapes as
+  VALUES (GenerateOutcome ok-arm carries requirements+rendered; prints kept — the #47 print locks stay
+  green). `failedExtractionValues` rides out whenever the recovery FIRED (operator ratification 1: the
+  #51 recovery firing is a finding, not plumbing). CLI: zero edits, byte-identical (ignores the result,
+  passes no options).
+- **Turn cap (default 24, env ADVERSARY_MAX_TURNS):** checked BEFORE ask(), so it fires regardless of the
+  recovering latch (the latch edge is test-locked); injects the EXACT override string as a user turn
+  (judgeable in the transcript) and breaks to generation deterministically — zero LLM calls, mirroring
+  /done. A failed cap-forced generation ends as 'extraction-failed-recovered' with the honest recovery
+  message captured — never a loop.
+- **UsageMeter (shared/llm — greenfield; usage was discarded everywhere):** record/beginConversation/
+  totals per model+conversation+grand; raw tokens ALWAYS beside dollars; unknown model books $0 with
+  estimated:true (ratification 3: degrade visibly, never invent a price — the Ollama-readiness behavior);
+  PRICE_PER_MTOK small + maintained (haiku-4-5 $1/$5, sonnet-4-6 $3/$15, opus-4-8 $5/$25 — operator
+  verifies at review); hard cap throws BudgetExceededError AFTER booking the crossing call. Client seam:
+  `AnthropicLlmClientOptions.meter` — additive, method signatures unchanged; both complete and
+  extractStructured book message.usage (the per-turn completion judgments are metered — the hidden
+  multiplier). Session catches the error → 'budget-stopped' with the partial transcript.
+- **The judge (rendered-only, ratified verbatim):** one extractStructured('AdversaryVerdict') per
+  conversation over {brief, transcript, extracted Requirements as JSON, THE RENDERED TEXT} — never the
+  raw RecommendationResult: the judge judges the novice's REALITY; honesty present in the data but absent
+  from the screen is itself a flag, and only a rendered-only judge can see it. No-artifact conversations
+  get the explicit placeholder; budget-stopped conversations are NOT judged (a judge call would spend
+  past the cap). AdversaryVerdict {fulfilled, discrepancies[{kind: omitted|substituted|count-mismatch|
+  power-mismatch|other, item, evidence}]} — internal like CompletionJudgment (shared/models, narrowed,
+  never ajv'd), SCHEMA_BY_NAME + the .toBe() referential-identity mirror.
+- **Personas (scout machinery, loop-writable, NOT exam):** hand-rolled mulberry32 (zero new deps);
+  seeded configs (expertise/verbosity/indecision/quirks incl. the chartered insists-esp32-rail-is-5v);
+  10-brief pool spanning covered / uncovered-vocab (DC motors #46, GPS) / uncovered-catalog (strip,
+  speaker doorbell, servo feeder, encoder knob) — omission-honesty probes. Seeds reproduce the CONFIG;
+  full transcripts + captured say-lines in the report (model output is not replayable). The driver
+  captures the session's LIVE transcript reference through dep wrappers — no parsing of printed output.
+- **Reports (Layer 4 queue):** reports/adversary/<ts>/ = run-report.json + digest.md (flags by kind,
+  recovery findings, raw tokens, the unpriced-volume warning, "stopped on budget") + issue-drafts/ with
+  the "Deferred — human-authored decision required." footer. NOTHING auto-filed. Keyword-safety locked
+  MECHANICALLY (the grep pattern runs against every written file in tests). Partial-report guarantee:
+  written in the CLI's finally. reports/ gitignored with a tracked .gitkeep (ratification 2: ephemeral by
+  default; durable only via the Layer 4 queue + the operator's signature).
+- **Gate (in-container):** npm ci ✓ lint ✓ typecheck ✓ test **404 passed | 22 skipped, 51 files**
+  (358→404, +46 green, red-then-green per increment; skips 21→22 = the one env-gated smoke) → full eval
+  **9/9, suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5) → property suite green, seed
+  20260705. ZERO new dependencies (package-lock untouched). evals/**, /PROPERTIES.md, settings.json
+  untouched. `npm run adversary` verified keyless: clean ANTHROPIC_API_KEY error, key never logged.
+- **Handoff:** operator reviews + merge-commits the PR (closes nothing); first attended run with a live
+  key (the smoke via `ANTHROPIC_API_KEY=… npm test`, or a full `npm run adversary` ≈ $2 cap); verify the
+  price table at review; findings flow to Layer 4 by operator promotion only.
+
 ## 2026-07-05 — M7 Layer 1 MERGED (PR #54, `85fb4f2`) + `/PROPERTIES.md` write-locked (Part C landed)
 - **Why:** close out the M7 Layer 1 increment. The operator placed the ratified registry and authorized
   the lock; this run added the lock edit, re-verified the gate, and merged.

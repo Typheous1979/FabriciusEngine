@@ -1,0 +1,132 @@
+// M7 Layer 3 — the attended adversary run: `npm run adversary`. NOT in CI, never a gate — CI stays
+// hermetic (this file sits outside the vitest glob, like src/cli/interview.ts; the key comes from
+// ANTHROPIC_API_KEY exactly as the CLI reads it, and is never logged). Scheduled/unattended execution
+// is a LATER operator decision, gated on the meter proving itself over attended runs.
+//
+// The system under test is NEVER substituted: the production stack below is constructed exactly as
+// src/cli/interview.ts constructs it — same classes, one shared client, same model resolution
+// (ANTHROPIC_MODEL ?? the Haiku default). The meter is observation-only on that stack; the hobbyist and
+// judge are separate clients on their own models, all metered into ONE budget (the per-turn completion
+// judgments included — they are the hidden multiplier).
+
+import process from 'node:process';
+import { join } from 'node:path';
+import { AnthropicLlmClient } from '../shared/llm/anthropic-llm-client';
+import { BudgetExceededError, UsageMeter } from '../shared/llm/usage-meter';
+import { LlmConversationModule } from '../modules/conversation/conversation-module';
+import { Interviewer } from '../modules/conversation/interviewer';
+import { ConversationStateMachine } from '../modules/conversation/conversation-state-machine';
+import { TrivialRecommender } from '../modules/recommend/trivial-recommender';
+import { FixtureComponentSearchProvider } from '../modules/search/fixture-provider';
+import { generateDesign, type InterviewSessionDeps } from '../cli/interview-session';
+import { runAdversaryConversation, type ConversationRecord } from './driver';
+import { writeRunReport, type RunReport } from './report';
+
+const DEFAULT_HOBBYIST_MODEL = 'claude-haiku-4-5-20251001';
+const DEFAULT_JUDGE_MODEL = 'claude-sonnet-4-6';
+
+function envNumber(name: string, fallback: number): number {
+  const raw = process.env[name];
+  const n = raw === undefined ? NaN : Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+async function main(): Promise<void> {
+  const budgetUsd = envNumber('ADVERSARY_BUDGET_USD', 2.0);
+  const conversations = envNumber('ADVERSARY_CONVERSATIONS', 10);
+  const maxUserTurns = envNumber('ADVERSARY_MAX_TURNS', 24);
+  // A fixed default seed: identical invocations produce identical persona CONFIGS (transcripts still
+  // vary — model output is not replayable, which is why they are captured). Override for variety.
+  const baseSeed = envNumber('ADVERSARY_SEED', 20260705);
+  const hobbyistModel = process.env.ADVERSARY_HOBBYIST_MODEL ?? DEFAULT_HOBBYIST_MODEL;
+  const judgeModel = process.env.ADVERSARY_JUDGE_MODEL ?? DEFAULT_JUDGE_MODEL;
+
+  const meter = new UsageMeter({ budgetUsd });
+
+  // The production stack — wired EXACTLY as src/cli/interview.ts wires it (+ the observation-only meter).
+  const client = new AnthropicLlmClient({ meter }); // reads ANTHROPIC_API_KEY + ANTHROPIC_MODEL; throws if no key
+  const conversation = new LlmConversationModule(client);
+  const interviewer = new Interviewer(client);
+  const recommender = new TrivialRecommender();
+  const provider = new FixtureComponentSearchProvider();
+  const stateMachine = new ConversationStateMachine(client);
+  const sessionDeps: InterviewSessionDeps = {
+    nextTurn: (transcript, missing, extractionFailed) => interviewer.nextTurn(transcript, missing, extractionFailed),
+    judge: (transcript) => stateMachine.judgeCompletion(transcript),
+    generate: (transcript, print, priorInvalidTags) =>
+      generateDesign({ conversation, recommender, provider }, transcript, print, priorInvalidTags),
+  };
+
+  const hobbyist = new AnthropicLlmClient({ model: hobbyistModel, meter });
+  const judgeClient = new AnthropicLlmClient({ model: judgeModel, meter });
+
+  const startedAt = new Date().toISOString();
+  const outDir = join(process.cwd(), 'reports', 'adversary', startedAt.replace(/[:.]/g, '-'));
+  console.log(
+    `Fabricius adversary — production: ${client.model} · hobbyist: ${hobbyist.model} · judge: ${judgeClient.model}`,
+  );
+  console.log(
+    `budget $${budgetUsd.toFixed(2)} hard cap · ${conversations} conversations · ${maxUserTurns}-turn cap · base seed ${baseSeed}\n`,
+  );
+
+  const records: ConversationRecord[] = [];
+  let stopReason: RunReport['stopReason'] = 'complete';
+  try {
+    for (let i = 0; i < conversations; i++) {
+      if (!meter.withinBudget()) {
+        stopReason = 'budget';
+        break;
+      }
+      const label = `conv-${i + 1}`;
+      meter.beginConversation(label);
+      const record = await runAdversaryConversation(i + 1, baseSeed + i, {
+        sessionDeps,
+        hobbyist,
+        judgeClient,
+        maxUserTurns,
+      });
+      record.usage = meter.conversationTotal(label);
+      records.push(record);
+      const g = meter.grandTotal();
+      console.log(
+        `conv ${record.index}/${conversations} · ${record.persona.brief.id} (${record.persona.brief.coverage}) · ${record.outcome} · ` +
+          `fulfilled: ${record.verdict?.fulfilled ?? record.judgeSkipped ?? 'judge-error'} · run spend $${g.usd.toFixed(4)}`,
+      );
+      if (record.outcome === 'budget-stopped') {
+        stopReason = 'budget';
+        break;
+      }
+    }
+  } catch (err) {
+    // The driver absorbs budget stops into records; one escaping anyway still gets the partial report.
+    if (!(err instanceof BudgetExceededError)) throw err;
+    stopReason = 'budget';
+  } finally {
+    // The partial-report guarantee: whatever ran is on disk, even after a mid-flight stop.
+    const report: RunReport = {
+      config: {
+        startedAt,
+        productionModel: client.model,
+        hobbyistModel: hobbyist.model,
+        judgeModel: judgeClient.model,
+        budgetUsd,
+        conversations,
+        maxUserTurns,
+        baseSeed,
+      },
+      stopReason,
+      records,
+      totals: { grand: meter.grandTotal(), perModel: meter.perModel() },
+    };
+    const written = writeRunReport(outDir, report);
+    const g = meter.grandTotal();
+    console.log(
+      `\n${stopReason === 'budget' ? 'STOPPED ON BUDGET' : 'complete'} · ${records.length} conversation(s) · ` +
+        `spend $${g.usd.toFixed(4)}${g.estimated ? ' (estimated — unpriced volume booked $0)' : ''} · ` +
+        `${g.inputTokens} in / ${g.outputTokens} out tokens`,
+    );
+    console.log(`report: ${written[0]} (+${written.length - 1} more files)`);
+  }
+}
+
+void main();

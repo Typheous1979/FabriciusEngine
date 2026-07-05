@@ -6,14 +6,17 @@
 //      CI stays hermetic (no secret in CI → skipped, not failed). MockLlmClient remains the CI path.
 
 import { describe, it, expect } from 'vitest';
+import type Anthropic from '@anthropic-ai/sdk';
 import {
   AnthropicLlmClient,
   resolveSchema,
   SCHEMA_BY_NAME,
 } from '../src/shared/llm/anthropic-llm-client';
+import { UsageMeter } from '../src/shared/llm/usage-meter';
 import {
   requirementsSchema,
   completionJudgmentSchema,
+  adversaryVerdictSchema,
   applyRequirementsDefaults,
   validateRequirements,
   type Requirements,
@@ -38,6 +41,63 @@ describe('AnthropicLlmClient — schema resolution (anti-drift; network-free)', 
   it('resolves "CompletionJudgment" to the single-source schema object — referential identity (#39)', () => {
     expect(resolveSchema('CompletionJudgment')).toBe(completionJudgmentSchema);
     expect(SCHEMA_BY_NAME.CompletionJudgment).toBe(completionJudgmentSchema);
+  });
+
+  // M7 Layer 3: the adversary judge's verdict schema — internal like CompletionJudgment, same lock.
+  it('resolves "AdversaryVerdict" to the single-source schema object — referential identity (M7 L3)', () => {
+    expect(resolveSchema('AdversaryVerdict')).toBe(adversaryVerdictSchema);
+    expect(SCHEMA_BY_NAME.AdversaryVerdict).toBe(adversaryVerdictSchema);
+  });
+});
+
+// M7 Layer 3: the meter seam — observation-only, network-free via the injectable `client` option. Before
+// this, message.usage was DISCARDED on both methods; these lock that every call books its real usage.
+describe('AnthropicLlmClient — usage metering (network-free)', () => {
+  function fakeAnthropic(content: Anthropic.ContentBlock[]): Anthropic {
+    return {
+      messages: {
+        create: () =>
+          Promise.resolve({
+            content,
+            stop_reason: 'end_turn',
+            usage: { input_tokens: 123, output_tokens: 45 },
+          }),
+      },
+    } as unknown as Anthropic;
+  }
+
+  it('complete() books its usage into the attached meter (model + raw tokens)', async () => {
+    const meter = new UsageMeter();
+    const client = new AnthropicLlmClient({
+      client: fakeAnthropic([{ type: 'text', text: 'hi', citations: null } as Anthropic.ContentBlock]),
+      model: 'claude-haiku-4-5-20251001',
+      meter,
+    });
+    await client.complete('x');
+
+    expect(meter.grandTotal()).toMatchObject({ inputTokens: 123, outputTokens: 45 });
+    expect(meter.perModel()['claude-haiku-4-5-20251001']).toMatchObject({ inputTokens: 123, priced: true });
+  });
+
+  it('extractStructured() books its usage too — the per-turn judgments are the hidden multiplier', async () => {
+    const meter = new UsageMeter();
+    const client = new AnthropicLlmClient({
+      client: fakeAnthropic([
+        { type: 'tool_use', id: 't1', name: 'extract_completionjudgment', input: { done: false, sufficient: false } } as Anthropic.ContentBlock,
+      ]),
+      model: 'claude-haiku-4-5-20251001',
+      meter,
+    });
+    await client.extractStructured('x', 'CompletionJudgment');
+
+    expect(meter.grandTotal()).toMatchObject({ inputTokens: 123, outputTokens: 45 });
+  });
+
+  it('no meter attached -> behavior byte-identical (nothing recorded, nothing thrown)', async () => {
+    const client = new AnthropicLlmClient({
+      client: fakeAnthropic([{ type: 'text', text: 'hi', citations: null } as Anthropic.ContentBlock]),
+    });
+    await expect(client.complete('x')).resolves.toBe('hi');
   });
 });
 

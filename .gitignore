@@ -12,3 +12,8 @@ coverage/
 
 # Claude Code: keep shared settings.json tracked; ignore personal local overrides
 .claude/settings.local.json
+
+# Adversary run output (M7 Layer 3) — ephemeral by default: durable only via the Layer 4 queue and the
+# operator's signature (promoted issues, JOURNAL summaries). The .gitkeep pins the directory.
+reports/*
+!reports/.gitkeep

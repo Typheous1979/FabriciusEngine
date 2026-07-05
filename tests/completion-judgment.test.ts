@@ -13,6 +13,7 @@ import {
 } from '../src/modules/conversation/completion-judgment';
 import type { CompletionJudgment } from '../src/shared/models';
 import type { LlmClient } from '../src/shared/llm/llm-client';
+import { BudgetExceededError } from '../src/shared/llm/usage-meter';
 import type { Transcript } from '../src/modules/conversation/conversation-module';
 
 /** A spy LlmClient whose extractStructured returns (or throws) a canned value and counts its calls. */
@@ -100,6 +101,16 @@ describe('judgeCompletion — failure degrades to not-done (never falsely comple
     const sm = new ConversationStateMachine(spy.client);
     expect(await sm.judgeCompletion(endingWith('generate it'))).toEqual({ done: true, sufficient: true });
     expect(spy.calls()).toBe(0);
+  });
+
+  // M7 Layer 3: the ONE exception to the swallow — the hard dollar cap must escape, or a metered driver
+  // would keep paying for judgments forever (the catch above would rebrand the stop as "not done yet").
+  it('BudgetExceededError RETHROWS — the budget stop must never be swallowed into not-done', async () => {
+    const spy = spyClient(() => {
+      throw new BudgetExceededError(2.01, 2);
+    });
+    const sm = new ConversationStateMachine(spy.client);
+    await expect(sm.judgeCompletion(endingWith('hmm'))).rejects.toBeInstanceOf(BudgetExceededError);
   });
 });
 
