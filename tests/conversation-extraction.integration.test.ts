@@ -7,8 +7,13 @@
 // tests live in conversation.test.ts. Run them locally with a key to confirm real-model behavior.
 
 import { describe, it, expect } from 'vitest';
-import { LlmConversationModule, type Transcript } from '../src/modules/conversation/conversation-module';
+import {
+  LlmConversationModule,
+  ExtractionValidationError,
+  type Transcript,
+} from '../src/modules/conversation/conversation-module';
 import { AnthropicLlmClient } from '../src/shared/llm/anthropic-llm-client';
+import { validateRequirements } from '../src/shared/models';
 import { makeCheckContext, constraintSupplyRail } from '../src/checks';
 import { normalizeAttributeValue } from '../src/modules/search/normalize';
 import type { Part, BillOfMaterials, Netlist, CheckContext, Requirements } from '../src/checks';
@@ -143,5 +148,33 @@ describe('LlmConversationModule.extract — part-class tags (#42 Part 1; env-gat
       expect(req.functions).toContain('audio-amplifier');
     },
     30000,
+  );
+});
+
+// #47 — extraction-failure recovery, real-model proof. The exact conversation shape that killed the live
+// session: motor/driver parts with no tags (#46), so the model must either route them to notes (possibly
+// via the one corrective retry) or fail — and a failure must be the TYPED recoverable error the session
+// loop turns into a plain-language message. Both outcomes pass; any OTHER kind of rejection is the defect
+// (it would escape the recoverable path). Never terminates the session, by construction.
+describe('LlmConversationModule.extract — #47 recovery on the crash-run shape (env-gated; SKIPPED without ANTHROPIC_API_KEY)', () => {
+  it.skipIf(!HAS_KEY)(
+    'E7: the DC-motor + L298N shape either validates (the retry may fire) or rejects RECOVERABLY',
+    async () => {
+      const transcript: Transcript = {
+        turns: [
+          { role: 'user', content: 'A robot arm: three DC motors driven by two L298N motor driver boards, a joystick for control, and three potentiometers for joint feedback.' },
+          { role: 'assistant', content: 'Got it. How is it powered, and any status indication?' },
+          { role: 'user', content: 'A WS2812B strip for status. Power is USB for the ESP32 plus a separate 12V supply for the motors.' },
+          { role: 'assistant', content: 'Understood — ESP32 on USB, motors on 12V, WS2812B status strip.' },
+        ],
+      };
+      try {
+        const req = await new LlmConversationModule(new AnthropicLlmClient()).extract(transcript);
+        expect(validateRequirements(req).valid).toBe(true);
+      } catch (err) {
+        expect(err).toBeInstanceOf(ExtractionValidationError);
+      }
+    },
+    60000, // up to two model calls (the corrective retry)
   );
 });

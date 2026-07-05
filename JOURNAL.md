@@ -1,6 +1,55 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-05 — M6 #47 fix: extraction-failure recovery — the session survives, one honest retry; PR open (Fixes #47)
+- **Why:** the DC-motor live run (25 turns: 3× DC motor + 2× L298N + joystick + 3 pots + WS2812B,
+  dual-rail): extraction emitted a tag outside the closed enum for the motor/driver parts (they have no
+  tags — filed as **#46**, vocabulary, operator-deferred under epic #25), validation correctly rejected it
+  (`/functions/2 must be equal to one of the allowed values`), the CLI's catch printed one line and
+  exited, and the transcript died with the process (**#47**, filed this run, bug+safety+priority:high,
+  M6). The rejection was the honesty layer WORKING; the defect was the session dying around it —
+  fail-honest must be fail-recoverable.
+- **The retry (conversation-module.ts — the only holder of the raw pre-validation object, so the
+  violating VALUES are readable; ChatApp inherits the whole behavior for free, the layering payoff):**
+  ONE automatic retry, ONLY on ajv enum-failure at `/functions/N` (regex over our own validate.ts
+  formatter, locked by a test against a real invalid tag so an ajv wording change goes red, never a
+  silently dead retry). Every other failure class throws immediately — a generic retry could mask
+  schema-drift bugs; widening to other enum paths (supply.source, mcu.family) is a separate follow-up if
+  live use shows it. The corrective block in `buildExtractionPrompt(transcript, invalidTags?)` names
+  EVERY violating value and carries the operator's honesty constraint VERBATIM: **"do not pick a
+  similar-looking tag as a stand-in; record it verbatim in notes."** — never nearest-tag (deliberately
+  overrides the base guidance's nearest-honest-tag line for the rejected part). A notes-routed part is
+  invisible to coverage (known, accepted — #42 Part 2b / #25 territory) but its io counts stay visible:
+  the **#47×#42 e2e test** proves motors-in-notes + pwmOut/digitalOut declared → the unaccounted-io
+  audit lines render. Second failure → NEW typed `ExtractionValidationError` (errors + invalidTags;
+  message format unchanged, the old `/validation/` test green byte-identical).
+- **The recoverable session (NEW src/cli/interview-session.ts; interview.ts is wiring-only now):**
+  `generateDesign` (extract→recommend→render behind a print sink) returns `{ok:false, message}` instead
+  of dying; `recoveryMessage` is grade-6 plain language — names what didn't fit, "Nothing is lost — our
+  whole conversation is still here", the three paths (keep talking / `/done` / `/quit`), never a stack
+  trace. `runInterviewSession` owns the loop: on failure it says the message and CONTINUES with the same
+  transcript; the FIRST post-failure turn **skips the completion judgment** (the latch reset — a
+  conversation already judged "done" would otherwise re-terminate instantly and the added turn would
+  never reach the interviewer) and goes straight to `nextTurn`; judging resumes the following turn;
+  `/done` regenerates over the FULL transcript including everything added since. #39 semantics preserved
+  and re-locked in the relocated loop (opening turn, one prompt-back, /done bypasses judgment).
+- **Tests (+18 deterministic; skips 20→21):** tests/extraction-recovery.test.ts (module tier: detection
+  contract, every-value naming, verbatim honesty sentence, retry-once/never-loop, no-retry-off-charter,
+  the #47×#42 backstop e2e, the generateDesign seam incl. transcript-survival, mock additive behavior) +
+  tests/interview-session.test.ts (loop tier: failure→continue, latch reset, judging resumes,
+  /done-full-transcript, /quit-after-failure, #39 guards). MockLlmClient: additive `structuredSequence`
+  + `extractPrompts`. Env-gated **E7**: the crash-run shape either validates or rejects with EXACTLY the
+  recoverable typed error. Staged red at BOTH levels: 2 suites failed to load (module + export absent);
+  then 6 runtime failures (4 retry-, 2 latch-reset-dependent) with infrastructure in and the two
+  chartered behaviors deliberately absent.
+- **Gate (in-container):** `npm ci` ✓ lint ✓ typecheck ✓ test **330 passed | 21 skipped (41 files)** ✓;
+  full eval **9/9, suiteMean 1.000, 0 violations, byte-identical** (extraction is not in the eval path;
+  no schema change; evals/ untouched). Cost posture: at most ONE extra metered call per interview,
+  attended surfaces only, never CI.
+- **Handoff:** operator review + merge (merge-commit; "Fixes #47" the only closing keyword, grep-checked);
+  live-validate the DC-motor shape post-merge; #46 stays open for the vocabulary decision; #42 live
+  validation still pending.
+
 ## 2026-07-04 — M6 #35 fix: jobFitness unmapped→violated, family-aware MCU-intrinsic carve-out, coverage fold; PR open (Fixes #35)
 - **Why:** #35 — the coverage walk reports unmapped tags while jobFitness skips them by design: the scored
   check reads "met" beside an omission line (the contradiction), and an only-unmapped design never runs the
