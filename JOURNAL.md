@@ -1,6 +1,64 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-05 — M7 Layer 1: the mcu.part conservation fix (#52) + the seeded property suite (#53); PR open (closes nothing by keyword)
+- **Why:** Layer 1 of the automated-verification architecture converts the silent-omission bug class from
+  one-at-a-time live discovery into a permanent, LLM-free, seeded CI gate. New milestone **M7 — Automated
+  verification** (#46/#50/#52/#53). The Layer 1 recon's totality walk found two real conservation defects
+  BEFORE the generator ran, both on the `mcu.part` axis (**#52**): H1 — part + family 'none' +
+  unresolvable → nothing anywhere (silent omission); H2 — part unresolvable + resolvable family → the
+  generic family part lands silently (the substitution class, #25, on the MCU axis).
+- **Charter verification (the plan's load-bearing section, operator-ratified):** the chartered A1/A2
+  mechanisms did NOT reproduce on main — the coverage walk was already selection-independent (peripheral
+  selection and the unfulfilled-tag detector never depended on the MCU), `netCounter` does not exist, and
+  zero throw statements exist in the recommend() tree. Both pinned green: button + family 'none' IS
+  selected (BOM line, degraded wiring, no signal net); every partless-category tag resolves to its honest
+  coverage line, never a throw (guard-and-skip ratified — registry absence stays meaningful). P2 green on
+  arrival = the A2 staged red was not orderable (no crash exists); stated per the charter's otherwise
+  branch.
+- **The fix (#52):** `detectCoverage()` extracted from select() — the single surfacing walk (coverage +
+  io audit), pure and selection-independent; #50's future attribution machinery lands here (centralize,
+  don't pre-build). New named-part obligation: `mcu.part` with no exact catalog hit → coverage line
+  `microcontroller part <mpn>` — 'no matching part in the catalog' (H1) or 'no exact match in the
+  catalog; a family-level <family> part was selected instead' (H2 — the substitution stated, not hidden).
+  Locked by the **cross-path byte-equality test** (coverage AND unaccountedIo `toEqual` across
+  MCU-selected vs family-'none' for identical functions/io — the pots' analogIn folds identically, motor-
+  servo's pwmOut doubles identically) and the fold-parity case the charter required.
+- **The property suite (#53, tests/properties/, fast-check 4.8.0 — the sole new devDependency, flagged;
+  +pure-rand, zero others; no network):** seeded arbitraries over the recon's input space — deduped
+  FUNCTION_TAGS (≤6), all 7 families, mcu.part absent-biased/exact/unresolvable, io 0..8 biased 0..4,
+  scalar + 1..3-rail supplies over {0,3.3,5,9,12}, minimal constraints, degenerate shapes IN. Fixed
+  committed **seed 20260705**, numRuns 1,000 (PROPERTY_RUNS override for deep runs); failures print
+  seed + shrink path + minimal counterexample in CI output. **P1 Conservation** — functions (fulfilled ∨
+  coverage ∨ family-intrinsic), mcu (family + the named-part clause), audited io (accounted ∨ surfaced ∨
+  folded ∨ exempt; plumbing-conservation composing over the same shared tables, attribution-blind by
+  ratified scope — #50 is not a P1 violation). **P2 Oracle safety** — validateRequirements on every
+  generated input (generator-drift trap), recommend() resolves, emitted BOM/netlist schema-valid; scope
+  note in the describe: recommend()→checks; eval plumbing out of generated reach (operator-ratified).
+  **P3 Claim integrity** — statuses within the trichotomy, no empty request/reason/scope anywhere,
+  renderArtifactText never throws, honesty headings track their blocks.
+- **Staged red (the layer catching the bug it exists to prevent):** P1 RED pre-fix at case 20/1000,
+  shrunk counterexample `{mcu:{family:'esp32',part:'NOT-A-CATALOG-PART'},…}` with `{seed: 20260705,
+  path: "19:0:0:1:…"}` printed — the named-part clause firing live; H1/H2 unit tests runtime-red;
+  post-fix all green. **Measured runtime: ~130ms total for 3×1,000 cases** (P1 51ms / P2 38ms / P3 41ms;
+  suite wall 1.81s→1.90s) — vs the ≤30s budget.
+- **Governance (Part C, Option B-2 as ratified):** `/PROPERTIES.md` is the operator-placed, WRITE-LOCKED
+  registry (P1–P3 ratified as drafted; exact content + the three settings.json deny-globs delivered in
+  the increment report as separate operator actions — the loop writes neither). The registry meta-test
+  (property-registry.test.ts) enforces implemented ⊆ ratified by scanning describe-block P-IDs, and is
+  **deliberately RED in this run's gate** (file not yet placed): 357 passed | 21 skipped | 1 designed-red.
+  Meta-test logic pre-verified green against the ratified draft (scratchpad copy — the locked path was
+  never written).
+- **Gate (in-container):** `npm ci` ✓ lint ✓ typecheck ✓ test **357 | 21 | 1 designed-red (46 files)**;
+  full eval **9/9, suiteMean 1.000, 0 violations, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5; coverage
+  additions read by nothing in src/evals; no scenario sets mcu.part; evals/ untouched). Degradation
+  visibility demonstrated end-to-end (renders captured in the report); new documented boundary: no check
+  flags signal-disconnection of a selected part (netlist-graph = power/GND scope) — a Layer 2 candidate.
+- **Handoff:** operator places PROPERTIES.md on the branch (meta-test + CI go green) + adds the lock
+  globs; review + merge (merge-commit; the PR closes NOTHING — keyword grep verified zero hits); close
+  #52 manually once the properties prove the fix, #53 on acceptance. #42 CLOSED earlier today after live
+  validation (Part 2b stays deferred on #24).
+
 ## 2026-07-05 — M6 #49 fix: recovery transparency — name the values, inform the interviewer, escalate, pre-seed; PR open (Fixes #49)
 - **Why:** the first live run of the #48 recovery (DC-motor arm, extraction failed twice) validated the
   survival mechanics but exposed three transparency gaps (**#49**, filed this run, bug+priority:med, M6):

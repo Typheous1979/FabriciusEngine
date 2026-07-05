@@ -20,22 +20,29 @@ generation** (this run, PR open, Fixes #49). Live CLI testing surfaced observati
 premature-completion bug #38 (closed), the #42 coverage blind spot (robot-arm run, 2026-07-04), the
 DC-motor crash run (2026-07-05): **#46** (no motor/driver tags — vocabulary, deferred to the operator
 under epic #25) + **#47** (fixed, closed) — and the first live run of the #48 recovery: **#49** (the
-transparency gaps — fixed this run) + **#50** (buttons absorbed by the encoder's digitalIn consumption —
-count-attribution semantics, #24/#25 territory, unmilestoned, deferred). **Tracking surface: GitHub
-issues #18–#50** (source of truth for open defects/work-items, NOT this file). Milestones: M6
-(#21/#22/#25/#26/#30/#42/#49) + Docs & contract sweep (#27/#28/#29/#31).
+transparency gaps — fixed, PR #51 merged, closed) + **#50** (buttons absorbed by the encoder's digitalIn
+consumption — count-attribution semantics, #24/#25 territory, deferred). **#42 CLOSED 2026-07-05** after
+the operator's live validation. **NEW: milestone M7 — Automated verification** (this run): **#52** (the
+mcu.part conservation defects — silent omission + silent substitution, found by the Layer 1 recon
+totality walk, FIXED this run) + **#53** (Layer 1: the seeded property suite — P1 conservation / P2
+oracle-safety / P3 claim-integrity, BUILT this run, PR open, closes nothing by keyword); #46 + #50 moved
+onto M7. **Tracking surface: GitHub issues #18–#53** (source of truth for open defects/work-items, NOT
+this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
+(#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-05 on `fix/m6-recovery-transparency`, off main `3f6a37f`, in-container — not assumed):**
-`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **346 passed | 21 skipped, 41 files** ✓ → full eval
-**9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ — byte-identical (interviewer/session/CLI and the
-error payload are not in the eval path; extract()'s control flow for VALID extractions unchanged; no
-schema change). Deterministic passes 330→346 (+16: the invalidTags union across attempts, the pre-seeded
-attempt-1 corrective guidance, the recoveryMessage wording locks incl. the repeat escalation and the
-generic boundary, the interviewer system-note locks incl. the verbatim honesty constraint + byte
-back-compat, the session-tier note-threading/no-leak/accumulated-pre-seed/values-unknown cases); **skips
-stay 21** (E7's catch branch sharpened: any failure must NAME actual values). Staged red at BOTH levels:
-TS2554/TS2339/TS2353 compile errors across all four seams, then 12 runtime failures (union, pre-seed,
-note-threading, escalation) with shapes in and the four chartered behaviors deliberately absent.
+**Gate (RUN 2026-07-05 on `feat/m7-layer1-properties`, off main `c36f158`, in-container — not assumed):**
+`npm ci` ✓ → `lint` ✓ → `typecheck` ✓ → `test` **357 passed | 21 skipped | 1 DESIGNED-RED, 46 files** →
+full eval **9/9, suiteMean 1.000, 0 violations, gate=pass** ✓ byte-identical (S/V/U 5/6/5/7/7/8/6/5/5;
+the coverage additions are read by nothing in src/evals; no scenario sets mcu.part; no schema change).
+The one red is `tests/properties/property-registry.test.ts` — BY DESIGN: /PROPERTIES.md (operator-authored,
+write-locked registry) is not yet placed; the meta-test refuses to gate against an unratified ID set and
+goes green the moment the operator commits the ratified file (M7 Part C). Deterministic passes 346→357
+(+11 green: 8 Part-A/#52 unit tests incl. the cross-path byte-equality lock + 3 properties at 1,000 cases
+each); skips stay 21. **Property suite measured: ~130ms total for 3×1,000 cases** (P1 51ms / P2 38ms /
+P3 41ms; whole-suite wall 1.81s→1.90s — vs the ≤30s budget). Staged red: P1 caught #52 LIVE pre-fix at
+case 20/1000, shrunk to `{mcu:{family:'esp32',part:'NOT-A-CATALOG-PART'},…}` with seed 20260705 + path
+printed (the layer catching the bug it exists to prevent); H1/H2 unit tests runtime-red; P2/P3 green on
+arrival (no crash exists — the A2 claim did not reproduce; pinned instead).
 
 **Standing reporting rule (operator, 2026-07-03):** every increment report must explicitly confirm
 PROGRESS.md and JOURNAL.md were updated — treat that as part of gate-green. (This file had gone stale
@@ -142,6 +149,29 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   carve-out∩mapped = ∅. (4) The coverage walk skips tags intrinsic FOR THE SELECTED FAMILY (nothing is
   missing — not an omission), so esp32+wifi shows NO coverage line AND a satisfied check; atmega+wifi shows
   the coverage line AND a violated check — **the two surfaces agree in every case** (e2e-locked).
+- **M7 Layer 1 (#52 + #53): the mcu.part conservation fix + the seeded property suite — BUILT this run,
+  PR open (closes nothing by keyword; operator closes #52/#53 manually after proof).** Charter
+  verification first: the A1/A2 mechanisms as chartered did NOT reproduce on main (the coverage walk was
+  already selection-independent; no `netCounter` exists; zero throws in the recommend() tree) — pinned
+  green with unit tests; the REAL recon-found defects were both on the `mcu.part` axis: **H1** silent
+  omission (part + family 'none' + unresolvable → nothing anywhere) and **H2** silent substitution
+  (part unresolvable + resolvable family → generic family part, no surface). Fix: **`detectCoverage()`
+  extracted** (the single surfacing walk — pure, selection-independent, where #50's future attribution
+  machinery lands) + the named-part obligation: unresolvable → `microcontroller part <mpn>` coverage line
+  ('no matching part in the catalog'; with the substitution stated when a family-level part was selected).
+  Locked by the **cross-path byte-equality test** (coverage + unaccountedIo toEqual across MCU-selected vs
+  family-'none'; pots fold identically — the fold-parity case) and by P1's named-part clause. **The
+  property suite (tests/properties/, fast-check 4.8.0 — the sole new devDependency):** seeded arbitraries
+  over the full input space (deduped tags, all families, mcu.part absent/exact/unresolvable, io 0..8
+  biased 0..4, scalar + 1..3-rail supplies, degenerate shapes IN); fixed committed seed 20260705,
+  numRuns 1,000 (PROPERTY_RUNS override); failures print seed + shrink path + minimal counterexample.
+  **P1 Conservation** (functions ∨ coverage ∨ intrinsic; mcu family + named part; audited io accounted ∨
+  surfaced ∨ folded ∨ exempt — plumbing-conservation, attribution-blind by ratified scope), **P2 Oracle
+  safety** (resolves + schema-valid artifacts; scope: recommend()→checks, eval plumbing out of generated
+  reach), **P3 Claim integrity** (trichotomy statuses, no empty lines, render never throws, headings track
+  blocks). **Governance (Part C, Option B-2):** /PROPERTIES.md is the operator-placed, write-locked
+  registry; the meta-test enforces implemented ⊆ ratified and is deliberately RED until the operator
+  commits the ratified file (content delivered in the report; lock-globs as a separate authorization).
 - **M6 #47: extraction-failure recovery — MERGED (PR #48, main tip `3f6a37f`; #47 CLOSED by the merge).**
   The DC-motor crash run:
   a schema-invalid extraction (enum violation — the motor/driver parts have no tags, #46) threw, the CLI's
@@ -164,7 +194,8 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   the FULL transcript including turns added since. MockLlmClient gained additive `structuredSequence` +
   `extractPrompts` capture. First live run validated the survival mechanics and surfaced the #49
   transparency gaps (fixed below) + #50 (deferred).
-- **M6 #49: recovery transparency — BUILT this run, PR open (Fixes #49).** The first live #48 run: the
+- **M6 #49: recovery transparency — MERGED (PR #51, main tip `c36f158`; #49 CLOSED by the merge).**
+  The first live #48 run: the
   failure message never named the values (root cause CONFIRMED: the thrown `invalidTags` came from the
   SECOND attempt only, so a retry failing in a different class discarded the first attempt's known
   values), the interviewer GUESSED when asked "what parts are not fitting?" (confabulation about system
@@ -186,17 +217,22 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   stays the contract, a faked Requirements is never produced.
 
 ## Next
-1. **Operator:** review + merge the #49 PR (merge-commit; closes #49 via "Fixes #49"), then live-validate:
-   re-run the DC-motor interview — the failure message must NAME the values, asking the interviewer "what
-   parts are not fitting?" must get the reported values (not a guess), a second failure must recommend
-   /done, and /done must land the motors in notes + the #42 audit lines. Still pending from earlier
-   increments: live-validate the Part 2a bypass case (an io count with no tag → the "Declared connections
-   nothing in this list uses:" line; the tagged pots shape must fold), then close **#42 manually**. With a
-   key, E4–E7 extraction tests remain runnable.
-2. **#46 (operator vocabulary decision, epic #25):** whether/which motor/driver tags to add (fixtureless
-   strip-pattern entries would give the DC-motor stack the honest-omission path instead of the notes
-   fallback). Deferred — human-authored. **#50** (encoder absorbs the buttons' digitalIn — cross-tag count
-   attribution) sits in the same #24/#25 decision space.
+1. **Operator (M7 Part C + the #53 PR):** (a) place `/PROPERTIES.md` with the ratified P1–P3 content
+   (delivered verbatim in the increment report) and commit it to the PR branch — the registry meta-test
+   and CI go green; (b) add the three PROPERTIES.md deny-globs to `.claude/settings.json` (the separate
+   authorization in the same report; the loop treats the file as locked from creation and never writes
+   either artifact); (c) review + merge the PR (merge-commit; it closes NOTHING by keyword); (d) close
+   **#52** manually once satisfied the properties prove the fix (P1's named-part clause at 1,000 cases +
+   the H1/H2 unit locks), and **#53** when Layer 1 is accepted as landed.
+2. **#46 (operator vocabulary decision, epic #25, now M7):** whether/which motor/driver tags to add
+   (fixtureless strip-pattern entries would give the DC-motor stack the honest-omission path instead of
+   the notes fallback). Deferred — human-authored. **#50** (encoder absorbs the buttons' digitalIn —
+   cross-tag count attribution, now M7) sits in the same #24/#25 decision space; its future machinery
+   lands in the now-centralized `detectCoverage()` (centralize, don't pre-build — done this run).
+3. **Layer 2+ candidates surfaced by this increment (unchartered):** a signal-connectivity check/property
+   (the disconnected-button render shows the gap honestly but no CHECK flags it — netlist-graph's scope
+   is power/GND pins by design, ADR-0013 §10); deeper-run property profile (PROPERTY_RUNS env is in
+   place for a 10k nightly if wanted).
 3. **#42 Part 2b (DEFERRED, operator-gated):** the scored oracle rule — gated on **#24** (io counts need a
    trustable/undetermined state; a rule over always-potentially-confabulated input is perpetual-unknown =
    false assurance) and eval-coupled (operator `expectRules` edits in 3–5 locked scenarios). Recorded on
@@ -213,16 +249,19 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
 - None.
 
 ## Known issues / deferred
-- **Open defects / work-items: GitHub issues #21–#31 + #42 + #46 + #49 + #50** (B1 #21 + B2 #22 =
-  `safety` + `priority:high`; B5 #25 = the epic tracking B1/B2/B4; **#35 CLOSED 2026-07-04** by the PR
-  #45 merge; **#47 CLOSED 2026-07-05** by the PR #48 merge; **#42 = the coverage blind spot: Parts 1 +
-  2a MERGED (PRs #43/#44); Part 2b DEFERRED gated on #24; OPEN (reopened after an accidental
-  keyword-close) until the operator live-validates the bypass case;** **#46 = no motor/driver tags
-  (unmilestoned, epic-#25 vocabulary territory, operator decision); #49 = the recovery transparency gaps
-  — FIXED this run, closes when the PR merges; #50 = cross-tag digitalIn absorption (encoder eats the
-  buttons' count — unmilestoned, #24/#25 territory, deferred).** #38/#39 CLOSED 2026-07-04 after live
-  validation of the #41 LLM judgment). #22's netlist rail-blind gaps (rail-to-rail short, wrong-rail
-  pull-up) need netlist rail identity — deferred beyond the checks-only increment.
+- **Open defects / work-items: GitHub issues #21–#31 + #46 + #50 + #52 + #53** (B1 #21 + B2 #22 =
+  `safety` + `priority:high`; B5 #25 = the epic tracking B1/B2/B4; **#35 CLOSED** by PR #45; **#47
+  CLOSED** by PR #48; **#49 CLOSED** by PR #51; **#42 CLOSED 2026-07-05** after the operator's live
+  validation — Part 2b remains DEFERRED gated on #24, recorded on #42/#24; ongoing regression coverage
+  moved to the Layer 1 property suite. **M7:** #46 = motor/driver vocabulary (operator decision, epic
+  #25); #50 = cross-tag digitalIn absorption (#24/#25 territory, machinery home = detectCoverage());
+  **#52 = the mcu.part conservation defects — FIXED this run, operator closes manually after the
+  properties prove it; #53 = Layer 1 tracking — PR open, operator closes on acceptance.**) #38/#39
+  CLOSED 2026-07-04 after live validation of the #41 LLM judgment. #22's netlist rail-blind gaps
+  (rail-to-rail short, wrong-rail pull-up) need netlist rail identity — deferred beyond the checks-only
+  increment. New known boundary (demonstrated this run): a selected-but-unwirable part (button with no
+  MCU) renders its missing signal net VISIBLY but no check flags signal-disconnection (netlist-graph
+  scope = power/GND pins, ADR-0013 §10) — a Layer 2 candidate.
 - 5 dev-only npm-audit advisories in the vitest/vite/esbuild toolchain (unchanged; none reachable in
   our flow — no Vitest UI server, no Vite dev server; Windows-specific items N/A in the Linux
   container; production deps clean). Fix requires a breaking `vitest@4` upgrade — a deferred
