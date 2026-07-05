@@ -36,7 +36,13 @@ metered under a hard cap, a rendered-only judge, propose-first reports for the L
 this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
 (#27/#28/#29/#31).
 
-**Gate (M7 Layer 3 MERGED 2026-07-05 — PR #55, merge commit `9c1f919`, main `eed0538`→`9c1f919`,
+**Gate (RUN 2026-07-05 on `feat/m7-unrepresentable-honesty`, off main `ed07fe2`, in-container):**
+`npm ci` ✓ → lint ✓ → typecheck ✓ → test **413 passed | 22 skipped** (+9: the #56 unrepresentable-honesty
+suite incl. the operator-ratified dedup rule) → full eval **9/9, suiteMean 1.000, byte-identical**
+(S/V/U 5/6/5/7/7/8/6/5/5) → property suite green, seed 20260705 (P3 extended per the operator's ruling —
+binds the new lines automatically, NO PROPERTIES.md change).
+
+**Prior gate (M7 Layer 3 MERGED 2026-07-05 — PR #55, merge commit `9c1f919`, main `eed0538`→`9c1f919`,
 two-parent merge, `v0.3.0-m5` ancestry preserved; re-verified ON MAIN post-merge: test 404|22, full eval
 9/9 byte-identical, property suite green on seed 20260705; #46/#50/#52/#53 all OPEN — nothing closed at
 merge. Branch-run gate below):**
@@ -170,6 +176,19 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   carve-out∩mapped = ∅. (4) The coverage walk skips tags intrinsic FOR THE SELECTED FAMILY (nothing is
   missing — not an omission), so esp32+wifi shows NO coverage line AND a satisfied check; atmega+wifi shows
   the coverage line AND a violated check — **the two surfaces agree in every case** (e2e-locked).
+- **#56 fix: in-conversation honesty reaches the rendered artifact — BUILT 2026-07-05 (PR open, Fixes
+  #56 on merge).** The adversary's conv-1/2/9 finding (notes-routed parts render-invisible; recovery
+  values never flow to the deliverable) fixed via the operator-approved sibling seam:
+  `RecommendationResult.unrepresentable` (failed extraction values, populated at the SESSION seam in
+  generateDesign — conversation state, never recommend()'s) + `designNotes` (recommend()'s verbatim
+  Requirements.notes passthrough). Rendered under the honesty.ts heading "Discussed but not representable
+  as parts:" with the verbatim values + "(recorded in the design notes)" and the "Design notes:" line;
+  ArtifactView mirrors the block (terminal and screen cannot drift). **DEDUP RULE (operator-ratified,
+  test-locked): a value already coverage-lined renders exactly once** (suppressed in the unrepresentable
+  block; exact-match and "<v> (function)" arms). P3 binds the new lines automatically with NO
+  PROPERTIES.md change (operator's explicit ruling); the P3 property gained the enriched-render arm.
+  Boundary stated: the intra-extract retry's values still never escape extract() — a separate interface
+  decision.
 - **M7 Layer 3 (reference #53): the LLM adversary — BUILT 2026-07-05, PR open (closes nothing by
   keyword).** Attended-only `npm run adversary`, NEVER gates (CI hermetic; the smoke self-skips keyless).
   (1) **Session result contract:** `runInterviewSession` returns `{transcript, outcome, extracted

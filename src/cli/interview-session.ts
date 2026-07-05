@@ -81,7 +81,11 @@ export async function generateDesign(
 
     print('\n── Suggested design ──');
     const result = await deps.recommender.recommend(requirements, deps.provider);
-    const rendered = renderArtifactText(result);
+    // #56: the session seam enriches the result with CONVERSATION honesty state — the accumulated failed
+    // extraction values are session knowledge (not Requirements), so they land here, never inside
+    // recommend(). The render then shows them under the unrepresentable heading (deduped vs coverage).
+    const enriched = priorInvalidTags.length > 0 ? { ...result, unrepresentable: [...priorInvalidTags] } : result;
+    const rendered = renderArtifactText(enriched);
     print(rendered);
     return { ok: true, requirements, rendered };
   } catch (err) {

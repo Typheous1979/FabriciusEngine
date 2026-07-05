@@ -16,6 +16,9 @@ import {
   COVERAGE_HEADING,
   UNACCOUNTED_IO_HEADING,
   MULTI_UNIT_NOTE,
+  UNREPRESENTABLE_HEADING,
+  UNREPRESENTABLE_SUFFIX,
+  DESIGN_NOTES_LABEL,
 } from './honesty';
 
 const INDENT = '  ';
@@ -59,6 +62,25 @@ export function renderArtifactText(result: RecommendationResult): string {
     lines.push(UNACCOUNTED_IO_HEADING);
     for (const line of unaccountedIo) {
       lines.push(`${INDENT}- ${line.request}: ${line.reason}`);
+    }
+  }
+
+  // 2c. In-conversation honesty (#56) — parts discussed but not representable as tags: the recovery
+  //     path's failed extraction values (session-supplied `unrepresentable`, mechanical) and the
+  //     extraction's own notes (`designNotes`, prose). DEDUP RULE (operator-ratified): a value already
+  //     surfaced as a coverage line renders exactly once — suppressed here, never double-listed.
+  const unrepresentable = (result.unrepresentable ?? []).filter(
+    (v) => !coverage.some((c) => c.request === v || c.request === `${v} (function)`),
+  );
+  const designNotes = result.designNotes;
+  if (unrepresentable.length > 0 || (designNotes !== undefined && designNotes !== '')) {
+    lines.push('');
+    lines.push(UNREPRESENTABLE_HEADING);
+    for (const v of unrepresentable) {
+      lines.push(`${INDENT}- ${v}${UNREPRESENTABLE_SUFFIX}`);
+    }
+    if (designNotes) {
+      lines.push(`${INDENT}${DESIGN_NOTES_LABEL}${designNotes}`);
     }
   }
 

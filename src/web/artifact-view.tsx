@@ -12,6 +12,9 @@ import {
   COVERAGE_HEADING,
   UNACCOUNTED_IO_HEADING,
   MULTI_UNIT_NOTE,
+  UNREPRESENTABLE_HEADING,
+  UNREPRESENTABLE_SUFFIX,
+  DESIGN_NOTES_LABEL,
 } from '../presentation';
 
 export interface ArtifactViewProps {
@@ -22,6 +25,11 @@ export function ArtifactView({ result }: ArtifactViewProps) {
   const { bom, netlist, claims, coverage, unaccountedIo } = result;
   const wiredCount = (mpn: string): number => netlist.components.filter((c) => c.mpn === mpn).length;
   const hasAggregate = bom.lines.some((line) => wiredCount(line.mpn) > 0 && line.quantity > wiredCount(line.mpn));
+  // #56: the same dedup rule as the text renderer — a value already coverage-lined renders exactly once.
+  const unrepresentable = (result.unrepresentable ?? []).filter(
+    (v) => !coverage.some((c) => c.request === v || c.request === `${v} (function)`),
+  );
+  const hasUnrepresentable = unrepresentable.length > 0 || !!result.designNotes;
   return (
     <section aria-label="artifacts">
       <h2>Bill of Materials</h2>
@@ -77,6 +85,30 @@ export function ArtifactView({ result }: ArtifactViewProps) {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {/* #56: in-conversation honesty — failed extraction values + the design notes, mirrored from the
+          text renderer (same heading, same dedup) so the terminal and the screen cannot drift. */}
+      {hasUnrepresentable && (
+        <section aria-label="unrepresentable">
+          <h3>{UNREPRESENTABLE_HEADING}</h3>
+          <ul aria-label="unrepresentable values">
+            {unrepresentable.map((v) => (
+              <li key={v}>
+                {v}
+                {UNREPRESENTABLE_SUFFIX}
+              </li>
+            ))}
+          </ul>
+          {result.designNotes && (
+            <p>
+              <small>
+                {DESIGN_NOTES_LABEL}
+                {result.designNotes}
+              </small>
+            </p>
+          )}
         </section>
       )}
 

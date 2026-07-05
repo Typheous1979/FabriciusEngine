@@ -46,6 +46,20 @@ export interface RecommendationResult {
    * deferred and gated on #24 because the counts are extraction-declared and may be confabulated).
    */
   unaccountedIo: UnaccountedIo[];
+  /**
+   * The values a failed extraction rejected (#56) — CONVERSATION state, populated at the session seam
+   * (generateDesign), never by recommend(): the recommender cannot know them from Requirements. Rendered
+   * verbatim under the unrepresentable heading (deduped against coverage — one surfaced limitation
+   * renders exactly once).
+   */
+  unrepresentable?: string[];
+  /**
+   * Requirements.notes, passed through VERBATIM by recommend() (#56) — the extraction's designated
+   * honest landing place for parts no tag can represent (the #47/#49 corrective guidance routes them
+   * here). Rendered so the notes promise ("recorded in the design notes") is visible in the deliverable,
+   * not just in the conversation.
+   */
+  designNotes?: string;
 }
 
 export interface Recommender {
