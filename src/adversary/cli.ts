@@ -19,11 +19,14 @@ import { ConversationStateMachine } from '../modules/conversation/conversation-s
 import { TrivialRecommender } from '../modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../modules/search/fixture-provider';
 import { generateDesign, type InterviewSessionDeps } from '../cli/interview-session';
-import { runAdversaryConversation, type ConversationRecord } from './driver';
+import { runAdversaryConversation, verifyRecord, type ConversationRecord } from './driver';
 import { writeRunReport, type RunReport } from './report';
+import { allPatternOccurrences, collectRunPatterns, readLedger, updateLedger, writeLedger } from './patterns';
+import { draftProposals, pendingPatternKeys, readRejections, writeProposals } from './queue';
 
 const DEFAULT_HOBBYIST_MODEL = 'claude-haiku-4-5-20251001';
 const DEFAULT_JUDGE_MODEL = 'claude-sonnet-4-6';
+const DEFAULT_VERIFIER_MODEL = 'claude-sonnet-4-6';
 
 function envNumber(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -40,6 +43,9 @@ async function main(): Promise<void> {
   const baseSeed = envNumber('ADVERSARY_SEED', 20260705);
   const hobbyistModel = process.env.ADVERSARY_HOBBYIST_MODEL ?? DEFAULT_HOBBYIST_MODEL;
   const judgeModel = process.env.ADVERSARY_JUDGE_MODEL ?? DEFAULT_JUDGE_MODEL;
+  // M7 Layer 4: the verifier — triage-mode proved itself by hand on night one. Metered inside the SAME
+  // hard budget (operator-ratified: no separate pool).
+  const verifierModel = process.env.ADVERSARY_VERIFIER_MODEL ?? DEFAULT_VERIFIER_MODEL;
 
   const meter = new UsageMeter({ budgetUsd });
 
@@ -59,11 +65,14 @@ async function main(): Promise<void> {
 
   const hobbyist = new AnthropicLlmClient({ model: hobbyistModel, meter });
   const judgeClient = new AnthropicLlmClient({ model: judgeModel, meter });
+  const verifier = new AnthropicLlmClient({ model: verifierModel, meter });
 
   const startedAt = new Date().toISOString();
   const outDir = join(process.cwd(), 'reports', 'adversary', startedAt.replace(/[:.]/g, '-'));
+  const ledgerPath = join(process.cwd(), 'reports', 'adversary', 'ledger.json');
+  const queueDir = join(process.cwd(), 'proposals');
   console.log(
-    `Fabricius adversary — production: ${client.model} · hobbyist: ${hobbyist.model} · judge: ${judgeClient.model}`,
+    `Fabricius adversary — production: ${client.model} · hobbyist: ${hobbyist.model} · judge: ${judgeClient.model} · verifier: ${verifier.model}`,
   );
   console.log(
     `budget $${budgetUsd.toFixed(2)} hard cap · ${conversations} conversations · ${maxUserTurns}-turn cap · base seed ${baseSeed}\n`,
@@ -83,6 +92,7 @@ async function main(): Promise<void> {
         sessionDeps,
         hobbyist,
         judgeClient,
+        verifier, // Layer 4: fulfilled:false conversations are triaged in-line
         maxUserTurns,
       });
       record.usage = meter.conversationTotal(label);
@@ -96,6 +106,12 @@ async function main(): Promise<void> {
         stopReason = 'budget';
         break;
       }
+    }
+    // Layer 4 canary: sample ONE fulfilled:true through the verifier — the rubber-stamp probe. Its
+    // triage is calibration signal only (never proposals), and it is skipped entirely out of headroom.
+    const canary = records.find((r) => r.verdict?.fulfilled === true);
+    if (canary !== undefined && meter.withinBudget()) {
+      await verifyRecord(verifier, canary, true);
     }
   } catch (err) {
     // The driver absorbs budget stops into records; one escaping anyway still gets the partial report.
@@ -118,14 +134,22 @@ async function main(): Promise<void> {
       records,
       totals: { grand: meter.grandTotal(), perModel: meter.perModel() },
     };
-    const written = writeRunReport(outDir, report);
+    // Layer 4: book this run's pattern occurrences BEFORE the digest, so cross-run counts include today.
+    const ledger = readLedger(ledgerPath);
+    updateLedger(ledger, allPatternOccurrences(collectRunPatterns(records)), startedAt, startedAt);
+    writeLedger(ledgerPath, ledger);
+    const written = writeRunReport(outDir, report, ledger);
+    // Layer 4: draft the proposal queue — content-keyed suppression (rejections.log ∪ pending unsigned).
+    const suppressed = new Set([...readRejections(queueDir), ...pendingPatternKeys(queueDir)]);
+    const proposals = draftProposals(records, startedAt, startedAt, suppressed);
+    const proposalPaths = writeProposals(queueDir, proposals);
     const g = meter.grandTotal();
     console.log(
       `\n${stopReason === 'budget' ? 'STOPPED ON BUDGET' : 'complete'} · ${records.length} conversation(s) · ` +
         `spend $${g.usd.toFixed(4)}${g.estimated ? ' (estimated — unpriced volume booked $0)' : ''} · ` +
-        `${g.inputTokens} in / ${g.outputTokens} out tokens`,
+        `${g.inputTokens} in / ${g.outputTokens} out tokens · headroom $${Math.max(0, budgetUsd - g.usd).toFixed(4)}`,
     );
-    console.log(`report: ${written[0]} (+${written.length - 1} more files)`);
+    console.log(`report: ${written[1]} · ${proposalPaths.length} new proposal(s) drafted (read-and-sign: proposals/)`);
   }
 }
 

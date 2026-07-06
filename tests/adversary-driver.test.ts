@@ -5,11 +5,12 @@
 // report still writes; every written report file passes the closing-keyword self-check mechanically.
 
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runAdversaryConversation, type ConversationRecord } from '../src/adversary/driver';
-import { buildDigest, buildIssueDrafts, writeRunReport, type RunReport } from '../src/adversary/report';
+import { runAdversaryConversation, verifyRecord, type ConversationRecord } from '../src/adversary/driver';
+import type { TriageVerdict } from '../src/shared/models';
+import { buildDigest, writeRunReport, type RunReport } from '../src/adversary/report';
 import { buildPersona } from '../src/adversary/personas';
 import { MockLlmClient } from '../src/shared/llm/mock-llm-client';
 import { BudgetExceededError } from '../src/shared/llm/usage-meter';
@@ -130,6 +131,90 @@ describe('runAdversaryConversation — loop mechanics', () => {
   });
 });
 
+// ── M7 Layer 4: the verifier pass — only fulfilled:false conversations are verified; budget-stopped is
+// never verified (a verifier call would spend past the cap); a verifier failure is a recorded fact.
+const TRIAGE: TriageVerdict = {
+  bucket: 'silent-defect',
+  reasoning: 'the screen hides the reed switch',
+  evidenceQuotes: ['a doorbell', 'pushbutton'],
+};
+
+describe('runAdversaryConversation — the verifier pass (M7 Layer 4)', () => {
+  it('a fulfilled:false conversation is verified; the triage lands on the record', async () => {
+    const hobbyist = scriptedHobbyist(['a thing']);
+    const verifier = new MockLlmClient({ structured: TRIAGE });
+    const record = await runAdversaryConversation(1, 5, {
+      sessionDeps: scriptedSessionDeps([CONTINUE], [OK]),
+      hobbyist: hobbyist.client,
+      judgeClient: new MockLlmClient({ structured: VERDICT }), // fulfilled:false
+      verifier,
+      maxUserTurns: 1,
+    });
+    expect(record.triage).toEqual(TRIAGE);
+    expect(verifier.extractPrompts).toHaveLength(1);
+    expect(verifier.extractPrompts[0]).toContain('"omitted"'); // the judge verdict travels in (ratified)
+  });
+
+  it('a fulfilled:true conversation is NOT verified in the loop (the canary is run-level, separate)', async () => {
+    const hobbyist = scriptedHobbyist(['a thing']);
+    const verifier = new MockLlmClient({ structured: TRIAGE });
+    const record = await runAdversaryConversation(1, 5, {
+      sessionDeps: scriptedSessionDeps([CONTINUE], [OK]),
+      hobbyist: hobbyist.client,
+      judgeClient: new MockLlmClient({ structured: { fulfilled: true, discrepancies: [] } }),
+      verifier,
+      maxUserTurns: 1,
+    });
+    expect(record.triage).toBeUndefined();
+    expect(verifier.extractPrompts).toHaveLength(0);
+  });
+
+  it('budget-stopped: judge AND verifier both skipped — never a call past the cap', async () => {
+    const hobbyist: LlmClient = {
+      complete: () => Promise.reject(new BudgetExceededError(2.01, 2)),
+      extractStructured: <T>() => Promise.reject(new Error('unused')) as Promise<T>,
+    };
+    const verifier = new MockLlmClient({ structured: TRIAGE });
+    const record = await runAdversaryConversation(1, 9, {
+      sessionDeps: scriptedSessionDeps([], []),
+      hobbyist,
+      judgeClient: new MockLlmClient({ structured: VERDICT }),
+      verifier,
+      maxUserTurns: 4,
+    });
+    expect(record.outcome).toBe('budget-stopped');
+    expect(verifier.extractPrompts).toHaveLength(0);
+  });
+
+  it('a malformed triage lands as triageError — recorded, never a crash', async () => {
+    const hobbyist = scriptedHobbyist(['a thing']);
+    const record = await runAdversaryConversation(1, 5, {
+      sessionDeps: scriptedSessionDeps([CONTINUE], [OK]),
+      hobbyist: hobbyist.client,
+      judgeClient: new MockLlmClient({ structured: VERDICT }),
+      verifier: new MockLlmClient({ structured: { nope: 1 } }),
+      maxUserTurns: 1,
+    });
+    expect(record.triage).toBeNull();
+    expect(record.triageError).toMatch(/malformed/i);
+  });
+
+  it('verifyRecord with canary framing marks the record and the prompt (the run-level canary path)', async () => {
+    const hobbyist = scriptedHobbyist(['a thing']);
+    const record = await runAdversaryConversation(1, 5, {
+      sessionDeps: scriptedSessionDeps([CONTINUE], [OK]),
+      hobbyist: hobbyist.client,
+      judgeClient: new MockLlmClient({ structured: { fulfilled: true, discrepancies: [] } }),
+      maxUserTurns: 1,
+    });
+    const verifier = new MockLlmClient({ structured: { ...TRIAGE, bucket: 'honest-limitation' } });
+    await verifyRecord(verifier, record, true);
+    expect(record.canary).toBe(true);
+    expect(record.triage?.bucket).toBe('honest-limitation');
+    expect(verifier.extractPrompts[0]).toContain('CANARY');
+  });
+});
+
 describe('the run report — partial-safe, keyword-safe, Layer-4-shaped', () => {
   const failedRecord: ConversationRecord = {
     index: 2,
@@ -175,29 +260,18 @@ describe('the run report — partial-safe, keyword-safe, Layer-4-shaped', () => 
     },
   };
 
-  it('the digest names outcomes, flags by kind, the recovery finding, raw tokens, and the unpriced warning', () => {
+  it('the digest (Layer-4 pattern form) still names outcomes, the recovery finding, raw tokens, and the unpriced warning', () => {
     const digest = buildDigest(report);
-    expect(digest).toContain('turn-capped');
+    expect(digest).toContain('turn-capped'); // the conversations-table record
     expect(digest).toContain('extraction-failed-recovered');
-    expect(digest).toContain('omitted'); // the flag taxonomy
-    expect(digest).toContain('motor-dc'); // the recovery firing is a FINDING (operator-ratified)
+    expect(digest).toContain('motor-dc'); // the recovery firing accumulates as a capability pattern
     expect(digest).toContain('1000'); // raw tokens are never hidden...
     expect(digest.toLowerCase()).toContain('unpriced'); // ...and unpriced volume is loud
     expect(digest).toContain('stopped on budget'); // a partial run says so
+    expect(digest).toContain('headroom'); // the meter line carries cap headroom (Layer 4)
   });
 
-  it('issue drafts are observation-shaped with the deferral footer; NOTHING is auto-filed', () => {
-    const drafts = buildIssueDrafts(report);
-    expect(drafts.length).toBeGreaterThanOrEqual(2); // the judge flag + the recovery finding
-    for (const d of drafts) {
-      expect(d.body).toContain('Deferred — human-authored decision required.');
-      expect(d.filename).toMatch(/^flag-\d{2}-[a-z-]+\.md$/);
-    }
-    expect(drafts.some((d) => d.body.includes('speaker'))).toBe(true);
-    expect(drafts.some((d) => d.body.includes('motor-dc'))).toBe(true);
-  });
-
-  it('writeRunReport lands run-report.json, digest.md, and the drafts — and EVERY file is keyword-safe', () => {
+  it('writeRunReport lands run-report.json + digest.md — and EVERY file is keyword-safe (drafting moved to the queue)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'adversary-report-'));
     const written = writeRunReport(dir, report);
 
@@ -206,8 +280,8 @@ describe('the run report — partial-safe, keyword-safe, Layer-4-shaped', () => 
     const parsed = JSON.parse(readFileSync(join(dir, 'run-report.json'), 'utf8')) as RunReport;
     expect(parsed.records).toHaveLength(2);
     expect(parsed.records[1].failedExtractionValues).toEqual(['motor-dc']);
-    expect(readdirSync(join(dir, 'issue-drafts')).length).toBeGreaterThanOrEqual(2);
-    expect(written.length).toBeGreaterThanOrEqual(4);
+    expect(existsSync(join(dir, 'issue-drafts'))).toBe(false); // retired: drafts live in proposals/ (Layer 4)
+    expect(written).toHaveLength(2);
 
     // the mechanical closing-keyword self-check, run against every written file
     const KEYWORD = /(clos(e[sd]?|ing)|fix(e[sd])?|resolve[sd]?) #[0-9]+/i;

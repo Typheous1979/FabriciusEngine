@@ -17,6 +17,7 @@ import {
   requirementsSchema,
   completionJudgmentSchema,
   adversaryVerdictSchema,
+  triageVerdictSchema,
   applyRequirementsDefaults,
   validateRequirements,
   type Requirements,
@@ -47,6 +48,12 @@ describe('AnthropicLlmClient — schema resolution (anti-drift; network-free)', 
   it('resolves "AdversaryVerdict" to the single-source schema object — referential identity (M7 L3)', () => {
     expect(resolveSchema('AdversaryVerdict')).toBe(adversaryVerdictSchema);
     expect(SCHEMA_BY_NAME.AdversaryVerdict).toBe(adversaryVerdictSchema);
+  });
+
+  // M7 Layer 4: the verifier pass's triage bucket — same lock.
+  it('resolves "TriageVerdict" to the single-source schema object — referential identity (M7 L4)', () => {
+    expect(resolveSchema('TriageVerdict')).toBe(triageVerdictSchema);
+    expect(SCHEMA_BY_NAME.TriageVerdict).toBe(triageVerdictSchema);
   });
 });
 
