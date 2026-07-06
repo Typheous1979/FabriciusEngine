@@ -54,3 +54,18 @@ export const UNACCOUNTED_IO_HEADING = 'Declared connections nothing in this list
  */
 export const MULTI_UNIT_NOTE =
   'Quantities are as requested; wiring and support parts are shown for one representative of each multi-unit part.';
+
+/**
+ * Heading over the in-conversation honesty block (#56) — parts the conversation discussed that could not
+ * be represented as function tags: the recovery path's failed extraction values (mechanical) and the
+ * extraction's own notes (prose). Before this block existed, that honesty lived only in the conversation
+ * and the deliverable silently omitted it (the adversary's conv-1/2/9 finding). A representability
+ * statement like the coverage heading — never a verification verdict.
+ */
+export const UNREPRESENTABLE_HEADING = 'Discussed but not representable as parts:';
+
+/** Suffix on each unrepresentable value line — names where the verbatim record lives. */
+export const UNREPRESENTABLE_SUFFIX = ' (recorded in the design notes)';
+
+/** Label for the verbatim design-notes line rendered inside the unrepresentable block. */
+export const DESIGN_NOTES_LABEL = 'Design notes: ';

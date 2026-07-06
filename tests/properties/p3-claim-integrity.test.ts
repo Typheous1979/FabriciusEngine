@@ -11,7 +11,12 @@ import { arbRequirements, SEED, RUNS } from './arbitraries';
 import { TrivialRecommender } from '../../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../../src/modules/search/fixture-provider';
 import { renderArtifactText } from '../../src/presentation/render-text';
-import { CLAIM_STATUS_WORD, COVERAGE_HEADING, UNACCOUNTED_IO_HEADING } from '../../src/presentation/honesty';
+import {
+  CLAIM_STATUS_WORD,
+  COVERAGE_HEADING,
+  UNACCOUNTED_IO_HEADING,
+  UNREPRESENTABLE_HEADING,
+} from '../../src/presentation/honesty';
 
 const recommender = new TrivialRecommender();
 const provider = new FixtureComponentSearchProvider();
@@ -52,6 +57,19 @@ describe('P3 — Claim integrity: everything surfaced renders from the ratified 
           const auditShown = text.includes(UNACCOUNTED_IO_HEADING);
           if (auditShown !== result.unaccountedIo.length > 0) {
             throw new Error('P3 violated: the unaccounted-io heading does not track the audit block');
+          }
+
+          // #56 (operator-ruled: P3 binds the unrepresentable lines automatically, NO PROPERTIES.md
+          // change): the session-enriched render never throws, and the heading tracks its block. The
+          // enrichment values are session state, so the property injects a fixed adversarial pair on top
+          // of every generated result — the render must stay total over them.
+          const enriched = { ...result, unrepresentable: ['not-a-real-tag'], designNotes: 'adversarial note' };
+          const enrichedText = renderArtifactText(enriched);
+          if (!enrichedText.includes(UNREPRESENTABLE_HEADING)) {
+            throw new Error('P3 violated: the unrepresentable heading does not track its block');
+          }
+          if (text.includes(UNREPRESENTABLE_HEADING) && result.designNotes === undefined) {
+            throw new Error('P3 violated: the unrepresentable heading rendered with nothing to show');
           }
         }),
         { seed: SEED, numRuns: RUNS },

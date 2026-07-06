@@ -60,6 +60,16 @@ describe('adversary — live smoke (env-gated; SKIPPED without ANTHROPIC_API_KEY
       expect(record.usage!.usd).toBeGreaterThan(0);
       // the transcript is a real captured dialogue
       expect(record.turns.length).toBeGreaterThan(0);
+      // #56 conditional invariants (soft — they fire when the live model produces the shape): whenever
+      // the conversation carried honesty state, the rendered deliverable must surface it.
+      if (record.renderedArtifact !== undefined) {
+        if (record.failedExtractionValues !== undefined && record.failedExtractionValues.length > 0) {
+          expect(record.renderedArtifact).toContain('Discussed but not representable as parts:');
+        }
+        if (record.extractedRequirements?.notes) {
+          expect(record.renderedArtifact).toContain('Design notes: ');
+        }
+      }
 
       // and the report writes (to a temp dir — never the repo's reports/)
       const dir = mkdtempSync(join(tmpdir(), 'adversary-smoke-'));

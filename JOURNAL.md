@@ -1,6 +1,35 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-05 — the #56 fix: in-conversation honesty reaches the rendered artifact (PR open, Fixes #56)
+- **Why:** the adversary triage's silent-defect class X2 — the recovery machinery (#47/#49) and the
+  notes-routing guidance are honest IN CONVERSATION, but the deliverable carried no trace (conv 1/9: GPS
+  notes-routed, render-invisible; conv 2: the L298N). Operator-approved design executed as ratified.
+- **The seam (as approved):** `RecommendationResult.unrepresentable?: string[]` — the failed extraction
+  values, populated at the SESSION seam (generateDesign enriches the result with `priorInvalidTags`;
+  they are conversation state, so recommend() never sets them) — plus `designNotes?: string`,
+  recommend()'s verbatim passthrough of Requirements.notes (the extraction's designated honest landing
+  place). Both render under the honesty.ts-sourced heading "Discussed but not representable as parts:"
+  — each value verbatim + " (recorded in the design notes)", then "Design notes: <verbatim>". Rendered
+  after the unaccounted-io block, before wiring. ArtifactView mirrors the block + dedup exactly (the
+  single-source honesty rule holds).
+- **The dedup rule (operator-ratified ADD, test-locked):** a value that is both notes-routed AND later
+  coverage-lined renders exactly once — the unrepresentable block suppresses any value matching a
+  coverage request verbatim or as "<value> (function)"; the heading itself vanishes when nothing
+  remains. Locked by two deterministic arms (exact-match + function-form).
+- **P3 (operator's explicit ruling, stated as required): P3 binds the new lines automatically with NO
+  PROPERTIES.md change.** The P3 property test gained the enriched-render arm: every generated result,
+  enriched with a fixed adversarial pair, renders without throwing and the heading tracks its block —
+  1,000 cases at seed 20260705, green.
+- **Deterministic tests (the recovered conv shape):** fail('motor-dc') → pre-seeded success with notes →
+  the printed render shows BOTH channels (the mechanical value line + the notes line); no-failure/no-notes
+  path byte-identical (back-compat locked); passthrough verbatim; env-gated smoke gained the conditional
+  invariants (whenever the live conversation carried honesty state, the render must surface it).
+- **Boundary (stated):** the intra-extract one-retry's values still never escape extract() on success —
+  a separate interface decision, named in the PR.
+- **Gate:** typecheck ✓ lint ✓ test **413 | 22 skipped** (+9) → eval **9/9 byte-identical** → property
+  suite green. evals/**, /PROPERTIES.md untouched.
+
 ## 2026-07-05 — M7 Layer 3 MERGED (PR #55, `9c1f919`)
 - **Merge:** PR #55 merged as a **merge commit** (not squash/rebase) — `9c1f919`, two parents
   (`eed0538` + `2ad3fb8`); main advanced `eed0538`→`9c1f919`; **`v0.3.0-m5` remains an ancestor** (tag

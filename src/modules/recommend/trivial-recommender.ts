@@ -449,7 +449,11 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims' | 'cover
 export class TrivialRecommender implements Recommender {
   async recommend(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationResult> {
     const { bom, netlist, claims, coverage, unaccountedIo } = await this.plan(req, provider);
-    return { bom, netlist, claims, coverage, unaccountedIo };
+    // #56: the notes passthrough — verbatim, no interpretation. Notes are the extraction's designated
+    // honest record for unrepresentable parts; copying them onto the result lets every renderer (text
+    // and React alike) show them. Absent/empty notes add no field (renders stay byte-identical).
+    const base: RecommendationResult = { bom, netlist, claims, coverage, unaccountedIo };
+    return req.notes ? { ...base, designNotes: req.notes } : base;
   }
 
   /** Prose-then-serialize (ADR-0010): decide -> reason in prose -> serialize -> validate (ADR-0014). */
