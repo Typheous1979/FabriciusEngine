@@ -1,6 +1,22 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-06 — M7 Layer 4 MERGED (PR #61, `6249951`) — the automated-verification architecture is complete
+- **Merge:** PR #61 as a **merge commit** (not squash/rebase) — `6249951`, two parents (`c888932` +
+  `ec76ecc`); main `c888932`→`6249951`; **`v0.3.0-m5` remains an ancestor**. NOTHING closed at merge —
+  by design and as chartered (the operator's instruction anticipated a "#60" closure, but #60 is the
+  already-merged judge-rubric PR, not an issue; PR #61 carries zero closing keywords — verified). #46,
+  #52, #53 remain OPEN under M7 for the operator's manual decisions.
+- **Gate re-verified ON MAIN post-merge:** test **451 passed | 23 skipped** → full eval **9/9,
+  suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5) → property suite green, seed 20260705.
+- **The architecture, end to end, now on main:** Layer 1 (seeded properties + the locked PROPERTIES.md
+  registry) · Layer 3 (the metered LLM adversary with the calibrated judge) · Layer 4 (the verifier
+  triage, the pattern digest + runs-ledger, the read-and-sign proposal queue). Everything the machine
+  produces is a draft; every promotion — exam, scout, or issue — passes through the operator's hands.
+- **Next:** the first attended Layers-3+4 run (`npm run adversary`, then `npm run digest`) — the judge
+  rubric's behavioral test, the #56/#50 fixes on the door-alarm personas, the verifier's first
+  mechanical triage, the ledger's first entries, and the queue's first real drafts, all in one night.
+
 ## 2026-07-06 — M7 Layer 4: the proposal queue + verifier pass + pattern digest (reference #53; PR open, closes nothing by keyword)
 - **Why:** the final layer of the automated-verification architecture. Layer 3 finds; Layer 4 TRIAGES
   mechanically (the verifier encodes the two hand-triage nights), AGGREGATES by pattern (the

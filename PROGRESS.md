@@ -196,8 +196,9 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   carve-out∩mapped = ∅. (4) The coverage walk skips tags intrinsic FOR THE SELECTED FAMILY (nothing is
   missing — not an omission), so esp32+wifi shows NO coverage line AND a satisfied check; atmega+wifi shows
   the coverage line AND a violated check — **the two surfaces agree in every case** (e2e-locked).
-- **M7 Layer 4 (reference #53): the proposal queue + verifier pass + pattern digest — BUILT 2026-07-06
-  (PR open, closes nothing by keyword).** The final layer: the machine drafts, the operator signs.
+- **M7 Layer 4 (reference #53): the proposal queue + verifier pass + pattern digest — MERGED 2026-07-06
+  (PR #61, merge commit `6249951`; closed nothing by keyword, as chartered — Layer 4 acceptance and the
+  #53 umbrella stay the operator's manual calls).** The final layer: the machine drafts, the operator signs.
   (1) **The verifier pass** — TriageVerdict (internal schema, SCHEMA_BY_NAME + the .toBe mirror):
   audits the judge's verdict (the verdict is INPUT — never re-judges blind, ratified) on fulfilled:false
   conversations only; the rubric encodes the triage nights (one surfaced limitation = one
