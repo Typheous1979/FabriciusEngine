@@ -1,6 +1,25 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-06 — the merge train LANDED: PRs #58/#59/#60 merged in order; #56/#50/#57 all closed
+- **Merges (all merge-commits, two parents each, `v0.3.0-m5` ancestry preserved):** PR #58 → `69a8ce9`
+  (#56 CLOSED by the merge), PR #59 → `d4861c0` (#50 CLOSED), PR #60 → `03fb4d9` (#57 CLOSED). Main
+  advanced `ed07fe2`→`03fb4d9`. Every closure fired automatically at merge — the empty
+  closingIssuesReferences field was indeed cosmetic (the #48 precedent held); no manual fallback needed.
+  Mechanics note: GitHub does not auto-retarget stacked PRs unless the merged branch is deleted, so #59
+  and #60 were explicitly retargeted to main (gh pr edit --base) before their merges — each showed
+  MERGEABLE/CLEAN against main with only its own commits.
+- **Gate re-verified ON MAIN post-merge:** test **423 passed | 23 skipped** → full eval **9/9,
+  suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5 — the functionCounts absence-compat rule
+  held through the whole train) → property suite green with the committed seed 20260705.
+- **What main now does that it did not yesterday:** the render carries in-conversation honesty (the
+  unrepresentable block + design notes, deduped against coverage); merged part-requests can no longer
+  silently multiply a tag's part (attribution caps quantity; remainders surface as "N declared; M
+  attributed — R unattributed"); the extraction no longer flattens distinct part types onto
+  nearest-honest tags; and the adversary judge carries the three calibration rules.
+- **Next:** the next attended `npm run adversary` is the behavioral test for the whole train — the
+  door-alarm personas and the judge's flag quality are the things to watch.
+
 ## 2026-07-05 — the #57 judge-rubric tightening (PR open, Fixes #57; stacked on the #50 branch)
 - **Scout machinery, operator-approved:** three calibration rules added to buildJudgePrompt, each
   targeting a VERIFIED noise pattern from the triaged run: (1) one surfaced limitation = ONE discrepancy,

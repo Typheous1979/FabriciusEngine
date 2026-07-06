@@ -36,7 +36,13 @@ metered under a hard cap, a rendered-only judge, propose-first reports for the L
 this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
 (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-05 on `feat/m7-count-attribution`, stacked on the #56 branch, in-container):**
+**Gate (MERGE TRAIN LANDED 2026-07-06 — PRs #58/#59/#60 merged in order, merge commits
+`69a8ce9`/`d4861c0`/`03fb4d9`, main `ed07fe2`→`03fb4d9`, all two-parent, `v0.3.0-m5` ancestry preserved;
+#56/#50/#57 ALL CLOSED by their merges, no manual fallback needed. Re-verified ON MAIN post-merge:
+test **423 passed | 23 skipped**, full eval **9/9, suiteMean 1.000, byte-identical** (S/V/U
+5/6/5/7/7/8/6/5/5), property suite green on seed 20260705.)**
+
+**Prior gate (RUN 2026-07-05 on `feat/m7-count-attribution`, stacked on the #56 branch, in-container):**
 typecheck ✓ lint ✓ test **422 passed | 23 skipped** (+9: the #50 count-attribution suite; +1 skip: the
 env-gated door-alarm persona invariant) → full eval **9/9, suiteMean 1.000, byte-identical**
 (S/V/U 5/6/5/7/7/8/6/5/5 — the absence-compat quantity rule holds by construction) → property suite
@@ -182,8 +188,8 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   carve-out∩mapped = ∅. (4) The coverage walk skips tags intrinsic FOR THE SELECTED FAMILY (nothing is
   missing — not an omission), so esp32+wifi shows NO coverage line AND a satisfied check; atmega+wifi shows
   the coverage line AND a violated check — **the two surfaces agree in every case** (e2e-locked).
-- **#50 fix: count attribution across tags sharing an io field — BUILT 2026-07-05 (PR open, Fixes #50
-  on merge; stacked on the #56 PR).** Both approved layers: (1) `Requirements.functionCounts` (optional,
+- **#50 fix: count attribution across tags sharing an io field — MERGED 2026-07-06 (PR #59, merge commit
+  `d4861c0`; #50 CLOSED by the merge).** Both approved layers: (1) `Requirements.functionCounts` (optional,
   enum-keyed, ≥1 — ABSENCE IS MEANINGFUL: legacy io-driven quantity byte-for-byte, the eval-compat
   keystone) caps BOM quantity in requestedCount(); (2) the attribution-remainder CHECK in the
   centralized detectCoverage() — per audited field, "N declared; M attributed — R unattributed
@@ -195,8 +201,9 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   flattening's root) is GONE — a tag only for parts genuinely of that kind, unrepresentable parts go
   verbatim to notes with pins kept in io, functionCounts records explicit multiplicities. The
   acceptance shape is test-locked: 2 sensors + 1 button never yields a silent 3-pushbutton BOM.
-- **#56 fix: in-conversation honesty reaches the rendered artifact — BUILT 2026-07-05 (PR open, Fixes
-  #56 on merge).** The adversary's conv-1/2/9 finding (notes-routed parts render-invisible; recovery
+- **#56 fix: in-conversation honesty reaches the rendered artifact — MERGED 2026-07-06 (PR #58, merge
+  commit `69a8ce9`; #56 CLOSED by the merge). The #57 judge-rubric tightening MERGED too (PR #60,
+  `03fb4d9`; #57 CLOSED by the merge — the next adversary run is the rubric's behavioral test).** The adversary's conv-1/2/9 finding (notes-routed parts render-invisible; recovery
   values never flow to the deliverable) fixed via the operator-approved sibling seam:
   `RecommendationResult.unrepresentable` (failed extraction values, populated at the SESSION seam in
   generateDesign — conversation state, never recommend()'s) + `designNotes` (recommend()'s verbatim
