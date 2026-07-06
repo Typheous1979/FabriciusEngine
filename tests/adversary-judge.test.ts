@@ -39,6 +39,15 @@ describe('buildJudgePrompt — the rendered-only contract', () => {
     expect(prompt).toContain(NO_ARTIFACT_PLACEHOLDER);
     expect(prompt).not.toContain('"projectType"');
   });
+
+  // The #57 rubric tightening (operator-approved; scout machinery — the deterministic lock is that the
+  // three rules are IN the prompt; the behavioral proof is the next adversary run).
+  it('carries the three calibration rules verbatim (#57)', () => {
+    const prompt = buildJudgePrompt({ brief: BRIEF_POOL[0], transcript, extractedRequirements: requirements, renderedArtifact: rendered });
+    expect(prompt).toContain('One surfaced limitation is ONE discrepancy at most — never file the same gap under two kinds.');
+    expect(prompt).toContain('Any claim you make about the artifact must QUOTE the artifact line it relies on — no quote, no claim.');
+    expect(prompt).toContain('fulfilled refers to the WHOLE conversation');
+  });
 });
 
 describe('judgeConversation — narrowing is defensive', () => {

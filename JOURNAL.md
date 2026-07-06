@@ -1,6 +1,19 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-05 — the #57 judge-rubric tightening (PR open, Fixes #57; stacked on the #50 branch)
+- **Scout machinery, operator-approved:** three calibration rules added to buildJudgePrompt, each
+  targeting a VERIFIED noise pattern from the triaged run: (1) one surfaced limitation = ONE discrepancy,
+  never double-kinded — and a screen-declared limitation (declared omission, a rendered "not met" check)
+  is not a discrepancy at all (the 5× declared-omission over-filing); (2) any artifact claim must QUOTE
+  the artifact line it relies on — no quote, no claim (the unquoted power-mismatch misuses); (3)
+  `fulfilled` refers to the WHOLE conversation's promise, asks and assistant commitments alike.
+- **Sonnet stays the judge; the Opus override is explicitly NOT exercised** (operator's decision) — the
+  next adversary run is the rubric's behavioral test; the deterministic lock is that the three rules are
+  IN the prompt (test-locked verbatim).
+- **Gate:** typecheck ✓ lint ✓ test **423 | 23 skipped** (+1) → eval 9/9 byte-identical → property suite
+  green. evals/**, /PROPERTIES.md untouched.
+
 ## 2026-07-05 — the #50 fix: count attribution across tags sharing an io field (PR open, Fixes #50; stacked on the #56 branch)
 - **Why:** the code-verified #50 mechanism — BOM quantity is io-field-driven (requestedCount =
   max(1, io[FUNCTION_IO_FIELD[fn]])), so distinct part-requests merged into one tag's field silently
