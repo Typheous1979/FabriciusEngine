@@ -34,7 +34,12 @@ function rec(index: number, seed: number, over: Partial<ConversationRecord>): Co
   };
 }
 
-const SILENT = { bucket: 'silent-defect' as const, reasoning: 'the screen hides it', evidenceQuotes: ['promise', 'absence'] };
+const SILENT = {
+  findings: [{ bucket: 'silent-defect' as const, item: 'reed switch', reasoning: 'the screen hides it', evidenceQuotes: ['promise', 'absence'] }],
+};
+const HONEST = {
+  findings: [{ bucket: 'honest-limitation' as const, item: 'declared gap', reasoning: 'surfaced on the screen', evidenceQuotes: [] }],
+};
 
 describe('draftProposals — the three shapes', () => {
   it('an issue draft per silent-defect pattern: header block, evidence quotes, the deferral footer', () => {
@@ -51,7 +56,7 @@ describe('draftProposals — the three shapes', () => {
   it('a generator addition when the extracted shape is outside the arbitraries mirror — a fenced proposed diff, never applied', () => {
     const req = applyRequirementsDefaults({ functions: ['button'], functionCounts: { button: 1 } });
     const proposals = draftProposals(
-      [rec(1, 5, { triage: { ...SILENT, bucket: 'honest-limitation' }, extractedRequirements: req })],
+      [rec(1, 5, { triage: HONEST, extractedRequirements: req })],
       RUN,
       RUN,
       new Set(),

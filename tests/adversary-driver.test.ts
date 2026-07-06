@@ -134,9 +134,14 @@ describe('runAdversaryConversation — loop mechanics', () => {
 // ── M7 Layer 4: the verifier pass — only fulfilled:false conversations are verified; budget-stopped is
 // never verified (a verifier call would spend past the cap); a verifier failure is a recorded fact.
 const TRIAGE: TriageVerdict = {
-  bucket: 'silent-defect',
-  reasoning: 'the screen hides the reed switch',
-  evidenceQuotes: ['a doorbell', 'pushbutton'],
+  findings: [
+    {
+      bucket: 'silent-defect',
+      item: 'reed switch',
+      reasoning: 'the screen hides the reed switch',
+      evidenceQuotes: ['a doorbell', 'pushbutton'],
+    },
+  ],
 };
 
 describe('runAdversaryConversation — the verifier pass (M7 Layer 4)', () => {
@@ -207,10 +212,10 @@ describe('runAdversaryConversation — the verifier pass (M7 Layer 4)', () => {
       judgeClient: new MockLlmClient({ structured: { fulfilled: true, discrepancies: [] } }),
       maxUserTurns: 1,
     });
-    const verifier = new MockLlmClient({ structured: { ...TRIAGE, bucket: 'honest-limitation' } });
+    const verifier = new MockLlmClient({ structured: { findings: [{ ...TRIAGE.findings[0], bucket: 'honest-limitation' }] } });
     await verifyRecord(verifier, record, true);
     expect(record.canary).toBe(true);
-    expect(record.triage?.bucket).toBe('honest-limitation');
+    expect(record.triage?.findings[0].bucket).toBe('honest-limitation');
     expect(verifier.extractPrompts[0]).toContain('CANARY');
   });
 });

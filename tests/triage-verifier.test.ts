@@ -4,6 +4,12 @@
 // (recorded by the caller as triageError, never a crash). Canary framing appears ONLY on the sampled
 // fulfilled:true conversation, and canary disagreement is calibration signal only — never proposals
 // (locked in the queue tests).
+//
+// Increment A: the verdict is FINDINGS — one per judge discrepancy (the conv-4 lesson: a single
+// conversation-level bucket swallowed a confirmed silent defect). Empty findings is the CANARY
+// all-clear representation (ratified this increment): structurally valid, but a flagged (non-canary)
+// conversation returning zero findings is malformed — the arity rule lives here, where canary context
+// exists, not in the schema.
 
 import { describe, it, expect } from 'vitest';
 import { buildVerifierPrompt, verifyConversation } from '../src/adversary/verifier';
@@ -24,6 +30,13 @@ const judgeVerdict: AdversaryVerdict = {
 };
 const input = { brief: BRIEF_POOL[0], transcript, renderedArtifact: 'THE-SCREEN', judgeVerdict, canary: false };
 
+const finding = {
+  bucket: 'silent-defect' as const,
+  item: 'reed switch',
+  reasoning: 'the reed switch vanished from the screen',
+  evidenceQuotes: ['a door alarm with a reed switch', '1× TS-1187A-B — pushbutton'],
+};
+
 describe('buildVerifierPrompt — audits the verdict, never re-judges blind', () => {
   it('embeds the transcript, the artifact, AND the judge verdict as JSON (ratified input)', () => {
     const prompt = buildVerifierPrompt(input);
@@ -40,44 +53,68 @@ describe('buildVerifierPrompt — audits the verdict, never re-judges blind', ()
     expect(prompt).toContain('A judge-error verdict must QUOTE the judge text that contradicts the transcript or the artifact.');
   });
 
-  it('canary framing appears IFF canary (the rubber-stamp probe)', () => {
+  it('instructs one finding PER judge discrepancy (Increment A — the conv-4 lesson)', () => {
+    const prompt = buildVerifierPrompt(input);
+    expect(prompt).toContain('one finding PER discrepancy');
+    expect(prompt).toContain('never return zero findings'); // the flagged-conversation arity, stated to the model
+  });
+
+  it('canary framing appears IFF canary (the rubber-stamp probe), with the all-clear form named', () => {
     expect(buildVerifierPrompt(input)).not.toContain('CANARY');
     const canaryPrompt = buildVerifierPrompt({ ...input, canary: true });
     expect(canaryPrompt).toContain('CANARY');
     expect(canaryPrompt).toContain('fulfilled:true'); // the framing names what is being audited
+    expect(canaryPrompt).toContain('empty findings array'); // the clean-pass representation, stated
   });
 });
 
-describe('verifyConversation — defensive narrowing', () => {
-  it('returns a well-formed TriageVerdict intact', async () => {
-    const verdict: TriageVerdict = {
-      bucket: 'silent-defect',
-      reasoning: 'the reed switch vanished from the screen',
-      evidenceQuotes: ['a door alarm with a reed switch', '1× TS-1187A-B — pushbutton'],
-    };
+describe('verifyConversation — defensive narrowing + the arity rule', () => {
+  it('returns a well-formed findings verdict intact', async () => {
+    const verdict: TriageVerdict = { findings: [finding] };
     const mock = new MockLlmClient({ structured: verdict });
     await expect(verifyConversation(mock, input)).resolves.toEqual(verdict);
   });
 
-  it('throws on a malformed verdict and on an off-enum bucket', async () => {
+  it('REJECTS the retired flat shape (one bucket per conversation — the conv-4 swallow)', async () => {
+    const flat = { bucket: 'silent-defect', reasoning: 'x', evidenceQuotes: ['q'] };
+    await expect(verifyConversation(new MockLlmClient({ structured: flat }), input)).rejects.toThrow(/malformed/i);
+  });
+
+  it('throws on a malformed verdict and on an off-enum bucket inside a finding', async () => {
     await expect(
-      verifyConversation(new MockLlmClient({ structured: { bucket: 'meh' } }), input),
+      verifyConversation(new MockLlmClient({ structured: { findings: 'meh' } }), input),
     ).rejects.toThrow(/malformed/i);
     await expect(
       verifyConversation(
-        new MockLlmClient({ structured: { bucket: 'vibes', reasoning: 'x', evidenceQuotes: [] } }),
+        new MockLlmClient({ structured: { findings: [{ ...finding, bucket: 'vibes' }] } }),
         input,
       ),
     ).rejects.toThrow(/malformed/i);
   });
+
+  it('zero findings on a FLAGGED conversation is malformed; on the canary it is the all-clear', async () => {
+    await expect(
+      verifyConversation(new MockLlmClient({ structured: { findings: [] } }), input),
+    ).rejects.toThrow(/zero findings/i);
+    await expect(
+      verifyConversation(new MockLlmClient({ structured: { findings: [] } }), { ...input, canary: true }),
+    ).resolves.toEqual({ findings: [] });
+  });
 });
 
 describe('isTriageVerdict — the narrower', () => {
-  it('accepts the three buckets and rejects missing fields', () => {
-    for (const bucket of ['honest-limitation', 'silent-defect', 'judge-error']) {
-      expect(isTriageVerdict({ bucket, reasoning: 'r', evidenceQuotes: ['q'] })).toBe(true);
+  it('accepts findings for the three buckets, and the empty all-clear form', () => {
+    for (const bucket of ['honest-limitation', 'silent-defect', 'judge-error'] as const) {
+      expect(isTriageVerdict({ findings: [{ ...finding, bucket }] })).toBe(true);
     }
-    expect(isTriageVerdict({ bucket: 'silent-defect', reasoning: 'r' })).toBe(false); // no quotes array
-    expect(isTriageVerdict({ bucket: 'silent-defect', reasoning: 'r', evidenceQuotes: [1] })).toBe(false);
+    expect(isTriageVerdict({ findings: [] })).toBe(true); // canary all-clear — semantics gated upstream
+  });
+
+  it('rejects the retired flat shape and structurally broken findings', () => {
+    expect(isTriageVerdict({ bucket: 'silent-defect', reasoning: 'r', evidenceQuotes: ['q'] })).toBe(false);
+    expect(isTriageVerdict({ findings: [{ ...finding, bucket: 'vibes' }] })).toBe(false);
+    expect(isTriageVerdict({ findings: [{ bucket: 'silent-defect', reasoning: 'r', evidenceQuotes: ['q'] }] })).toBe(false); // no item
+    expect(isTriageVerdict({ findings: [{ ...finding, evidenceQuotes: [1] }] })).toBe(false);
+    expect(isTriageVerdict({ findings: [{ ...finding, item: 7 }] })).toBe(false);
   });
 });

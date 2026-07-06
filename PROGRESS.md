@@ -32,11 +32,33 @@ onto M7. **M7 Layer 3 (reference #53): the LLM adversary — MERGED 2026-07-05 (
 `npm run adversary`, never gates: an LLM hobbyist drives the PRODUCTION session, every token/dollar
 metered under a hard cap, a rendered-only judge, propose-first reports for the Layer 4 queue;
 **first attended run with a live key = the operator's next step**).
+**M7 Increment A: per-discrepancy triage findings — THIS RUN (branch
+`feat/m7-increment-a-triage-findings`, off main `32a5060`; PR PENDING the operator filing the
+commissioning issue (a) — the closure target; never guessed).** The first attended run (2026-07-06)
+proved the conversation-level TriageVerdict bucket SWALLOWS: conv 4 carried two judge misclassifications
+AND a verifier-confirmed silent defect (the AA battery holder) — one bucket said judge-error, the
+headline read "0 patterns", the queue drafted nothing. Now `TriageVerdict = { findings: TriageFinding[] }`
+(one per judge discrepancy: bucket/item/reasoning/evidenceQuotes) — findings are the unit the headline
+counts, the queue drafts from, and the ledger keys on. Empty findings = the CANARY all-clear
+(ratified; flagged-conversation arity ≥1 enforced in verifyConversation → triageError). Ledger schema +
+key formats UNTOUCHED (run-1 continuity, zero migration). Red-first: the committed conv-4 fixture
+replay (tests/triage-findings-replay.test.ts) + the narrower rejecting the retired flat shape —
+12 failed pre-fix, all green post. Fixture buckets (D1/D2 judge-error, D3 silent-defect) are
+PENDING-RATIFICATION data — Justin confirms against the rendered screen; a tiebreak shift = an
+intent-preserving fixture update before merge.
 **Tracking surface: GitHub issues #18–#53** (source of truth for open defects/work-items, NOT
 this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
 (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-06 on `feat/m7-layer4-queue`, off main `c888932`, in-container):** `npm ci` ✓ →
+**Gate (RUN 2026-07-06 on `feat/m7-increment-a-triage-findings`, off main `32a5060`, in-container):**
+typecheck ✓ → lint ✓ → test **461 passed | 23 skipped, 57 files** (+10: the conv-4 replay suite incl.
+the clean-canary all-clear, the reshaped narrower locks incl. the retired-flat-shape rejection, the
+two-findings-one-conversation aggregation case; skips unchanged — the smoke invariant reshaped in
+place) → full eval **9/9, suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5) → property suite
+green, seed 20260705. Zero new dependencies; judge.ts, capabilityKeys, ledger schema, evals/**,
+/PROPERTIES.md, settings.json all untouched.
+
+**Prior gate (RUN 2026-07-06 on `feat/m7-layer4-queue`, off main `c888932`, in-container):** `npm ci` ✓ →
 typecheck ✓ → lint ✓ → test **451 passed | 23 skipped, 56 files** (+28: the Layer 4 suite — verifier
 mechanics, triage selection/canary, digest aggregation with a simulated two-run ledger, queue drafting +
 both suppressions; skips unchanged — the live smoke was EXTENDED with the verifier, not duplicated) →
