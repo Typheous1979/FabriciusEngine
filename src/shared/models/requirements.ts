@@ -61,6 +61,14 @@ export interface Requirements {
   supply: { railVolts: number; source: SupplySource; rails?: Rail[] };
   io: IoCounts;
   functions: FunctionTag[];
+  /**
+   * Per-tag attribution (#50): how many parts of THAT tag the user explicitly asked for. OPTIONAL and
+   * meaningful when absent — "extraction did not attribute" keeps the legacy io-field-driven quantity
+   * byte-for-byte (the eval-compat contract). When present it caps BOM quantity, and any io counts
+   * beyond the attributed sum surface honestly as an unattributed remainder. Extraction-declared like
+   * the io counts (#24): the arithmetic only SURFACES, never blocks.
+   */
+  functionCounts?: Partial<Record<FunctionTag, number>>;
   constraints: Constraint[];
   notes?: string;
 }
@@ -84,6 +92,9 @@ export function applyRequirementsDefaults(p: Partial<Requirements>): Requirement
   };
   if (p.notes !== undefined) {
     req.notes = p.notes;
+  }
+  if (p.functionCounts !== undefined) {
+    req.functionCounts = p.functionCounts; // #50: preserved verbatim; NO default — absence is meaningful
   }
   return req;
 }
@@ -140,6 +151,13 @@ export const requirementsSchema = {
       },
     },
     functions: { type: 'array', items: { enum: [...FUNCTION_TAGS] } },
+    // #50: per-tag attribution — enum-keyed, each count ≥ 1 (a zero-count tag is a contradiction: list
+    // the tag or do not). Optional; absence means "unattributed" and keeps legacy quantity behavior.
+    functionCounts: {
+      type: 'object',
+      additionalProperties: false,
+      properties: Object.fromEntries(FUNCTION_TAGS.map((t) => [t, { type: 'integer', minimum: 1 }])),
+    },
     constraints: {
       type: 'array',
       items: {

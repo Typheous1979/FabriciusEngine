@@ -97,9 +97,11 @@ describe('buildExtractionPrompt — power/voltage guidance (#22)', () => {
 describe('buildExtractionPrompt — parts/function-tag guidance (#42 Part 1)', () => {
   it('includes the part-representation rules and still carries the #22 power block + transcript body', () => {
     const prompt = buildExtractionPrompt(transcript);
-    expect(prompt).toContain('MUST appear in functions[]');
+    // #50 revision: representation is tag-OR-notes (a tag only for parts genuinely of that kind — the
+    // adversary-found reed->button flattening retired the old nearest-honest-tag instruction).
+    expect(prompt).toContain('MUST be represented');
     expect(prompt).toContain('NEVER substitute');
-    expect(prompt).toContain('record the exact part in notes');
+    expect(prompt).toContain('record the part verbatim in notes');
     // the #22 power guidance coexists (this block is additive)
     expect(prompt).toMatch(/logic voltage/i);
     // Regression guard: the transcript body is still threaded into the prompt.

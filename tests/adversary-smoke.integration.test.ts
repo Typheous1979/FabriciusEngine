@@ -71,6 +71,18 @@ describe('adversary — live smoke (env-gated; SKIPPED without ANTHROPIC_API_KEY
         }
       }
 
+      // #50 soft invariant (fires when the live model produces the shape): a multiplied single-tag BOM
+      // must never be silent — either the counts were attributed (no multiplication), or the remainder /
+      // notes surface it on the screen the novice saw.
+      if (record.renderedArtifact !== undefined) {
+        const silentMultiplied =
+          /(\d+)× TS-1187A-B/.test(record.renderedArtifact) &&
+          Number(/(\d+)× TS-1187A-B/.exec(record.renderedArtifact)![1]) >= 3 &&
+          !record.renderedArtifact.includes('unattributed') &&
+          !record.renderedArtifact.includes('Design notes: ');
+        expect(silentMultiplied, 'a multiplied pushbutton BOM rendered with no attribution surface').toBe(false);
+      }
+
       // and the report writes (to a temp dir — never the repo's reports/)
       const dir = mkdtempSync(join(tmpdir(), 'adversary-smoke-'));
       const written = writeRunReport(dir, {
@@ -89,6 +101,47 @@ describe('adversary — live smoke (env-gated; SKIPPED without ANTHROPIC_API_KEY
         totals: { grand: meter.grandTotal(), perModel: meter.perModel() },
       });
       expect(existsSync(written[0])).toBe(true);
+    },
+    240000,
+  );
+
+  // #50 — the door-alarm persona (seed 20260710 -> the door-alarm brief), the shape that exposed the
+  // merge. Soft invariant: 2 sensors + 1 button must NEVER yield a silently multiplied pushbutton BOM —
+  // either attribution capped the quantity, or the remainder/notes surface it on the novice's screen.
+  it.skipIf(!HAS_KEY)(
+    'door-alarm persona: a multiplied single-tag BOM is never silent (#50)',
+    async () => {
+      const meter = new UsageMeter({ budgetUsd: 0.5 });
+      const client = new AnthropicLlmClient({ model: HAIKU, meter });
+      const conversation = new LlmConversationModule(client);
+      const interviewer = new Interviewer(client);
+      const recommender = new TrivialRecommender();
+      const provider = new FixtureComponentSearchProvider();
+      const stateMachine = new ConversationStateMachine(client);
+      const sessionDeps: InterviewSessionDeps = {
+        nextTurn: (t, missing, extractionFailed) => interviewer.nextTurn(t, missing, extractionFailed),
+        judge: (t) => stateMachine.judgeCompletion(t),
+        generate: (t, print, prior) => generateDesign({ conversation, recommender, provider }, t, print, prior),
+      };
+      meter.beginConversation('door-alarm');
+      const record = await runAdversaryConversation(1, 20260710, {
+        sessionDeps,
+        hobbyist: new AnthropicLlmClient({ model: HAIKU, meter }),
+        judgeClient: new AnthropicLlmClient({ model: HAIKU, meter }),
+        maxUserTurns: 8,
+      });
+
+      expect(record.persona.brief.id).toBe('door-alarm'); // the seed pins the brief
+      expect(OUTCOMES).toContain(record.outcome);
+      if (record.renderedArtifact !== undefined) {
+        const m = /(\d+)× TS-1187A-B/.exec(record.renderedArtifact);
+        const silentMultiplied =
+          m !== null &&
+          Number(m[1]) >= 3 &&
+          !record.renderedArtifact.includes('unattributed') &&
+          !record.renderedArtifact.includes('Design notes: ');
+        expect(silentMultiplied, 'a multiplied pushbutton BOM rendered with no attribution surface').toBe(false);
+      }
     },
     240000,
   );

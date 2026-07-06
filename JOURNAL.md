@@ -1,6 +1,43 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-05 — the #50 fix: count attribution across tags sharing an io field (PR open, Fixes #50; stacked on the #56 branch)
+- **Why:** the code-verified #50 mechanism — BOM quantity is io-field-driven (requestedCount =
+  max(1, io[FUNCTION_IO_FIELD[fn]])), so distinct part-requests merged into one tag's field silently
+  multiply that tag's part; the door-alarm shape (2 door sensors + 1 button -> digitalIn:3 +
+  functions:['button']) yields a silent 3-pushbutton BOM with the io-audit correctly silent
+  (zero-vs-nonzero by design). Operator-approved, both layers: the CHECK is the guarantee, the guidance
+  is the ergonomics.
+- **Layer 1 — the schema + quantity rule:** `Requirements.functionCounts?: Partial<Record<FunctionTag,
+  number>>` (enum-keyed, ≥1; ajv additions mirror-safe — same schema object). ABSENCE IS MEANINGFUL:
+  requestedCount() prefers the attribution and falls through to the legacy io-field heuristic
+  byte-for-byte — the eval-compat keystone (all 9 operator-authored scenarios carry no functionCounts;
+  eval verified 9/9 byte-identical, S/V/U 5/6/5/7/7/8/6/5/5). applyRequirementsDefaults preserves it
+  verbatim, no default.
+- **Layer 2 — the attribution-remainder check (in the A1-centralized detectCoverage()):** per audited
+  field (AUDITED_IO_FIELDS — i2c/uart stay exempt per the ratified tables): expected = Σ selected
+  peripherals (quantity × CATEGORY_IO_CONSUMPTION); when declared > expected AND the field is not
+  folded AND something consumed PART of it (accounted-0 remains the audit's own line), an unaccountedIo
+  entry surfaces the ratified wording verbatim: "N declared; M attributed — R unattributed (parts
+  discussed but not representable may account for the rest; see the design notes)". **Riding the
+  existing unaccountedIo channel means P1 binds it with ZERO PROPERTIES.md action** (the ratified P1
+  scope note anticipated exactly this). FOLD interaction: an unfulfilled mapped tag's coverage line
+  keeps absorbing its field — never a double surface (test-locked on the potentiometer shape).
+  Selection-independence preserved (the cross-path toEqual extends to the remainder, test-locked).
+- **Layer 3 — extraction guidance revised:** the old "still choose the nearest honest tag" instruction —
+  the ROOT of the adversary-found reed→button flattening — is REMOVED. New rules: a tag ASSERTS the part
+  is that thing (reed switch is NOT a button, power switch is NOT a relay, GPS is NOT a distance
+  sensor); no tag names it -> NO tag, verbatim notes, pins stay in io; functionCounts records explicit
+  per-tag multiplicities, distinct part types never merge. One pre-existing prompt lock updated to the
+  revised wording (tests/conversation.test.ts).
+- **Acceptance (operator's criterion, test-locked):** the exact conv-6 shape — 2 sensors + 1 button —
+  NEVER yields a silent 3-pushbutton BOM: attributed -> 1× + the remainder line; legacy (absent counts)
+  deliberately pinned as the eval-compat contract, retired live by the guidance. Conv-2 regression: 4
+  genuine buttons -> 4×, no remainder. Env-gated: the door-alarm persona (seed 20260710) soft invariant
+  — a multiplied pushbutton BOM must never render without an attribution surface; skips 22->23 keyless.
+- **Gate:** typecheck ✓ lint ✓ test **422 | 23 skipped** (+9) → eval **9/9 byte-identical** → property
+  suite green (seed 20260705). evals/**, /PROPERTIES.md untouched.
+
 ## 2026-07-05 — the #56 fix: in-conversation honesty reaches the rendered artifact (PR open, Fixes #56)
 - **Why:** the adversary triage's silent-defect class X2 — the recovery machinery (#47/#49) and the
   notes-routing guidance are honest IN CONVERSATION, but the deliverable carried no trace (conv 1/9: GPS
