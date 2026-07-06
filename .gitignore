@@ -17,3 +17,8 @@ coverage/
 # operator's signature (promoted issues, JOURNAL summaries). The .gitkeep pins the directory.
 reports/*
 !reports/.gitkeep
+
+# The Layer 4 proposal queue — machine-DRAFTED artifacts awaiting the operator's signature (read-and-
+# sign only; rejections.log lives here too). Same ephemeral-by-default posture as reports/.
+proposals/*
+!proposals/.gitkeep

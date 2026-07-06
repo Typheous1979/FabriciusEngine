@@ -18,7 +18,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { LlmClient } from './llm-client';
 import type { UsageMeter } from './usage-meter';
-import { requirementsSchema, completionJudgmentSchema, adversaryVerdictSchema } from '../models';
+import { requirementsSchema, completionJudgmentSchema, adversaryVerdictSchema, triageVerdictSchema } from '../models';
 
 /** schema NAME -> the single-source schema object (the very object ajv compiles in shared/models). */
 export const SCHEMA_BY_NAME: Record<string, object> = {
@@ -28,6 +28,8 @@ export const SCHEMA_BY_NAME: Record<string, object> = {
   CompletionJudgment: completionJudgmentSchema,
   // M7 Layer 3: the adversary judge's verdict — internal like CompletionJudgment (narrowed, never ajv'd).
   AdversaryVerdict: adversaryVerdictSchema,
+  // M7 Layer 4: the verifier pass's triage bucket — same internal doctrine.
+  TriageVerdict: triageVerdictSchema,
 };
 
 /** Resolve a schema name to its single-source object. Throws on an unknown name — never a guessed schema. */

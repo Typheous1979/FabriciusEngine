@@ -44,9 +44,21 @@ describe('adversary — live smoke (env-gated; SKIPPED without ANTHROPIC_API_KEY
         sessionDeps,
         hobbyist: new AnthropicLlmClient({ model: HAIKU, meter }),
         judgeClient: new AnthropicLlmClient({ model: HAIKU, meter }),
+        verifier: new AnthropicLlmClient({ model: HAIKU, meter }), // M7 L4: one real verified conversation end-to-end
         maxUserTurns: 6,
       });
       record.usage = meter.conversationTotal('smoke');
+
+      // M7 Layer 4: when the judge flagged it, a TriageVerdict must have arrived (or its failure is
+      // recorded) — the verifier is metered inside the same cap.
+      if (record.verdict !== null && record.verdict.fulfilled === false && record.outcome !== 'budget-stopped') {
+        const triaged =
+          (record.triage !== null &&
+            record.triage !== undefined &&
+            ['honest-limitation', 'silent-defect', 'judge-error'].includes(record.triage.bucket)) ||
+          record.triageError !== undefined;
+        expect(triaged, `verifier neither triaged nor recorded an error: ${JSON.stringify(record.triage)}`).toBe(true);
+      }
 
       // an outcome arrived, total over the union
       expect(OUTCOMES).toContain(record.outcome);

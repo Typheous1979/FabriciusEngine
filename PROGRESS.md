@@ -36,7 +36,15 @@ metered under a hard cap, a rendered-only judge, propose-first reports for the L
 this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
 (#27/#28/#29/#31).
 
-**Gate (MERGE TRAIN LANDED 2026-07-06 — PRs #58/#59/#60 merged in order, merge commits
+**Gate (RUN 2026-07-06 on `feat/m7-layer4-queue`, off main `c888932`, in-container):** `npm ci` ✓ →
+typecheck ✓ → lint ✓ → test **451 passed | 23 skipped, 56 files** (+28: the Layer 4 suite — verifier
+mechanics, triage selection/canary, digest aggregation with a simulated two-run ledger, queue drafting +
+both suppressions; skips unchanged — the live smoke was EXTENDED with the verifier, not duplicated) →
+full eval **9/9, suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5) → property suite green,
+seed 20260705. Zero new dependencies; `npm run digest` verified keyless; `npm run adversary` keyless
+still fails with the clean no-key error.
+
+**Prior gate (MERGE TRAIN LANDED 2026-07-06 — PRs #58/#59/#60 merged in order, merge commits
 `69a8ce9`/`d4861c0`/`03fb4d9`, main `ed07fe2`→`03fb4d9`, all two-parent, `v0.3.0-m5` ancestry preserved;
 #56/#50/#57 ALL CLOSED by their merges, no manual fallback needed. Re-verified ON MAIN post-merge:
 test **423 passed | 23 skipped**, full eval **9/9, suiteMean 1.000, byte-identical** (S/V/U
@@ -188,6 +196,27 @@ across the M5-closure → CLI → #17 increments; the debt was cleared this run.
   carve-out∩mapped = ∅. (4) The coverage walk skips tags intrinsic FOR THE SELECTED FAMILY (nothing is
   missing — not an omission), so esp32+wifi shows NO coverage line AND a satisfied check; atmega+wifi shows
   the coverage line AND a violated check — **the two surfaces agree in every case** (e2e-locked).
+- **M7 Layer 4 (reference #53): the proposal queue + verifier pass + pattern digest — BUILT 2026-07-06
+  (PR open, closes nothing by keyword).** The final layer: the machine drafts, the operator signs.
+  (1) **The verifier pass** — TriageVerdict (internal schema, SCHEMA_BY_NAME + the .toBe mirror):
+  audits the judge's verdict (the verdict is INPUT — never re-judges blind, ratified) on fulfilled:false
+  conversations only; the rubric encodes the triage nights (one surfaced limitation = one
+  honest-limitation; silent-defect claims must quote the promise AND the absence; judge-error must quote
+  the contradicted verdict text). ONE fulfilled:true per run is canary-sampled — disagreement is
+  calibration signal ONLY, never proposals (ratified). ADVERSARY_VERIFIER_MODEL default
+  claude-sonnet-4-6, metered inside the SAME hard budget (ratified: no separate pool).
+  (2) **The pattern digest + runs-ledger** (reports/adversary/ledger.json, inside the reports/* ignore):
+  silent-defects first with minimal repro + evidence quotes, honest-limitations grouped by MECHANICAL
+  capability keys with counts accumulated across runs ("gps — 5 conversation(s) across 3 run(s)"),
+  judge-errors, the canary line, the meter line with cap headroom; a repeat adds a count, never a new
+  entry (the structural alarm-fatigue defense). (3) **The proposal queue** (proposals/, gitignored +
+  tracked .gitkeep): issue drafts (silent-defects), generator additions (a live shape outside the
+  arbitraries mirror — proposed-diff blocks with evidence, NEVER applied; functionCounts will be its
+  first real catch), persona promotions (a quirk that found a silent defect); suppression is
+  CONTENT-KEYED via proposals/rejections.log — operator deletion is the ONLY re-proposal path
+  (ratified) — plus pending-unsigned dedup. The arbitraries file and personas are untouched by the
+  machine; the only path from queue to exam or scout is the operator's signature. (4) **npm run digest**
+  — the single human touchpoint: latest digest + queue summary, read-only, keyless.
 - **#50 fix: count attribution across tags sharing an io field — MERGED 2026-07-06 (PR #59, merge commit
   `d4861c0`; #50 CLOSED by the merge).** Both approved layers: (1) `Requirements.functionCounts` (optional,
   enum-keyed, ≥1 — ABSENCE IS MEANINGFUL: legacy io-driven quantity byte-for-byte, the eval-compat

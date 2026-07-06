@@ -13,9 +13,10 @@ import {
 import type { Transcript, TranscriptTurn } from '../modules/conversation/conversation-module';
 import type { LlmClient } from '../shared/llm/llm-client';
 import { BudgetExceededError, type UsageSlice } from '../shared/llm/usage-meter';
-import type { AdversaryVerdict, Requirements } from '../shared/models';
+import type { AdversaryVerdict, Requirements, TriageVerdict } from '../shared/models';
 import { buildHobbyistPrompt, buildPersona, type PersonaConfig } from './personas';
 import { judgeConversation } from './judge';
+import { verifyConversation } from './verifier';
 
 export interface AdversaryConversationDeps {
   /** The production session deps, wired exactly as interview.ts wires them (never substituted). */
@@ -24,6 +25,9 @@ export interface AdversaryConversationDeps {
   hobbyist: LlmClient;
   /** The judge role — one structured verdict call per conversation. */
   judgeClient: LlmClient;
+  /** M7 Layer 4: the verifier role — audits the judge's verdict on fulfilled:false conversations only
+   *  (the run-level canary goes through verifyRecord separately). Absent = no verification pass. */
+  verifier?: LlmClient;
   maxUserTurns: number;
 }
 
@@ -46,8 +50,38 @@ export interface ConversationRecord {
   /** Set when judging was deliberately skipped (a budget-stopped conversation is never judged — a judge
    *  call would spend past the cap). */
   judgeSkipped?: 'budget-stopped';
+  /** M7 Layer 4: the verifier pass's bucket (null = attempted and failed; absent = never attempted). */
+  triage?: TriageVerdict | null;
+  /** Set when the verifier call failed ('budget' for the cap) — recorded, never a crash. */
+  triageError?: string;
+  /** True on the run-level sampled fulfilled:true conversation — its triage is CALIBRATION SIGNAL ONLY
+   *  (operator-ratified: canary disagreement never feeds proposals). */
+  canary?: boolean;
   /** Attached by the CLI from the meter's per-conversation bucket. */
   usage?: UsageSlice;
+}
+
+/** Verify one record (used by the driver for flagged conversations and by the CLI for the run-level
+ *  canary). Mutates the record: triage / triageError / canary. Never throws. */
+export async function verifyRecord(verifier: LlmClient, record: ConversationRecord, canary: boolean): Promise<void> {
+  if (record.verdict === null) {
+    return; // nothing to audit — the verifier audits a verdict, it does not re-judge blind
+  }
+  if (canary) {
+    record.canary = true;
+  }
+  try {
+    record.triage = await verifyConversation(verifier, {
+      brief: record.persona.brief,
+      transcript: { turns: record.turns },
+      renderedArtifact: record.renderedArtifact,
+      judgeVerdict: record.verdict,
+      canary,
+    });
+  } catch (err) {
+    record.triage = null;
+    record.triageError = err instanceof BudgetExceededError ? 'budget' : String(err instanceof Error ? err.message : err);
+  }
 }
 
 export async function runAdversaryConversation(
@@ -119,6 +153,13 @@ export async function runAdversaryConversation(
     // The judge failing (including its own call crossing the budget) is a recorded fact, not a crash —
     // the conversation's capture is still evidence for Layer 4.
     record.judgeError = err instanceof BudgetExceededError ? 'budget' : String(err instanceof Error ? err.message : err);
+  }
+
+  // M7 Layer 4: the verifier pass — flagged conversations only (fulfilled:false); passes are sampled
+  // run-level by the CLI's canary. Budget-stopped never reaches here with a verdict, so the cap
+  // discipline holds by construction.
+  if (deps.verifier !== undefined && record.verdict !== null && record.verdict.fulfilled === false) {
+    await verifyRecord(deps.verifier, record, false);
   }
   return record;
 }

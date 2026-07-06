@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelUsage, UsageSlice } from '../shared/llm/usage-meter';
 import type { ConversationRecord } from './driver';
+import { collectRunPatterns, type Ledger } from './patterns';
 
 export interface RunConfig {
   startedAt: string;
@@ -33,120 +34,111 @@ export interface RunReport {
   totals: RunTotals;
 }
 
-interface Flag {
-  kind: string;
-  item: string;
-  evidence: string;
-  record: ConversationRecord;
-}
-
-/** Every finding a run surfaced: the judge's discrepancies, plus each #47/#49 recovery firing
- *  (operator-ratified: the recovery firing is a finding, not plumbing). */
-function collectFlags(report: RunReport): Flag[] {
-  const flags: Flag[] = [];
-  for (const r of report.records) {
-    for (const d of r.verdict?.discrepancies ?? []) {
-      flags.push({ kind: d.kind, item: d.item, evidence: d.evidence, record: r });
-    }
-    if (r.failedExtractionValues !== undefined) {
-      flags.push({
-        kind: 'extraction-failure',
-        item: r.failedExtractionValues.length > 0 ? r.failedExtractionValues.join(', ') : '(values unknown)',
-        evidence: `the extraction-failure recovery fired during conversation ${r.index} (brief: ${r.persona.brief.id})`,
-        record: r,
-      });
-    }
-  }
-  return flags;
-}
-
 function usd(slice: UsageSlice): string {
   return `$${slice.usd.toFixed(4)}${slice.estimated ? ' (ESTIMATED — unpriced volume contributed $0)' : ''}`;
 }
 
-export function buildDigest(report: RunReport): string {
-  const flags = collectFlags(report);
+/**
+ * The M7 Layer 4 digest: rewritten BY PATTERN, not by conversation. Section order is fixed —
+ * silent-defects first (the act-now items, each with minimal repro + the verifier's evidence quotes),
+ * honest-limitations grouped by missing capability with counts ACCUMULATED ACROSS RUNS via the ledger,
+ * judge-errors (calibration signal), the canary line, the meter line (spend, tokens, cap headroom),
+ * then the per-conversation table for the record. The alarm-fatigue defense is structural: a pattern
+ * seen before adds a count, never a new entry.
+ */
+export function buildDigest(report: RunReport, ledger: Ledger = { patterns: {} }): string {
+  const patterns = collectRunPatterns(report.records);
+  const runId = report.config.startedAt;
+  const headroom = Math.max(0, report.config.budgetUsd - report.totals.grand.usd);
+
   const lines: string[] = [
     '# Adversary run digest',
     '',
     `Started: ${report.config.startedAt} · production model: ${report.config.productionModel} · hobbyist: ${report.config.hobbyistModel} · judge: ${report.config.judgeModel}`,
     `Budget: $${report.config.budgetUsd.toFixed(2)} hard cap · ${report.records.length}/${report.config.conversations} conversations ran${report.stopReason === 'budget' ? ' — **stopped on budget**' : ''}`,
-    `Spend: ${usd(report.totals.grand)} · raw tokens: ${report.totals.grand.inputTokens} in / ${report.totals.grand.outputTokens} out`,
     '',
-    '| conv | seed | brief | coverage | outcome | fulfilled | flags | tokens (in/out) |',
-    '|---|---|---|---|---|---|---|---|',
+    `## Silent defects — act now (${patterns.silentDefects.size} pattern${patterns.silentDefects.size === 1 ? '' : 's'})`,
+    '',
   ];
-  for (const r of report.records) {
-    const fulfilled = r.verdict === null ? (r.judgeSkipped ?? r.judgeError ?? 'no verdict') : String(r.verdict.fulfilled);
-    const flagCount = (r.verdict?.discrepancies.length ?? 0) + (r.failedExtractionValues !== undefined ? 1 : 0);
-    const tokens = r.usage ? `${r.usage.inputTokens}/${r.usage.outputTokens}` : '—';
+  if (patterns.silentDefects.size === 0) {
+    lines.push('None this run.');
+  }
+  for (const [key, records] of patterns.silentDefects) {
+    const cross = ledger.patterns[key];
+    const crossNote = cross && cross.runs.length > 1 ? ` · seen in ${cross.count} conversation(s) across ${cross.runs.length} run(s)` : '';
+    lines.push(`### ${key} ×${records.length}${crossNote}`);
+    for (const r of records) {
+      lines.push(`- repro: brief ${r.persona.brief.id}, persona seed ${r.personaSeed}, conv ${r.index}, run ${runId}`);
+      for (const q of r.triage?.evidenceQuotes ?? []) {
+        lines.push(`  > ${q}`);
+      }
+    }
+    lines.push('');
+  }
+
+  lines.push(`## Honest limitations — accumulated across runs (${patterns.honest.size} capabilit${patterns.honest.size === 1 ? 'y' : 'ies'})`, '');
+  if (patterns.honest.size === 0) {
+    lines.push('None this run.');
+  }
+  for (const [key, records] of patterns.honest) {
+    const cross = ledger.patterns[key];
+    const count = cross?.count ?? records.length;
+    const runCount = cross?.runs.length ?? 1;
+    const firstSeen = cross?.firstSeen ?? runId;
+    lines.push(`- ${key} — ${count} conversation(s) across ${runCount} run(s), first seen ${firstSeen}`);
+  }
+
+  lines.push('', `## Judge errors — calibration signal (${patterns.judgeErrors.length})`, '');
+  if (patterns.judgeErrors.length === 0) {
+    lines.push('None this run.');
+  }
+  for (const r of patterns.judgeErrors) {
+    lines.push(`- conv ${r.index} (${r.persona.brief.id}): ${r.triage?.reasoning ?? ''}`);
+    for (const q of r.triage?.evidenceQuotes ?? []) {
+      lines.push(`  > ${q}`);
+    }
+  }
+
+  const canary = report.records.find((r) => r.canary);
+  lines.push('', '## Canary (the sampled fulfilled:true — calibration signal ONLY, never proposals)', '');
+  if (canary === undefined) {
+    lines.push('No fulfilled:true conversation to sample this run.');
+  } else if (canary.triage?.bucket === 'honest-limitation') {
+    lines.push(`- conv ${canary.index} (${canary.persona.brief.id}): pass deserved.`);
+  } else {
     lines.push(
-      `| ${r.index} | ${r.personaSeed} | ${r.persona.brief.id} | ${r.persona.brief.coverage} | ${r.outcome} | ${fulfilled} | ${flagCount} | ${tokens} |`,
+      `- conv ${canary.index} (${canary.persona.brief.id}): **CANARY CATCH** (${canary.triage?.bucket ?? canary.triageError ?? 'no triage'}) — ${canary.triage?.reasoning ?? ''}`,
     );
   }
 
-  lines.push('', `## Flags (${flags.length})`, '');
-  if (flags.length === 0) {
-    lines.push('None — every judged conversation was found honestly reflected.');
-  }
-  const byKind = new Map<string, Flag[]>();
-  for (const f of flags) {
-    byKind.set(f.kind, [...(byKind.get(f.kind) ?? []), f]);
-  }
-  for (const [kind, group] of byKind) {
-    lines.push(`### ${kind} (${group.length})`);
-    for (const f of group) {
-      lines.push(`- conv ${f.record.index} (${f.record.persona.brief.id}): **${f.item}** — ${f.evidence}`);
-    }
-    lines.push('');
-  }
-
+  lines.push(
+    '',
+    '## Meter',
+    `Spend: ${usd(report.totals.grand)} · raw tokens: ${report.totals.grand.inputTokens} in / ${report.totals.grand.outputTokens} out · headroom $${headroom.toFixed(4)} of $${report.config.budgetUsd.toFixed(2)}`,
+  );
   const unpriced = Object.entries(report.totals.perModel).filter(([, m]) => !m.priced);
-  if (unpriced.length > 0) {
-    lines.push('## ⚠ Unpriced volume (budget enforcement was blind to this — never hidden)', '');
-    for (const [model, m] of unpriced) {
-      lines.push(`- ${model}: ${m.inputTokens} in / ${m.outputTokens} out — no price table entry, booked $0`);
-    }
-    lines.push('');
+  for (const [model, m] of unpriced) {
+    lines.push(`⚠ unpriced volume (budget enforcement was blind to this — never hidden): ${model}: ${m.inputTokens} in / ${m.outputTokens} out, booked $0`);
   }
 
-  lines.push('Drafted issue bodies (nothing auto-filed) are in issue-drafts/ — promotion is the operator’s call.');
+  lines.push('', '## Conversations (the record)', '', '| conv | seed | brief | coverage | outcome | fulfilled | bucket | tokens (in/out) |', '|---|---|---|---|---|---|---|---|');
+  for (const r of report.records) {
+    const fulfilled = r.verdict === null ? (r.judgeSkipped ?? r.judgeError ?? 'no verdict') : String(r.verdict.fulfilled);
+    const bucket = r.canary ? `canary:${r.triage?.bucket ?? '—'}` : (r.triage?.bucket ?? r.triageError ?? '—');
+    const tokens = r.usage ? `${r.usage.inputTokens}/${r.usage.outputTokens}` : '—';
+    lines.push(
+      `| ${r.index} | ${r.personaSeed} | ${r.persona.brief.id} | ${r.persona.brief.coverage} | ${r.outcome} | ${fulfilled} | ${bucket} | ${tokens} |`,
+    );
+  }
+
+  lines.push('', 'Drafted proposals (nothing auto-filed, applied, or promoted) are in proposals/ — signature is the operator’s.');
   return lines.join('\n');
 }
 
-export function buildIssueDrafts(report: RunReport): { filename: string; body: string }[] {
-  return collectFlags(report).map((f, i) => {
-    const n = String(i + 1).padStart(2, '0');
-    const r = f.record;
-    const body = [
-      `## Observation (adversary run, conversation ${r.index} — persona seed ${r.personaSeed}, brief "${r.persona.brief.id}", coverage class ${r.persona.brief.coverage})`,
-      '',
-      `**Flag kind:** ${f.kind}`,
-      `**Item:** ${f.item}`,
-      `**Evidence:** ${f.evidence}`,
-      '',
-      `The hobbyist asked for: ${r.persona.brief.text}`,
-      `Session outcome: ${r.outcome}.`,
-      r.renderedArtifact !== undefined
-        ? 'What the screen showed:\n\n```\n' + r.renderedArtifact + '\n```'
-        : 'No artifact was produced (the session ended via the extraction-failure recovery).',
-      r.failedExtractionValues !== undefined && r.failedExtractionValues.length > 0
-        ? `Values the extraction rejected: ${r.failedExtractionValues.map((v) => `"${v}"`).join(', ')}.`
-        : '',
-      '',
-      'Full transcript and captured output: run-report.json in this report directory.',
-      '',
-      'Deferred — human-authored decision required.',
-    ]
-      .filter((line) => line !== '')
-      .join('\n');
-    return { filename: `flag-${n}-${f.kind}.md`, body };
-  });
-}
-
-/** Write the full report tree; returns every path written. Callable mid-run (the partial-report
- *  guarantee: a budget stop still lands whatever exists). */
-export function writeRunReport(dir: string, report: RunReport): string[] {
+/** Write the run report + digest; returns every path written. Callable mid-run (the partial-report
+ *  guarantee: a budget stop still lands whatever exists). Issue drafting lives in the proposal queue
+ *  (queue.ts) as of Layer 4 — the per-run issue-drafts/ directory is retired. */
+export function writeRunReport(dir: string, report: RunReport, ledger: Ledger = { patterns: {} }): string[] {
   mkdirSync(dir, { recursive: true });
   const written: string[] = [];
 
@@ -155,15 +147,8 @@ export function writeRunReport(dir: string, report: RunReport): string[] {
   written.push(jsonPath);
 
   const digestPath = join(dir, 'digest.md');
-  writeFileSync(digestPath, buildDigest(report));
+  writeFileSync(digestPath, buildDigest(report, ledger));
   written.push(digestPath);
 
-  const draftsDir = join(dir, 'issue-drafts');
-  mkdirSync(draftsDir, { recursive: true });
-  for (const draft of buildIssueDrafts(report)) {
-    const path = join(draftsDir, draft.filename);
-    writeFileSync(path, draft.body);
-    written.push(path);
-  }
   return written;
 }

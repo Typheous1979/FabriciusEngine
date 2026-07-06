@@ -1,6 +1,48 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-06 — M7 Layer 4: the proposal queue + verifier pass + pattern digest (reference #53; PR open, closes nothing by keyword)
+- **Why:** the final layer of the automated-verification architecture. Layer 3 finds; Layer 4 TRIAGES
+  mechanically (the verifier encodes the two hand-triage nights), AGGREGATES by pattern (the
+  alarm-fatigue defense is structural — a repeat adds a count, never a new entry), and DRAFTS
+  (read-and-sign only: nothing files, applies, or promotes itself). Never gates; attended-only.
+- **The verifier pass:** TriageVerdict {bucket: honest-limitation|silent-defect|judge-error, reasoning,
+  evidenceQuotes[]} — internal like AdversaryVerdict (shared/models + SCHEMA_BY_NAME + the .toBe
+  referential-identity mirror). RATIFIED: the judge's verdict travels IN as input (audit, never a blind
+  re-judge); only fulfilled:false conversations are verified; ONE fulfilled:true per run is
+  canary-sampled (the FIRST — deterministic), its disagreement calibration signal ONLY, never proposals;
+  verifier calls metered inside ADVERSARY_BUDGET_USD, no separate pool (budget-stopped conversations and
+  out-of-headroom canaries are never verified). Rubric verbatim, test-locked: a screen-declared
+  limitation is honest-limitation; a silent-defect claim must QUOTE the promise AND the absence;
+  judge-error must QUOTE the contradicted verdict text. ADVERSARY_VERIFIER_MODEL default
+  claude-sonnet-4-6. Errors land as triageError, never a crash.
+- **The pattern digest + runs-ledger:** capability keys are MECHANICAL (parsed from the renderer's own
+  single-source formats: coverage tokens, unrepresentable values, #50 remainder fields,
+  failedExtractionValues) — never LLM-derived; silent-defect/judge-error keys are `<brief>:<bucket>`
+  (the brief is the reproducible probe). reports/adversary/ledger.json accumulates counts + run ids
+  (corrupt/missing degrades to empty); the digest orders silent-defects (repro + quotes) →
+  honest-limitations ("gps — 5 conversation(s) across 3 run(s), first seen …") → judge-errors (quoted) →
+  canary (pass-deserved vs CANARY CATCH) → meter with cap headroom → the conversations table. The per-run
+  issue-drafts/ directory is retired — drafting lives in the queue.
+- **The proposal queue (proposals/, gitignored + tracked .gitkeep, the ratified reports pattern):**
+  three drafters — issue drafts (silent-defect patterns, deferral footer), generator additions (a live
+  extractedRequirements outside the hand-mirrored GENERATOR_COVERAGE descriptor → a fenced proposed-diff
+  against tests/properties/arbitraries.ts, NEVER applied; the mirror-drift failure mode is one redundant
+  draft, suppressed by one log line; functionCounts is the built-in first catch), persona promotions
+  (quirk ≠ none + silent-defect). RATIFIED suppression: content-keyed via proposals/rejections.log —
+  line format `<pattern-key>  <optional note>` (# comments allowed), the first token is the key;
+  DELETING the line is the ONLY re-proposal path; pending-unsigned patterns are not duplicated. The
+  keyword-safety grep runs mechanically over every written file. Every item carries run id,
+  conversation, and evidence quotes.
+- **The operator surface:** `npm run digest` — latest digest + queue summary (N pending by kind, M
+  rejected-do-not-redraft), read-only, zero LLM, keyless. The weekly cadence is the operator's.
+- **Stated as chartered:** tests/properties/arbitraries.ts and src/adversary/personas.ts were NOT
+  touched by any drafting path — queue items targeting them are inert text; the only path from queue to
+  exam or scout is the operator's signature. evals/** and /PROPERTIES.md untouched.
+- **Gate:** typecheck ✓ lint ✓ test **451 | 23 skipped** (+28, red-then-green; the live smoke EXTENDED
+  with the verifier — skips unchanged) → eval **9/9 byte-identical** → property suite green (seed
+  20260705). Zero new dependencies. npm run digest verified keyless against the recorded night-one run.
+
 ## 2026-07-06 — the merge train LANDED: PRs #58/#59/#60 merged in order; #56/#50/#57 all closed
 - **Merges (all merge-commits, two parents each, `v0.3.0-m5` ancestry preserved):** PR #58 → `69a8ce9`
   (#56 CLOSED by the merge), PR #59 → `d4861c0` (#50 CLOSED), PR #60 → `03fb4d9` (#57 CLOSED). Main
