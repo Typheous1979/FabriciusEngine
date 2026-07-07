@@ -20,6 +20,7 @@ import { TrivialRecommender } from '../modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../modules/search/fixture-provider';
 import { generateDesign, type InterviewSessionDeps } from '../cli/interview-session';
 import { runAdversaryConversation, verifyRecord, type ConversationRecord } from './driver';
+import { CANARY_PERSONA } from './personas';
 import { writeRunReport, type RunReport } from './report';
 import { allPatternOccurrences, collectRunPatterns, readLedger, updateLedger, writeLedger } from './patterns';
 import { draftProposals, pendingPatternKeys, readRejections, writeProposals } from './queue';
@@ -105,6 +106,28 @@ async function main(): Promise<void> {
       if (record.outcome === 'budget-stopped') {
         stopReason = 'budget';
         break;
+      }
+    }
+    // Increment B Part D (operator-signed): the designed-to-pass conversation — one fixed extra, after
+    // the seeded loop, headroom permitting. NEVER special-cased: judged, verified-if-flagged, and booked
+    // like any conversation; its only purpose is giving the canary sampler below a fulfilled:true at last.
+    if (stopReason === 'complete' && meter.withinBudget()) {
+      const label = `conv-${conversations + 1}-canary-brief`;
+      meter.beginConversation(label);
+      const record = await runAdversaryConversation(
+        conversations + 1,
+        CANARY_PERSONA.seed,
+        { sessionDeps, hobbyist, judgeClient, verifier, maxUserTurns },
+        CANARY_PERSONA,
+      );
+      record.usage = meter.conversationTotal(label);
+      records.push(record);
+      console.log(
+        `conv ${record.index} (the designed-to-pass brief) · ${record.persona.brief.id} · ${record.outcome} · ` +
+          `fulfilled: ${record.verdict?.fulfilled ?? record.judgeSkipped ?? 'judge-error'} · run spend $${meter.grandTotal().usd.toFixed(4)}`,
+      );
+      if (record.outcome === 'budget-stopped') {
+        stopReason = 'budget';
       }
     }
     // Layer 4 canary: sample ONE fulfilled:true through the verifier — the rubber-stamp probe. Its
