@@ -46,11 +46,16 @@ describe('buildVerifierPrompt — audits the verdict, never re-judges blind', ()
     expect(prompt).toContain('a pushbutton appears instead');
   });
 
-  it('carries the three triage rules verbatim (the two calibration nights, encoded)', () => {
+  it('carries the three triage rules verbatim (rule 1 revised per the #64 ruling + amendment)', () => {
     const prompt = buildVerifierPrompt(input);
-    expect(prompt).toContain('A limitation the screen itself declares is honest-limitation — one surfaced limitation is ONE honest-limitation, never a silent-defect.');
+    expect(prompt).toContain('A limitation declared per the DECLARATION STANDARD is honest-limitation — one surfaced limitation is ONE honest-limitation, never a silent-defect.');
+    expect(prompt).toContain('Treating a structural-check line, a design-notes mention, or an unaccounted-connections line as declaration is the over-lenient error this standard exists to stop — such gaps bucket silent-defect.');
     expect(prompt).toContain('A silent-defect verdict must QUOTE the transcript promise AND state exactly what the artifact FAILED to show — no quote, no claim.');
     expect(prompt).toContain('A judge-error verdict must QUOTE the judge text that contradicts the transcript or the artifact.');
+  });
+
+  it('the retired screen-itself-declares wording is GONE (the over-lenience the #64 ruling named)', () => {
+    expect(buildVerifierPrompt(input)).not.toContain('A limitation the screen itself declares');
   });
 
   it('instructs one finding PER judge discrepancy (Increment A — the conv-4 lesson)', () => {

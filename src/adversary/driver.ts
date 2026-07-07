@@ -88,8 +88,11 @@ export async function runAdversaryConversation(
   index: number,
   seed: number,
   deps: AdversaryConversationDeps,
+  /** Increment B Part D: a fixed persona (the designed-to-pass canary conversation) instead of the
+   *  seed-derived one. The conversation is otherwise IDENTICAL — judged, verified, booked normally. */
+  personaOverride?: PersonaConfig,
 ): Promise<ConversationRecord> {
-  const persona = buildPersona(seed);
+  const persona = personaOverride ?? buildPersona(seed);
 
   // Capture the session's LIVE transcript reference: every dep receives it, and the session mutates it
   // in place — so after the opening nextTurn (which precedes the first ask), `live` is always current.

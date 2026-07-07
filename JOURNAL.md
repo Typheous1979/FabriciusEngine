@@ -1,6 +1,42 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-07 — M7 Increment B: the DECLARATION STANDARD in both rubrics (+ the designed-to-pass canary brief); PR open (closes nothing)
+- **Why (#64):** run 1 proved BOTH audit prompts encode the wrong declaration standard — the judge
+  filed screen-declared omissions as silent, the verifier accepted check lines and notes mentions as
+  "declared." The operator's #64 ruling, AS AMENDED at plan approval, is now the anchor: declared
+  surfaces are exactly TWO (the coverage and unrepresentable sections, in plain words a novice can act
+  on); structural-check lines, design-notes mentions, AND the unaccounted-connections line (amendment:
+  it hedges "may be over-counted" and never names the part) do NOT count.
+- **The standard, single-sourced:** NEW src/adversary/declaration-standard.ts builds
+  DECLARATION_STANDARD from the five honesty.ts constants (COVERAGE/UNREPRESENTABLE on the declared
+  side; CLAIMS/DESIGN_NOTES/UNACCOUNTED_IO on the does-not-count side) and both prompts embed it
+  verbatim — prompt and screen cannot drift (locked: the headings are asserted into the standard FROM
+  the constants; both prompts assert-contain the standard).
+- **Rule-1 reversal, flagged in the PR:** the #57-ratified judge text blessed check lines
+  ("a check the screen already shows as 'not met'") — REVERSED per the ruling; both prompts' rule 1
+  now lists all three non-counting disclosures; the old wording is asserted ABSENT in the locks.
+  Rules 2–3 byte-unchanged in both prompts.
+- **Part D (operator-signed at approval, exactly this):** personas.ts gains CANARY_BRIEF
+  ('status-light-canary', covered, ESP32+USB+LED+button — designed-to-pass) + CANARY_PERSONA (fixed
+  seed 20260700, quirk none) — deliberately NOT pooled (a pool append would remap every seed→brief
+  assignment); driver gains an optional personaOverride param; cli runs it as ONE fixed extra
+  conversation post-loop, headroom permitting. Operator condition locked in
+  tests/canary-conversation.test.ts: NEVER special-cased — a failing canary brief books a normal
+  silent-defect finding; plus the explicit run-1 seed→brief byte-mapping pin (20260705–20260714) now
+  runs deterministically in the gate (previously pinned only indirectly via the 20260710 door-alarm
+  tests and the env-gated smoke).
+- **Red-first:** 4 files failing pre-fix (7 failed | 16 passed) — the standard absent, the old
+  rule-1 blessings PRESENT (asserted absent post-fix, as ratified).
+- **Gate (in-container):** typecheck ✓ lint ✓ test **471 passed | 23 skipped (59 files, +10)** →
+  full eval **9/9, suiteMean 1.000, byte-identical** → properties green, seed 20260705. TriageVerdict
+  schema, honesty.ts, render paths, the conv-4 fixture, evals/**, /PROPERTIES.md all untouched.
+- **PR closes NOTHING (ratified default):** references #64 keyword-safely; #64 closes at re-run
+  validation (invariant 9). Behavioral proof = the operator-triggered attended re-run.
+- **Handoff:** scratchpad/next-actions-b.sh — post the #64 amendment comment; file the
+  unaccounted-legibility issue (the surface earns declared status back when its rendering is
+  novice-legible); then review/merge PR; then the re-run.
+
 ## 2026-07-07 — Increment A ratification landed WITH A SHIFT: conv-4 D2 → silent-defect (PR #67 amended)
 - **The ratification (operator ruling 2026-07-06, to be recorded on #64):** D1 judge-error (the
   omission list flags the substitution, the BOM names the actual board); **D2 SHIFTED

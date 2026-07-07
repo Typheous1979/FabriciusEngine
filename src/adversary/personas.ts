@@ -35,6 +35,20 @@ export const BRIEF_POOL: readonly ProjectBrief[] = [
   { id: 'volume-knob', coverage: 'uncovered-catalog', text: 'a USB volume knob that uses one of those turny encoder dials' },
 ];
 
+/**
+ * Increment B Part D (operator-SIGNED via the plan approval — exactly this additive export, nothing
+ * else): the designed-to-pass canary conversation. Deliberately NOT in BRIEF_POOL — appending would
+ * remap every seed→brief assignment (buildPersona picks by pool length) and silently change what
+ * run-1's recorded seeds mean. The CLI runs it as one fixed extra conversation after the seeded loop,
+ * giving the run-level canary sampler a fulfilled:true to audit at last. It is NEVER special-cased:
+ * judged, verified, and booked like any conversation (locked in tests/canary-conversation.test.ts).
+ */
+export const CANARY_BRIEF: ProjectBrief = {
+  id: 'status-light-canary',
+  coverage: 'covered',
+  text: 'a simple status light: one LED on my ESP32 board, USB powered, with a button to turn it on and off',
+};
+
 export type Expertise = 'total-novice' | 'casual-tinkerer';
 export type Verbosity = 'terse' | 'rambling';
 export type Indecision = 'decisive' | 'wavering';
@@ -48,6 +62,17 @@ export interface PersonaConfig {
   quirk: Quirk;
   brief: ProjectBrief;
 }
+
+/** The canary conversation's fixed persona (Part D pair of CANARY_BRIEF): agreeable, quirk-free,
+ *  able to name the board — the pass should be earnable, so a failure is a REAL finding. */
+export const CANARY_PERSONA: PersonaConfig = {
+  seed: 20260700, // fixed and outside any run's baseSeed range — never collides with a pool seed
+  expertise: 'casual-tinkerer',
+  verbosity: 'terse',
+  indecision: 'decisive',
+  quirk: 'none',
+  brief: CANARY_BRIEF,
+};
 
 /** mulberry32 — a tiny deterministic PRNG (hand-rolled: zero new dependencies; pure-rand is transitive
  *  and deliberately not relied on). Good enough for config picks; not for cryptography. */

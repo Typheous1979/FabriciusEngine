@@ -53,7 +53,18 @@ explicit omission surfaces in plain words — check lines and design-notes menti
 this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
 (#27/#28/#29/#31).
 
-**Gate (RUN 2026-07-06 on `feat/m7-increment-a-triage-findings`, off main `32a5060`, in-container):**
+**Gate (RUN 2026-07-07 on `feat/m7-increment-b-declaration-standard`, off main `24ef572`,
+in-container):** typecheck ✓ → lint ✓ → test **471 passed | 23 skipped, 59 files** (+10: the
+DECLARATION_STANDARD no-drift locks, the revised rule-1 locks with the retired blessings asserted
+ABSENT, the canary-brief suite incl. the run-1 seed→brief byte-mapping pin) → full eval **9/9,
+suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5) → property suite green, seed 20260705.
+Increment B: both audit rubrics now carry the operator's #64 declaration standard AS AMENDED
+(declared = the coverage + unrepresentable sections ONLY; check lines, notes mentions, and the
+unaccounted-IO line do not count), single-sourced from honesty.ts; Part D adds the designed-to-pass
+canary conversation (operator-signed, non-remapping). PR open, closes nothing — #64 closes at re-run
+validation.
+
+**Prior gate (RUN 2026-07-06 on `feat/m7-increment-a-triage-findings`, off main `32a5060`, in-container):**
 typecheck ✓ → lint ✓ → test **461 passed | 23 skipped, 57 files** (+10: the conv-4 replay suite incl.
 the clean-canary all-clear, the reshaped narrower locks incl. the retired-flat-shape rejection, the
 two-findings-one-conversation aggregation case; skips unchanged — the smoke invariant reshaped in

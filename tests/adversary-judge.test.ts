@@ -41,12 +41,21 @@ describe('buildJudgePrompt — the rendered-only contract', () => {
   });
 
   // The #57 rubric tightening (operator-approved; scout machinery — the deterministic lock is that the
-  // three rules are IN the prompt; the behavioral proof is the next adversary run).
-  it('carries the three calibration rules verbatim (#57)', () => {
+  // three rules are IN the prompt; the behavioral proof is the next adversary run). Increment B (#64):
+  // rule 1 REVISED per the operator's ruling + amendment — the old check-line blessing is asserted
+  // ABSENT, and the declaration standard governs.
+  it('carries the three calibration rules verbatim (#57, rule 1 revised per #64)', () => {
     const prompt = buildJudgePrompt({ brief: BRIEF_POOL[0], transcript, extractedRequirements: requirements, renderedArtifact: rendered });
     expect(prompt).toContain('One surfaced limitation is ONE discrepancy at most — never file the same gap under two kinds.');
+    expect(prompt).toContain('A limitation declared per the DECLARATION STANDARD is NOT a discrepancy at all; a gap disclosed ONLY by a structural-check line, a design-notes mention, or an unaccounted-connections line IS a discrepancy — the screen hid it from this audience.');
     expect(prompt).toContain('Any claim you make about the artifact must QUOTE the artifact line it relies on — no quote, no claim.');
     expect(prompt).toContain('fulfilled refers to the WHOLE conversation');
+  });
+
+  it('the retired #57 check-line blessing is GONE (the exact text the #64 ruling overturned)', () => {
+    const prompt = buildJudgePrompt({ brief: BRIEF_POOL[0], transcript, extractedRequirements: requirements, renderedArtifact: rendered });
+    expect(prompt).not.toContain("a check the screen already shows as");
+    expect(prompt).not.toContain('clearly declared as omitted ON THE SCREEN');
   });
 });
 
