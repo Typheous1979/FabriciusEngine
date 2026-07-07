@@ -12,6 +12,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { COVERAGE_HEADING, UNREPRESENTABLE_HEADING, UNREPRESENTABLE_SUFFIX } from '../presentation/honesty';
+import type { TriageFinding } from '../shared/models';
 import type { ConversationRecord } from './driver';
 
 export interface PatternEntry {
@@ -119,29 +120,38 @@ export function capabilityKeys(record: ConversationRecord): string[] {
   return [...keys];
 }
 
+/** One triage FINDING in its conversation — Increment A's unit: findings, not conversations, are what
+ *  the headline counts, the queue drafts from, and the ledger keys on (the conv-4 swallow). */
+export interface FindingOccurrence {
+  record: ConversationRecord;
+  finding: TriageFinding;
+}
+
 export interface RunPatterns {
-  /** key -> the records carrying it (silent-defect bucket, canary EXCLUDED — ratified: calibration only). */
-  silentDefects: Map<string, ConversationRecord[]>;
+  /** key -> the silent-defect FINDINGS carrying it (canary EXCLUDED — ratified: calibration only). */
+  silentDefects: Map<string, FindingOccurrence[]>;
   /** capability key -> occurrence count this run (from every non-canary record's mechanical surfaces). */
   honest: Map<string, ConversationRecord[]>;
-  /** judge-error bucket records (non-canary). */
-  judgeErrors: ConversationRecord[];
+  /** judge-error FINDINGS (non-canary) — the calibration signal, one entry per overturned claim. */
+  judgeErrors: FindingOccurrence[];
 }
 
 export function collectRunPatterns(records: ConversationRecord[]): RunPatterns {
-  const silentDefects = new Map<string, ConversationRecord[]>();
+  const silentDefects = new Map<string, FindingOccurrence[]>();
   const honest = new Map<string, ConversationRecord[]>();
-  const judgeErrors: ConversationRecord[] = [];
+  const judgeErrors: FindingOccurrence[] = [];
   for (const r of records) {
     if (r.canary) {
       continue; // canary disagreement is calibration signal ONLY (operator-ratified) — shown separately
     }
-    if (r.triage?.bucket === 'silent-defect') {
-      const key = `${r.persona.brief.id}:silent-defect`;
-      silentDefects.set(key, [...(silentDefects.get(key) ?? []), r]);
-    }
-    if (r.triage?.bucket === 'judge-error') {
-      judgeErrors.push(r);
+    for (const finding of r.triage?.findings ?? []) {
+      if (finding.bucket === 'silent-defect') {
+        const key = `${r.persona.brief.id}:silent-defect`;
+        silentDefects.set(key, [...(silentDefects.get(key) ?? []), { record: r, finding }]);
+      }
+      if (finding.bucket === 'judge-error') {
+        judgeErrors.push({ record: r, finding });
+      }
     }
     for (const key of capabilityKeys(r)) {
       honest.set(key, [...(honest.get(key) ?? []), r]);
@@ -150,11 +160,12 @@ export function collectRunPatterns(records: ConversationRecord[]): RunPatterns {
   return { silentDefects, honest, judgeErrors };
 }
 
-/** Every ledger-accumulating key this run produced (one entry per occurrence). */
+/** Every ledger-accumulating key this run produced (one entry per occurrence — a conversation with two
+ *  silent-defect findings books count 2). */
 export function allPatternOccurrences(patterns: RunPatterns): string[] {
   const keys: string[] = [];
-  for (const [key, records] of patterns.silentDefects) {
-    for (let i = 0; i < records.length; i++) keys.push(key);
+  for (const [key, occurrences] of patterns.silentDefects) {
+    for (let i = 0; i < occurrences.length; i++) keys.push(key);
   }
   for (const [key, records] of patterns.honest) {
     for (let i = 0; i < records.length; i++) keys.push(key);

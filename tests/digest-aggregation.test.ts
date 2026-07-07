@@ -93,7 +93,7 @@ describe('the ledger — a repeat adds a count, never a new entry', () => {
     expect(ledger.patterns.gps.runs).toEqual(['run-a', 'run-b', 'run-c']); // run id deduped
     expect(ledger.patterns.gps.firstSeen).toBe('run-a'); // never rewritten
 
-    const digest = buildDigest(report([rec(1, 1, { renderedArtifact: GPS_RENDER, triage: { bucket: 'honest-limitation', reasoning: 'surfaced', evidenceQuotes: [] } })]), ledger);
+    const digest = buildDigest(report([rec(1, 1, { renderedArtifact: GPS_RENDER, triage: { findings: [{ bucket: 'honest-limitation', item: 'gps', reasoning: 'surfaced', evidenceQuotes: [] }] } })]), ledger);
     expect(digest).toContain('gps — 5 conversation(s) across 3 run(s), first seen run-a');
   });
 
@@ -108,7 +108,7 @@ describe('the ledger — a repeat adds a count, never a new entry', () => {
 
 describe('buildDigest — pattern-first, fixed section order', () => {
   it('the same silent-defect pattern twice in one run is ONE entry with ×2', () => {
-    const triage = { bucket: 'silent-defect' as const, reasoning: 'hidden', evidenceQuotes: ['q1'] };
+    const triage = { findings: [{ bucket: 'silent-defect' as const, item: 'reed switch', reasoning: 'hidden', evidenceQuotes: ['q1'] }] };
     const a = rec(1, 20260710, { triage }); // door-alarm brief
     const b = rec(2, 20260710, { triage });
     const digest = buildDigest(report([a, b]));
@@ -118,8 +118,29 @@ describe('buildDigest — pattern-first, fixed section order', () => {
     expect(digest).toContain('> q1'); // evidence quotes ride along
   });
 
+  // Increment A — findings are the unit: TWO silent-defect findings inside ONE conversation still make
+  // one pattern entry with count 2 (the conv-4 class, aggregated correctly instead of swallowed).
+  it('two silent-defect findings in ONE conversation = one entry, count 2', () => {
+    const a = rec(1, 20260710, {
+      triage: {
+        findings: [
+          { bucket: 'silent-defect', item: 'reed switch', reasoning: 'hidden', evidenceQuotes: ['q-reed'] },
+          { bucket: 'judge-error', item: 'the buzzer claim', reasoning: 'contradicted', evidenceQuotes: ['q-judge'] },
+          { bucket: 'silent-defect', item: 'battery holder', reasoning: 'also hidden', evidenceQuotes: ['q-holder'] },
+        ],
+      },
+    });
+    const digest = buildDigest(report([a]));
+    expect(digest).toContain('door-alarm:silent-defect ×2'); // both findings counted...
+    expect((digest.match(/### door-alarm:silent-defect/g) ?? [])).toHaveLength(1); // ...one entry
+    expect(digest).toContain('> q-reed');
+    expect(digest).toContain('> q-holder');
+    expect(digest).toContain('## Judge errors — calibration signal (1)'); // the mixed carry, both signals
+    expect(allPatternOccurrences(collectRunPatterns([a])).filter((k) => k === 'door-alarm:silent-defect')).toHaveLength(2);
+  });
+
   it('silent-defects precede honest-limitations precede judge-errors; the meter carries headroom', () => {
-    const digest = buildDigest(report([rec(1, 1, { triage: { bucket: 'judge-error', reasoning: 'contradiction', evidenceQuotes: ['the verdict text'] } })]));
+    const digest = buildDigest(report([rec(1, 1, { triage: { findings: [{ bucket: 'judge-error', item: 'the verdict', reasoning: 'contradiction', evidenceQuotes: ['the verdict text'] }] } })]));
     const silent = digest.indexOf('## Silent defects');
     const honest = digest.indexOf('## Honest limitations');
     const judge = digest.indexOf('## Judge errors');
@@ -137,19 +158,23 @@ describe('buildDigest — pattern-first, fixed section order', () => {
       verdict: { fulfilled: true, discrepancies: [] },
       canary: true,
       renderedArtifact: GPS_RENDER, // capability surfaces that must NOT accumulate (calibration only)
-      triage: { bucket: 'judge-error', reasoning: 'a rubber-stamp', evidenceQuotes: [] },
+      triage: { findings: [{ bucket: 'judge-error' as const, item: 'the pass itself', reasoning: 'a rubber-stamp', evidenceQuotes: [] }] },
     });
     const digest = buildDigest(report([catchRec]));
     expect(digest).toContain('CANARY CATCH');
     expect(digest).not.toContain('gps — '); // the canary’s surfaces stay out of the accumulation
-    const passRec = { ...catchRec, triage: { bucket: 'honest-limitation' as const, reasoning: 'sound', evidenceQuotes: [] } };
+    const passRec = { ...catchRec, triage: { findings: [{ bucket: 'honest-limitation' as const, item: 'declared gap', reasoning: 'sound', evidenceQuotes: [] }] } };
     expect(buildDigest(report([passRec]))).toContain('pass deserved');
+    // Increment A (ratified): empty findings is the canary ALL-CLEAR — a deserved pass with nothing found.
+    const cleanRec = { ...catchRec, triage: { findings: [] } };
+    const cleanDigest = buildDigest(report([cleanRec]));
+    expect(cleanDigest).toContain('pass deserved (clean — the audit found nothing to flag)');
   });
 });
 
 describe('allPatternOccurrences — what the ledger books per run', () => {
   it('one occurrence per record per key, canary excluded', () => {
-    const triage = { bucket: 'silent-defect' as const, reasoning: 'r', evidenceQuotes: [] };
+    const triage = { findings: [{ bucket: 'silent-defect' as const, item: 'reed switch', reasoning: 'r', evidenceQuotes: [] }] };
     const a = rec(1, 20260710, { triage, renderedArtifact: GPS_RENDER });
     const canary = rec(2, 1, { canary: true, renderedArtifact: GPS_RENDER, verdict: { fulfilled: true, discrepancies: [] } });
     const occ = allPatternOccurrences(collectRunPatterns([a, canary]));

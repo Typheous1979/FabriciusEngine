@@ -38,6 +38,21 @@ function usd(slice: UsageSlice): string {
   return `$${slice.usd.toFixed(4)}${slice.estimated ? ' (ESTIMATED — unpriced volume contributed $0)' : ''}`;
 }
 
+/** The table cell: a conversation's findings by bucket, severest first (empty = the canary all-clear). */
+function summarizeFindings(r: ConversationRecord): string {
+  const summary =
+    r.triage === null || r.triage === undefined
+      ? (r.triageError ?? '—')
+      : r.triage.findings.length === 0
+        ? 'all-clear'
+        : (['silent-defect', 'judge-error', 'honest-limitation'] as const)
+            .map((b) => ({ b, n: r.triage!.findings.filter((f) => f.bucket === b).length }))
+            .filter(({ n }) => n > 0)
+            .map(({ b, n }) => `${n} ${b}`)
+            .join(', ');
+  return r.canary ? `canary: ${summary}` : summary;
+}
+
 /**
  * The M7 Layer 4 digest: rewritten BY PATTERN, not by conversation. Section order is fixed —
  * silent-defects first (the act-now items, each with minimal repro + the verifier's evidence quotes),
@@ -63,13 +78,13 @@ export function buildDigest(report: RunReport, ledger: Ledger = { patterns: {} }
   if (patterns.silentDefects.size === 0) {
     lines.push('None this run.');
   }
-  for (const [key, records] of patterns.silentDefects) {
+  for (const [key, occurrences] of patterns.silentDefects) {
     const cross = ledger.patterns[key];
-    const crossNote = cross && cross.runs.length > 1 ? ` · seen in ${cross.count} conversation(s) across ${cross.runs.length} run(s)` : '';
-    lines.push(`### ${key} ×${records.length}${crossNote}`);
-    for (const r of records) {
-      lines.push(`- repro: brief ${r.persona.brief.id}, persona seed ${r.personaSeed}, conv ${r.index}, run ${runId}`);
-      for (const q of r.triage?.evidenceQuotes ?? []) {
+    const crossNote = cross && cross.runs.length > 1 ? ` · seen in ${cross.count} finding(s) across ${cross.runs.length} run(s)` : '';
+    lines.push(`### ${key} ×${occurrences.length}${crossNote}`);
+    for (const { record: r, finding } of occurrences) {
+      lines.push(`- ${finding.item} — repro: brief ${r.persona.brief.id}, persona seed ${r.personaSeed}, conv ${r.index}, run ${runId}`);
+      for (const q of finding.evidenceQuotes) {
         lines.push(`  > ${q}`);
       }
     }
@@ -92,9 +107,9 @@ export function buildDigest(report: RunReport, ledger: Ledger = { patterns: {} }
   if (patterns.judgeErrors.length === 0) {
     lines.push('None this run.');
   }
-  for (const r of patterns.judgeErrors) {
-    lines.push(`- conv ${r.index} (${r.persona.brief.id}): ${r.triage?.reasoning ?? ''}`);
-    for (const q of r.triage?.evidenceQuotes ?? []) {
+  for (const { record: r, finding } of patterns.judgeErrors) {
+    lines.push(`- conv ${r.index} (${r.persona.brief.id}) — ${finding.item}: ${finding.reasoning}`);
+    for (const q of finding.evidenceQuotes) {
       lines.push(`  > ${q}`);
     }
   }
@@ -103,11 +118,15 @@ export function buildDigest(report: RunReport, ledger: Ledger = { patterns: {} }
   lines.push('', '## Canary (the sampled fulfilled:true — calibration signal ONLY, never proposals)', '');
   if (canary === undefined) {
     lines.push('No fulfilled:true conversation to sample this run.');
-  } else if (canary.triage?.bucket === 'honest-limitation') {
-    lines.push(`- conv ${canary.index} (${canary.persona.brief.id}): pass deserved.`);
+  } else if (canary.triage !== null && canary.triage !== undefined && canary.triage.findings.every((f) => f.bucket === 'honest-limitation')) {
+    // pass-deserved ⇔ every finding is honest-limitation; empty findings is the all-clear (ratified).
+    const cleanNote = canary.triage.findings.length === 0 ? ' (clean — the audit found nothing to flag)' : '';
+    lines.push(`- conv ${canary.index} (${canary.persona.brief.id}): pass deserved${cleanNote}.`);
   } else {
+    const caught = canary.triage?.findings.filter((f) => f.bucket !== 'honest-limitation') ?? [];
+    const label = caught.map((f) => `${f.bucket}: ${f.item}`).join('; ') || (canary.triageError ?? 'no triage');
     lines.push(
-      `- conv ${canary.index} (${canary.persona.brief.id}): **CANARY CATCH** (${canary.triage?.bucket ?? canary.triageError ?? 'no triage'}) — ${canary.triage?.reasoning ?? ''}`,
+      `- conv ${canary.index} (${canary.persona.brief.id}): **CANARY CATCH** (${label}) — ${caught.map((f) => f.reasoning).join(' · ')}`,
     );
   }
 
@@ -121,13 +140,13 @@ export function buildDigest(report: RunReport, ledger: Ledger = { patterns: {} }
     lines.push(`⚠ unpriced volume (budget enforcement was blind to this — never hidden): ${model}: ${m.inputTokens} in / ${m.outputTokens} out, booked $0`);
   }
 
-  lines.push('', '## Conversations (the record)', '', '| conv | seed | brief | coverage | outcome | fulfilled | bucket | tokens (in/out) |', '|---|---|---|---|---|---|---|---|');
+  lines.push('', '## Conversations (the record)', '', '| conv | seed | brief | coverage | outcome | fulfilled | findings | tokens (in/out) |', '|---|---|---|---|---|---|---|---|');
   for (const r of report.records) {
     const fulfilled = r.verdict === null ? (r.judgeSkipped ?? r.judgeError ?? 'no verdict') : String(r.verdict.fulfilled);
-    const bucket = r.canary ? `canary:${r.triage?.bucket ?? '—'}` : (r.triage?.bucket ?? r.triageError ?? '—');
+    const findings = summarizeFindings(r);
     const tokens = r.usage ? `${r.usage.inputTokens}/${r.usage.outputTokens}` : '—';
     lines.push(
-      `| ${r.index} | ${r.personaSeed} | ${r.persona.brief.id} | ${r.persona.brief.coverage} | ${r.outcome} | ${fulfilled} | ${bucket} | ${tokens} |`,
+      `| ${r.index} | ${r.personaSeed} | ${r.persona.brief.id} | ${r.persona.brief.coverage} | ${r.outcome} | ${fulfilled} | ${findings} | ${tokens} |`,
     );
   }
 

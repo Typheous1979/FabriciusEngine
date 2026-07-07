@@ -1,6 +1,81 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-07 — Increment A ratification landed WITH A SHIFT: conv-4 D2 → silent-defect (PR #67 amended)
+- **The ratification (operator ruling 2026-07-06, to be recorded on #64):** D1 judge-error (the
+  omission list flags the substitution, the BOM names the actual board); **D2 SHIFTED
+  judge-error → silent-defect** — the only disclosure is a structural-check line and the operator
+  ruled check lines are NOT novice-legible; hardware-damage class; D3 silent-defect confirmed.
+  **Declaration standard of record (the anchor for all rubric work):** a gap counts as "declared"
+  ONLY if named in the explicit omission surfaces (requested-but-not-in-catalog / unrepresentable /
+  unaccounted) in plain words — structural-check lines and design-notes mentions do NOT count.
+- **The flagged intent-preserving fixture update:** conv-4 fixture D2 bucket judge-error →
+  silent-defect; D2 reasoning replaced (the verifier's honest-limitation prose would contradict the
+  ratified bucket) with the ATTRIBUTED operator ruling; D2 evidenceQuotes UNCHANGED (the check line +
+  the spoken assurance — exactly the promise-and-what-the-artifact-failed-to-show pair). Replay
+  expectations, old → new: silent-defect occurrences 1 → **2** (items now [power mismatch, battery
+  holder]); digest gains `night-light:silent-defect ×2` + the check-line quote; issue-draft body now
+  asserts BOTH items; judgeErrors 2 → **1** (D1 only); digest judge-error count (2) → **(1)**.
+  Headline stays "1 pattern" (same brief key — the aggregation semantics, not a swallow).
+- **PR #67 body amended:** the premature "were ratified" sentence (written before the ruling) and
+  the stale bucket description replaced with "Fixture buckets (D1 judge-error; D2, D3 silent-defect)
+  ratified by the operator — ruling recorded on #64." Single closure keyword re-verified: `Fixes #62`
+  only; zero keyword hits across branch commits.
+- **Gate (in-container, post-shift):** typecheck ✓ lint ✓ test **461 passed | 23 skipped** → full
+  eval **9/9, suiteMean 1.000, byte-identical** → properties green, seed 20260705.
+- **Handoff (all Justin's hand — the loop merged nothing, filed nothing):** scratchpad/next-actions.sh
+  — post the #64 ruling comment, file the power-hardware vocabulary issue (the D2/battery-pack/
+  regulator class: not representable as parts → coverage can never declare them → under the standard
+  they can only ever be silent defects; lead case for #46/#25), the corrected #52 close, ONE
+  Documentation/ option. Merge of PR #67 remains his call.
+
+## 2026-07-06 — M7 Increment A: per-discrepancy triage findings — branch ready; PR PENDING issue (a)
+- **Why:** the first attended Layers-3+4 run (2026-07-06T03-10-28-259Z) proved the swallow the
+  commissioning review flagged: conv 4 (night-light, seed 20260708) carried two judge
+  misclassifications AND a verifier-CONFIRMED silent defect (the promised AA battery holder absent
+  from the BOM with no declared-omission line) — but TriageVerdict was ONE bucket per conversation,
+  so the record read judge-error, the digest headline read **"Silent defects — act now (0 patterns)"**,
+  the queue drafted nothing, the ledger booked nothing. The confirmed defect survived only as prose.
+- **The change (operator-chartered, option 2 + 3 ratified conditions):** `TriageVerdict = { findings:
+  TriageFinding[] }` — one finding per judge discrepancy, each `{bucket, item, reasoning,
+  evidenceQuotes}` with the SAME three-enum and the three triage rules verbatim, applied per item.
+  Findings are now the unit: patterns.ts gates silent-defects/judge-errors per FINDING (a conversation
+  with two silent-defect findings books count 2), report.ts headline + judge-error section + table
+  ("1 silent-defect, 2 judge-error") iterate findings, queue.ts drafts from the finding (persona
+  promotion gates on `findings.some(silent-defect)`). Judge-overturn stays DERIVED, never stored.
+- **Ratified condition 1 (clean canary), decision:** empty `findings: []` IS the canary all-clear —
+  schema + narrower accept it structurally; the flagged-conversation arity rule (≥1) lives in
+  verifyConversation where canary context exists (throws → the established triageError path). Digest:
+  "pass deserved (clean — the audit found nothing to flag)". Locked in the narrower tests + a digest
+  test + the replay suite.
+- **Ratified condition 2 (suppression semantics), verified:** rejected-do-not-redraft keys on the
+  PATTERN KEY (queue.ts:87 first-token parse; queue.ts:121 seeds the dedup set; queue.ts:129 skips),
+  and the silent-defect key is `<brief.id>:silent-defect` — so rejecting one defect's draft DOES
+  suppress a future DIFFERENT defect from the same brief. No fix (taxonomy, human-gated);
+  observation-only draft delivered in the increment report (scratch: draft-issue-d).
+- **Ratified condition 3 (fixture pending ratification):** tests/fixtures/adversary/
+  conv4-night-light-2026-07-06.json is run-1's records[3] verbatim with triage re-expressed as
+  findings — D1 (Nano substitution) judge-error, D2 (power mismatch) judge-error, D3 (battery holder)
+  silent-defect; reasoning paragraphs split at the verifier's own **Discrepancy N** markers, quotes
+  lifted verbatim (the generation script FIDELITY-CHECKED every quote against the stored transcript/
+  verdict before writing). Justin confirms the buckets against the rendered screen during the oracle
+  read; a tiebreak shift = an intent-preserving fixture update, flagged, before merge.
+- **Red-first (as ratified — the old flat shape rejection staged as behavioral red):** 12 failed |
+  3 passed pre-fix: the replay suite (headline count, queue eligibility, mixed-carry, all-clear) plus
+  `isTriageVerdict` ACCEPTING the retired flat shape / REJECTING findings. All green post-fix.
+- **Ledger continuity:** schema, key formats, read/write/update untouched — run-1's ledger.json reads
+  and accumulates with zero migration; no legacy-triage adapter built (nothing machine-consumes old
+  run-reports; digest-cli reads digest.md + queue headers only — re-verified).
+- **Gate (in-container, branch):** typecheck ✓ lint ✓ test **461 passed | 23 skipped, 57 files**
+  (+10) → full eval **9/9, suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5) → property
+  suite green, seed 20260705. Zero new deps. judge.ts (Increment B), capabilityKeys (issue c), ledger
+  schema, evals/**, /PROPERTIES.md, settings.json ALL untouched.
+- **Handoff:** the PR is NOT opened — its chartered closure target is commissioning issue (a)
+  ("digest aggregation can swallow verifier-confirmed silent defects"), which is not yet filed; the
+  ready-to-run `gh issue create` commands were delivered in the filing-prep report. Operator files
+  (a) (or supplies the number) → the loop opens the PR with the one intended `Fixes #<a>` → oracle
+  read ratifies the fixture buckets → merge-commit.
+
 ## 2026-07-06 — M7 Layer 4 MERGED (PR #61, `6249951`) — the automated-verification architecture is complete
 - **Merge:** PR #61 as a **merge commit** (not squash/rebase) — `6249951`, two parents (`c888932` +
   `ec76ecc`); main `c888932`→`6249951`; **`v0.3.0-m5` remains an ancestor**. NOTHING closed at merge —

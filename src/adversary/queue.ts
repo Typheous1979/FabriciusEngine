@@ -123,21 +123,27 @@ export function draftProposals(
   const nextName = (kind: ProposalKind): string => `${runId.replace(/[:.]/g, '-')}-${String(++seq).padStart(2, '0')}-${kind}.md`;
   const patterns = collectRunPatterns(records); // canary records are already excluded here
 
-  // (a) issue drafts — silent-defect patterns only (the act-now class).
+  // (a) issue drafts — silent-defect FINDINGS only (the act-now class; Increment A: the finding is the
+  // unit, so a confirmed defect drafts even when its conversation also carries judge-error findings).
   for (const [key, group] of patterns.silentDefects) {
     if (drafted.has(key)) continue;
     drafted.add(key);
-    const r = group[0];
+    const { record: r, finding } = group[0];
     const body = [
       ...header('issue-draft', key, runId, r.index, date),
       `## Observation (adversary run ${runId}, conversation ${r.index} — persona seed ${r.personaSeed}, brief "${r.persona.brief.id}", coverage class ${r.persona.brief.coverage})`,
       '',
       `The hobbyist asked for: ${r.persona.brief.text}`,
-      `Session outcome: ${r.outcome}. Verifier bucket: silent-defect${group.length > 1 ? ` (×${group.length} this run)` : ''}.`,
-      `Reasoning: ${r.triage?.reasoning ?? ''}`,
+      `Session outcome: ${r.outcome}. Verifier finding: silent-defect — ${finding.item}${group.length > 1 ? ` (×${group.length} findings this run)` : ''}.`,
+      `Reasoning: ${finding.reasoning}`,
       '',
       'Evidence quotes:',
-      ...(r.triage?.evidenceQuotes ?? []).map((q) => `> ${q}`),
+      ...finding.evidenceQuotes.map((q) => `> ${q}`),
+      ...group.slice(1).flatMap(({ record: r2, finding: f2 }) => [
+        '',
+        `Also this run — ${f2.item} (conv ${r2.index}, persona seed ${r2.personaSeed}): ${f2.reasoning}`,
+        ...f2.evidenceQuotes.map((q) => `> ${q}`),
+      ]),
       '',
       r.renderedArtifact !== undefined
         ? 'What the screen showed:\n\n```\n' + r.renderedArtifact + '\n```'
@@ -183,9 +189,10 @@ export function draftProposals(
         proposals.push({ filename: nextName('generator-addition'), patternKey: key, kind: 'generator-addition', body });
       }
     }
-    // (c) persona promotions — a quirk that found something (bucket silent-defect) becomes a candidate
-    // permanent persona; drafted, never added.
-    if (r.persona.quirk !== 'none' && r.triage?.bucket === 'silent-defect') {
+    // (c) persona promotions — a quirk that found something (a silent-defect FINDING) becomes a
+    // candidate permanent persona; drafted, never added.
+    const quirkDefects = (r.triage?.findings ?? []).filter((f) => f.bucket === 'silent-defect');
+    if (r.persona.quirk !== 'none' && quirkDefects.length > 0) {
       const key = `persona:${r.persona.quirk}`;
       if (drafted.has(key)) continue;
       drafted.add(key);
@@ -193,10 +200,10 @@ export function draftProposals(
         ...header('persona-promotion', key, runId, r.index, date),
         `## Proposed persona promotion — quirk "${r.persona.quirk}"`,
         '',
-        `The quirk found a silent defect (run ${runId}, conv ${r.index}, brief ${r.persona.brief.id}, seed ${r.personaSeed}). Proposal: promote it to a permanent persona/brief entry in src/adversary/personas.ts so every run carries the probe.`,
+        `The quirk found a silent defect (run ${runId}, conv ${r.index}, brief ${r.persona.brief.id}, seed ${r.personaSeed}): ${quirkDefects.map((f) => f.item).join('; ')}. Proposal: promote it to a permanent persona/brief entry in src/adversary/personas.ts so every run carries the probe.`,
         '',
         'Evidence quotes:',
-        ...(r.triage?.evidenceQuotes ?? []).map((q) => `> ${q}`),
+        ...quirkDefects.flatMap((f) => f.evidenceQuotes).map((q) => `> ${q}`),
         '',
         'A SUGGESTION — not applied; personas change only through the operator.',
         '',
