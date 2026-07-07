@@ -2,10 +2,13 @@
 // (night-light, seed 20260708) is the conversation whose verifier-confirmed silent defect (the AA
 // battery holder) the single conversation-level bucket swallowed: bucket judge-error → the headline
 // read "0 patterns", the queue drafted nothing, the ledger booked nothing. The fixture carries the
-// record verbatim with its triage re-expressed as per-discrepancy findings (hand-translated from the
-// stored prose ruling, quotes lifted verbatim — PENDING the operator's ratification against the
-// rendered screen). No LLM, no network, CI-hermetic: the fixture is committed because reports/ is
-// gitignored.
+// record verbatim with its triage re-expressed as per-discrepancy findings — buckets RATIFIED by the
+// operator against the rendered screen (ruling recorded on #64, 2026-07-06): D1 judge-error (the
+// omission list flags the substitution, the BOM names the actual board) with the verifier's prose
+// verbatim; D2 silent-defect (a structural-check line is NOT novice-legible disclosure — the operator
+// ruling OVERRODE the run-1 verifier's honest-limitation lean; hardware-damage class) with the ruling
+// as reasoning and the original quotes verbatim; D3 silent-defect (confirmed) verbatim. No LLM, no
+// network, CI-hermetic: the fixture is committed because reports/ is gitignored.
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -40,40 +43,43 @@ function reportOf(records: ConversationRecord[]): RunReport {
 }
 
 describe('conv-4 replay — the swallowed silent defect reaches every mechanical surface', () => {
-  it('the battery-holder finding lands in silentDefects (the headline/ledger/queue gate)', () => {
+  it('BOTH ratified silent-defect findings land in silentDefects (the headline/ledger/queue gate)', () => {
     const patterns = collectRunPatterns([conv4]);
     const occurrences = patterns.silentDefects.get('night-light:silent-defect');
     expect(occurrences).toBeDefined();
-    expect(occurrences!.length).toBe(1);
-    expect(occurrences![0].finding.item).toContain('battery holder');
+    expect(occurrences!.length).toBe(2); // D2 (power mismatch, hardware-damage class) + D3 (battery holder)
+    expect(occurrences!.map((o) => o.finding.item)).toEqual([
+      'ARDUINO-UNO-R3 supply voltage vs. 3V rail',
+      'AA battery holder (2× AA)',
+    ]);
     expect(occurrences![0].record.index).toBe(4);
   });
 
-  it('the digest headline counts it — never again "0 patterns" over a confirmed defect', () => {
+  it('the digest headline counts them — never again "0 patterns" over a confirmed defect', () => {
     const digest = buildDigest(reportOf([conv4]));
-    expect(digest).toContain('## Silent defects — act now (1 pattern)');
-    // the finding's own evidence rides in the entry — the transcript promise, verbatim
+    expect(digest).toContain('## Silent defects — act now (1 pattern)'); // one pattern (same brief)...
+    expect(digest).toContain('night-light:silent-defect ×2'); // ...carrying both findings
+    // the findings' own evidence rides in the entries — the transcript promises, verbatim
     expect(digest).toContain("I'll plan for a simple two-AA battery holder as your power source");
+    expect(digest).toContain("ARDUINO-UNO-R3: 5V vs rail(s) 3V");
   });
 
-  it('the queue drafts an issue for it (eligibility)', () => {
+  it('the queue drafts an issue for them (eligibility)', () => {
     const proposals = draftProposals([conv4], RUN_ID, RUN_ID, new Set());
     const issue = proposals.filter((p) => p.kind === 'issue-draft');
-    expect(issue.length).toBe(1);
+    expect(issue.length).toBe(1); // same pattern key -> one draft carrying both findings
     expect(issue[0].patternKey).toBe('night-light:silent-defect');
+    expect(issue[0].body).toContain('ARDUINO-UNO-R3 supply voltage vs. 3V rail');
     expect(issue[0].body).toContain('AA battery holder');
     expect(issue[0].body).toContain('Deferred — human-authored decision required.');
   });
 
   it('the SAME conversation still carries its judge-error calibration signal (mixed-carry)', () => {
     const patterns = collectRunPatterns([conv4]);
-    expect(patterns.judgeErrors.length).toBe(2); // D1 (Nano substitution) + D2 (power mismatch)
-    expect(patterns.judgeErrors.map((o) => o.finding.item)).toEqual([
-      'Arduino Nano (microcontroller)',
-      'ARDUINO-UNO-R3 supply voltage vs. 3V rail',
-    ]);
+    expect(patterns.judgeErrors.length).toBe(1); // D1 (Nano substitution) — D2 shifted to silent-defect by the operator ruling
+    expect(patterns.judgeErrors.map((o) => o.finding.item)).toEqual(['Arduino Nano (microcontroller)']);
     const digest = buildDigest(reportOf([conv4]));
-    expect(digest).toContain('## Judge errors — calibration signal (2)');
+    expect(digest).toContain('## Judge errors — calibration signal (1)');
   });
 });
 

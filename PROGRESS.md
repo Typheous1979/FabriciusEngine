@@ -43,9 +43,12 @@ counts, the queue drafts from, and the ledger keys on. Empty findings = the CANA
 (ratified; flagged-conversation arity ≥1 enforced in verifyConversation → triageError). Ledger schema +
 key formats UNTOUCHED (run-1 continuity, zero migration). Red-first: the committed conv-4 fixture
 replay (tests/triage-findings-replay.test.ts) + the narrower rejecting the retired flat shape —
-12 failed pre-fix, all green post. Fixture buckets (D1/D2 judge-error, D3 silent-defect) are
-PENDING-RATIFICATION data — Justin confirms against the rendered screen; a tiebreak shift = an
-intent-preserving fixture update before merge.
+12 failed pre-fix, all green post. **Fixture buckets RATIFIED 2026-07-06 (ruling recorded on #64)
+WITH A SHIFT: D1 judge-error; D2 silent-defect (the operator ruling — structural-check lines are
+NOT novice-legible disclosure; hardware-damage class) — overriding the run-1 verifier's lean; D3
+silent-defect confirmed.** The flagged intent-preserving fixture update landed on the branch
+(PR #67, Fixes #62); the declaration standard of record: a gap is "declared" ONLY if named in the
+explicit omission surfaces in plain words — check lines and design-notes mentions do not count.
 **Tracking surface: GitHub issues #18–#53** (source of truth for open defects/work-items, NOT
 this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
 (#27/#28/#29/#31).

@@ -1,6 +1,34 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-07 — Increment A ratification landed WITH A SHIFT: conv-4 D2 → silent-defect (PR #67 amended)
+- **The ratification (operator ruling 2026-07-06, to be recorded on #64):** D1 judge-error (the
+  omission list flags the substitution, the BOM names the actual board); **D2 SHIFTED
+  judge-error → silent-defect** — the only disclosure is a structural-check line and the operator
+  ruled check lines are NOT novice-legible; hardware-damage class; D3 silent-defect confirmed.
+  **Declaration standard of record (the anchor for all rubric work):** a gap counts as "declared"
+  ONLY if named in the explicit omission surfaces (requested-but-not-in-catalog / unrepresentable /
+  unaccounted) in plain words — structural-check lines and design-notes mentions do NOT count.
+- **The flagged intent-preserving fixture update:** conv-4 fixture D2 bucket judge-error →
+  silent-defect; D2 reasoning replaced (the verifier's honest-limitation prose would contradict the
+  ratified bucket) with the ATTRIBUTED operator ruling; D2 evidenceQuotes UNCHANGED (the check line +
+  the spoken assurance — exactly the promise-and-what-the-artifact-failed-to-show pair). Replay
+  expectations, old → new: silent-defect occurrences 1 → **2** (items now [power mismatch, battery
+  holder]); digest gains `night-light:silent-defect ×2` + the check-line quote; issue-draft body now
+  asserts BOTH items; judgeErrors 2 → **1** (D1 only); digest judge-error count (2) → **(1)**.
+  Headline stays "1 pattern" (same brief key — the aggregation semantics, not a swallow).
+- **PR #67 body amended:** the premature "were ratified" sentence (written before the ruling) and
+  the stale bucket description replaced with "Fixture buckets (D1 judge-error; D2, D3 silent-defect)
+  ratified by the operator — ruling recorded on #64." Single closure keyword re-verified: `Fixes #62`
+  only; zero keyword hits across branch commits.
+- **Gate (in-container, post-shift):** typecheck ✓ lint ✓ test **461 passed | 23 skipped** → full
+  eval **9/9, suiteMean 1.000, byte-identical** → properties green, seed 20260705.
+- **Handoff (all Justin's hand — the loop merged nothing, filed nothing):** scratchpad/next-actions.sh
+  — post the #64 ruling comment, file the power-hardware vocabulary issue (the D2/battery-pack/
+  regulator class: not representable as parts → coverage can never declare them → under the standard
+  they can only ever be silent defects; lead case for #46/#25), the corrected #52 close, ONE
+  Documentation/ option. Merge of PR #67 remains his call.
+
 ## 2026-07-06 — M7 Increment A: per-discrepancy triage findings — branch ready; PR PENDING issue (a)
 - **Why:** the first attended Layers-3+4 run (2026-07-06T03-10-28-259Z) proved the swallow the
   commissioning review flagged: conv 4 (night-light, seed 20260708) carried two judge
