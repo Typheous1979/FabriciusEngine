@@ -22,3 +22,4 @@ reports/*
 # sign only; rejections.log lives here too). Same ephemeral-by-default posture as reports/.
 proposals/*
 !proposals/.gitkeep
+Documentation/
