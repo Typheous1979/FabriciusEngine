@@ -191,4 +191,65 @@ export const FIXTURE_PARTS: RawPart[] = [
       { key: 'package', label: 'Package / Case', rawValue: 'Board' },
     ],
   },
+  {
+    // Increment C (#25 evidence): EC11-class quadrature rotary encoder. A passive electromechanical
+    // part — NO supply_voltage (no rail of its own; the tactile-switch precedent), quadrature A/B on
+    // two GPIOs (CATEGORY_IO_CONSUMPTION['rotary-encoder'] = digitalIn: 2, entry pre-existing).
+    mpn: 'EC11',
+    manufacturer: 'ALPS',
+    description: 'EC11 rotary encoder, quadrature output, through-hole',
+    category: 'Rotary Encoders',
+    providerPartId: 'fx-encoder-ec11',
+    attributes: [
+      { key: 'type', label: 'Type', rawValue: 'Incremental, Quadrature' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Through Hole' },
+    ],
+  },
+  {
+    // Increment C (#25 evidence): active buzzer MODULE with logic-level drive (the relay-module
+    // convention: driver folded into the part, a GPIO drives IN directly). 3.3 V supply so it
+    // matches a 3.3 V rail (constraint-supply-rail).
+    mpn: 'BUZZER-3V3-ACT',
+    manufacturer: 'Generic',
+    description: 'Active magnetic buzzer module, 3.3 V logic drive',
+    category: 'Buzzers',
+    providerPartId: 'fx-buzzer-act',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'type', label: 'Type', rawValue: 'Active, Magnetic' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
+  {
+    // Increment C (#25 evidence), OPERATOR REVERSAL: the HC-SR04 by name — two brief-pool personas ask
+    // for it, and function parts have no substitution-declaration mechanism (unlike mcu.part), so a
+    // different brand would be a silent substitution (#21/#72 class). HONEST 5 V supply — on 3.3 V
+    // builds constraint-supply-rail fires "not met" (the tracked #23 exposure); the ECHO pin is 5 V
+    // logic and needs a divider/level shifter on 3.3 V MCUs (a constraint no v1 check models).
+    mpn: 'HC-SR04',
+    manufacturer: 'Generic',
+    description: 'HC-SR04 ultrasonic distance sensor module (5V, TRIG/ECHO)',
+    category: 'Distance Sensors',
+    providerPartId: 'fx-hcsr04',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '5 V' },
+      { key: 'interface', label: 'Interface', rawValue: 'TRIG/ECHO (digital)' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
+  {
+    // Increment C (#25 evidence): microSD breakout, SPI, 3.3 V-only (honest — a 5 V-tolerant
+    // level-shifted module would hide the rail question). Single-device point-to-point SPI wiring;
+    // there is deliberately no SPI bus-sharing pass (see the SDCARD template).
+    mpn: 'MICROSD-SPI-MOD',
+    manufacturer: 'Generic',
+    description: 'microSD card breakout module, SPI, 3.3 V',
+    category: 'SD Card Modules',
+    providerPartId: 'fx-microsd-spi',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'interface', label: 'Interface', rawValue: 'SPI' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
 ];

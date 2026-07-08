@@ -43,9 +43,10 @@ export const MCU_INTRINSIC_IO: Partial<Record<keyof IoCounts, string>> = {
  *     job-fitness quantify-over-tags discipline, made structural: support parts cannot account for io).
  *   - `speaker` is EXPLICIT-EMPTY — considered, consumes no MCU io: in an audio chain the amplifier is
  *     the MCU-facing consumer; the speaker hangs off the amp's output.
- *   - Fixtureless categories (potentiometer, rotary-encoder, …) carry entries NOW: pre-fixture they can
- *     never appear in a BOM (contributing 0 — the flag direction needs no entry), but the entries drive
- *     the tag-fold dedup below and auto-account the day a fixture lands.
+ *   - Fixtureless categories (potentiometer, …) carry entries NOW: pre-fixture they can never appear
+ *     in a BOM (contributing 0 — the flag direction needs no entry), but the entries drive the
+ *     tag-fold dedup below and auto-account the day a fixture lands (proven by rotary-encoder, whose
+ *     pre-existing entry engaged unchanged when Increment C landed its EC11 fixture).
  */
 export const CATEGORY_IO_CONSUMPTION: Partial<Record<PartCategory, Partial<Record<keyof IoCounts, number>>>> = {
   pushbutton: { digitalIn: 1 }, // BUTTON template: 1 GPIO signal
@@ -64,6 +65,10 @@ export const CATEGORY_IO_CONSUMPTION: Partial<Record<PartCategory, Partial<Recor
   'rotary-encoder': { digitalIn: 2 }, // quadrature A/B; a push-switch is a separate `button`
   'audio-amplifier': { pwmOut: 1 }, // the MCU-facing consumer of an audio chain
   speaker: {}, // explicit-empty: consumes the AMP's output, not MCU io
+  // Increment C (#25 evidence): the served formerly-starving categories.
+  buzzer: { digitalOut: 1 }, // BUZZER template: 1 GPIO -> IN (active module, relay convention)
+  'distance-sensor': { digitalIn: 1, digitalOut: 1 }, // HC-SR04: ECHO in, TRIG out
+  'sd-card-module': { spi: 1 }, // SPI device (single-device point-to-point wiring)
 };
 
 /**
@@ -119,10 +124,11 @@ const FIELD_WORDING: Record<AuditedIoField, { noun: string; reason: string }> = 
  * double-report — tag-side expected consumption is COMPOSED (FUNCTION_ALLOWED_CATEGORIES ×
  * CATEGORY_IO_CONSUMPTION), no second hand-table. The pots case: `potentiometer` unfulfilled -> its
  * category consumes analogIn -> the analogIn count is folded into the existing coverage line.
- * Documented residual: an UNMAPPED unfulfilled tag (motor-servo, buzzer, sd-storage, …) has no
- * categories to compose through and cannot fold — e.g. motor-servo + pwmOut:4 yields BOTH the servo
- * coverage line and the pwmOut audit line. Honest-doubled beats silent; it self-heals the day the tag
- * gets a Part-1-style mapping + consumption entry.
+ * Documented residual: an UNMAPPED unfulfilled tag (motor-servo, motor-dc, …) has no categories to
+ * compose through and cannot fold — e.g. motor-servo + pwmOut:4 yields BOTH the servo coverage line
+ * and the pwmOut audit line. Honest-doubled beats silent; it self-heals the day the tag gets a
+ * Part-1-style mapping + consumption entry (buzzer and sd-storage healed exactly this way in
+ * Increment C).
  *
  * Pure and deterministic; output ordered by AUDITED_IO_FIELDS.
  */
