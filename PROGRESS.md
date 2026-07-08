@@ -69,7 +69,36 @@ part-category tables, io-consumption entries, four wiring templates) — ZERO co
 volume-knob's 'uncovered-catalog' brief label now drifts from reality — the relabel rides
 Increment D as an operator-signed one-liner (personas.ts untouched this increment).
 
-**Gate (RUN 2026-07-08 on `feat/m7-increment-c-catalog-starving-tags`, off main `6420f99`,
+**M7 Increment D: the gps tag with a part behind it, + the reed-switch rider — THIS RUN (branch
+`feat/m7-increment-d-gps-reed-tags`, off main `2af41bc` = PR #74's merge; PR closes nothing — #46
+closes on re-run evidence, invariant 9).** THE SIGNATURE EVENT, operator-signed at plan approval
+covering exactly: FUNCTION_TAGS += 'gps' + 'reed-switch'; the semantic generator-distribution shift
+in the BYTE-UNTOUCHED arbitraries mirror (fc.constantFrom re-spreads the live tuple — zero-byte diff
+verified); THREE personas.ts relabels (volume-knob → covered, gps-tracker → covered, soil-logger →
+uncovered-catalog — its 'covered' was a pre-existing mislabel: soil-moisture is unmapped + partless);
+TWO extraction-guidance example swaps (Part E, ratified — the old examples EXPLICITLY told the model
+GPS/reed have no tag: "a reed switch is NOT a button"/"a GPS module is NOT a distance sensor" →
+"a keypad is NOT a button"/"a microphone is NOT a speaker"; the put-NO-tag rule and every other
+sentence byte-unchanged). Parts per C's ratified principle: NEO-6M (u-blox, honest 3.3 V — a 5V-Uno
+build fires "3.3V vs rail(s) 5V", the tracked #23 pattern, expected in run 3) + REED-SW-MAGNET-SET
+(conv-6's ask; passive, no supply_voltage; wiring MIRRORS BUTTON with the explicit pull-up; conv-7's
+pre-made-module FORM stays partially addressed — #21/#75). UART verified exempt from the io audit
+(MCU-intrinsic + not audited) — 'gps-module': {uart: 1} is documented truth like the i2c entries;
+TX/RX wire as GPIO-role point-to-point nets (stated limit: no uart-typed pin model). The
+DECLARATION_STANDARD gained the tag-naming clarifier citing #64 issuecomment-4910642939 (verified
+live pre-embed); both prompts carry it via the single source, judge/verifier untouched. Motor-rover's
+'uncovered-vocab' + the stale class-doc GPS example stay flagged for the #68 sitting.
+
+**Gate (RUN 2026-07-08 on `feat/m7-increment-d-gps-reed-tags`, off main `2af41bc`, in-container):**
+typecheck ✓ → lint ✓ → test **484 passed | 23 skipped, 61 files** (+6 net: the gps/reed-switch
+suite — signature-event schema locks, NEO-6M UART wiring + uart-exemption assertion, reed-switch
+BUTTON-mirror topology, the three ratified relabels + span survival; intent-preserving updates
+flagged: the gps invalid-probe → 'lidar', the count-attribution guidance lock old→new, the census
+16 → 18, the clarifier lock) → full eval **9/9, suiteMean 1.000** + smoke 7/7, evals/ byte-identical
+(enum VALUE addition keeps frozen inputs valid — verified) → property suite green, seed 20260705,
+`git diff tests/properties/arbitraries.ts` EMPTY (the mirror moved semantically, not textually).
+
+**Prior gate (RUN 2026-07-08 on `feat/m7-increment-c-catalog-starving-tags`, off main `6420f99`,
 in-container):** typecheck ✓ → lint ✓ → test **478 passed | 23 skipped, 60 files** (+7 net: the
 catalog-starving-tags suite — served-tag selection/wiring/oracle runs, the honest HC-SR04 3.3 V
 violation, deferred-tag wording locks; four intent-preserving absence-lock updates flagged in the PR)

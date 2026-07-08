@@ -74,9 +74,10 @@ describe('searchByCategory — additive: existing methods unchanged (regression)
     expect(mpns(await provider.searchByCategory('led'))).toEqual(['WP7113ID']);
     // Fixture census: the empty query returns the WHOLE catalog. 8 → 10 (#21: LCD1602-I2C + DS3231-MOD)
     // → 12 (#30: ARDUINO-UNO-R3 + RASPBERRY-PI-PICO) → 16 (Increment C: EC11 + BUZZER-3V3-ACT +
-    // HC-SR04 + MICROSD-SPI-MOD), all append-only; the intent — "empty query returns everything,
-    // free-text behavior otherwise unchanged" — is what the surrounding assertions lock.
-    expect((await provider.search('')).length).toBe(16); // empty query returns all 16 fixtures
+    // HC-SR04 + MICROSD-SPI-MOD) → 18 (Increment D: NEO-6M + REED-SW-MAGNET-SET), all append-only;
+    // the intent — "empty query returns everything, free-text behavior otherwise unchanged" — is what
+    // the surrounding assertions lock.
+    expect((await provider.search('')).length).toBe(18); // empty query returns all 18 fixtures
   });
 
   it('getByMpn is unchanged', async () => {

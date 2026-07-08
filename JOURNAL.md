@@ -1,6 +1,50 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-08 — M7 Increment D: the gps tag with a part behind it + the reed-switch rider (against #46; PR closes nothing)
+- **Why (#46 + #65, two runs):** gps was invisible END TO END — no tag, extraction explicitly
+  instructed to route GPS to notes, 3 run-2 silent defects (convs 1/5/9), zero ledger rows across
+  6 gps conversations. The reed switch (conv 6/7, both runs) rode as the ratified rider.
+- **THE SIGNATURE EVENT (operator-signed at approval, exactly this scope):** FUNCTION_TAGS +=
+  'gps', 'reed-switch' (requirements.ts — the schema, validator, forced-tool extraction vocabulary,
+  and functionCounts keys all follow by spread; the anthropic-llm-client referential-identity lock
+  is value-agnostic and untouched); the arbitraries mirror moved SEMANTICALLY with a ZERO-BYTE
+  diff (fc.constantFrom(...FUNCTION_TAGS) re-spreads the live tuple — receipt in the PR); three
+  personas.ts relabels; two extraction-guidance example swaps.
+- **Part E (ratified — the load-bearing exception):** conversation-module.ts:100 told the model
+  "a reed switch is NOT a button … a GPS module is NOT a distance sensor. When no tag names the
+  part, put NO tag" — left alone, the increment is inert at extraction. Exactly the two stale
+  examples swapped for still-tagless parts (keypad / microphone); the put-NO-tag rule, the
+  manual-power-switch example, and every other sentence byte-unchanged; the count-attribution lock
+  updated with old→new strings flagged; the full conversation-module diff quoted in the PR body.
+- **Parts (C's ratified principle — the part novices actually name):** NEO-6M (honest 3.3 V, the
+  module's own logic level; carrier-board regulators documented not modeled; READER NOTE: a 5V-Uno
+  build fires "3.3V vs rail(s) 5V" — the tracked #23 pattern, expected in run 3, not a regression)
+  + REED-SW-MAGNET-SET (bare switch + magnet pair, conv-6's ask; no supply_voltage — passive;
+  conv-7's pre-made-module FORM stays partially addressed, #21/#75, recorded plainly).
+- **UART, verified not assumed:** uart is an io field but doubly exempt from the audit (not in
+  AUDITED_IO_FIELDS; MCU-intrinsic) — no uart line can exist, so no silent under-accounting is
+  possible; 'gps-module': {uart: 1} lands as documented truth (the i2c-entry pattern). TX/RX wire
+  as GPIO-role point-to-point nets — the stated limit: no uart-typed pin model.
+- **DECLARATION_STANDARD clarifier:** one appended line encoding the tag-naming ruling, citing
+  #64 issuecomment-4910642939 (verified live before embedding); both prompts inherit via the
+  single source; judge.ts/verifier.ts untouched; all pre-existing locks toContain — append-safe,
+  verified.
+- **Relabels (the third, amended in at approval):** volume-knob → covered (C's encoder);
+  gps-tracker → covered (this increment); soil-logger → uncovered-catalog (pre-existing mislabel:
+  the soil-moisture TAG exists but is unmapped + partless — a known-wrong 'covered' would mislabel
+  run 3's scorecard). Three-class span lock verified surviving. Motor-rover ('uncovered-vocab'
+  though the motor-dc tag exists) + the stale class-doc GPS example: flagged, untouched, the #68
+  sitting's.
+- **Red-first:** 4 files failing pre-fix (8 failed | 36 passed) — tags absent, clarifier absent,
+  old guidance present, census at 16.
+- **Gate (in-container):** typecheck ✓ lint ✓ test **484 | 23 skipped (61 files)**; eval full
+  **9/9 suiteMean 1.000** + smoke 7/7, evals/ byte-identical (enum VALUE addition keeps frozen
+  inputs valid — verified); properties green, seed 20260705, arbitraries.ts zero-byte diff.
+- **Handoff:** PR open, merge-commit, closes nothing; #46 closes on the attended re-run's
+  evidence. Run-3 expectations recorded: gps-tracker briefs should now produce served designs or
+  honest-limitations; the #24 confabulation exposure (a wrong tag now ships a wrong part) stands.
+
 ## 2026-07-08 — M7 Increment C: catalog parts for the starving tags (against #25; PR closes nothing)
 - **Why (#25 evidence, two runs):** tags that exist but resolve to no part produced honest-but-empty
   designs and the largest run-2 silent-defect class (conv 2 L298N + HC-SR04, conv 5 SD module,

@@ -96,7 +96,9 @@ describe('schema — the extraction enum accepts the new tags and stays closed',
   it('accepts display-lcd + addressable-led-strip; still rejects an unknown tag', () => {
     const ok = applyRequirementsDefaults({ functions: ['display-lcd', 'addressable-led-strip'] });
     expect(validateRequirements(ok).valid).toBe(true);
-    const bad = { ...ok, functions: ['gps'] } as unknown as Requirements;
+    // Increment D (intent-preserving): the invalid probe was 'gps' until #46 made it a real tag —
+    // the intent (the enum stays CLOSED) is unchanged, exercised by a still-unknown tag.
+    const bad = { ...ok, functions: ['lidar'] } as unknown as Requirements;
     expect(validateRequirements(bad).valid).toBe(false);
   });
 });

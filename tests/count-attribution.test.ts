@@ -116,7 +116,14 @@ describe('#50 — schema and defaults carry functionCounts', () => {
 describe('#50 — the extraction guidance (the ergonomics layer; the check above is the guarantee)', () => {
   it('teaches distinct-tags-per-part-request: never a stand-in tag; unrepresentable parts go to notes', () => {
     const prompt = buildExtractionPrompt({ turns: [{ role: 'user', content: 'a door alarm' }] });
-    expect(prompt).toContain('a reed switch is NOT a button'); // the adversary-found flattening, named
+    // Increment D (intent-preserving, operator-ratified): the never-a-stand-in examples must name
+    // STILL-TAGLESS parts. 'a reed switch is NOT a button' / 'a GPS module is NOT a distance sensor'
+    // retired when #46 gave both real tags; the shape of the rule is unchanged.
+    expect(prompt).toContain('a keypad is NOT a button'); // the adversary-found flattening class, named
+    expect(prompt).toContain('a microphone is NOT a speaker');
+    expect(prompt).not.toContain('a reed switch is NOT a button'); // retired — reed-switch IS a tag now
+    expect(prompt).not.toContain('a GPS module is NOT a distance sensor'); // retired — gps IS a tag now
+    expect(prompt).toContain('a manual power switch is NOT a relay'); // byte-unchanged, as ratified
     expect(prompt).toContain('put NO tag for it');
     expect(prompt).not.toContain('still choose the nearest honest tag'); // the old flattening instruction is GONE
   });

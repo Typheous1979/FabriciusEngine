@@ -43,6 +43,13 @@ describe('DECLARATION_STANDARD — the amended ruling, built from the renderer�
     expect(DECLARATION_STANDARD).toContain('as amended'); // the ruling lineage is on the record
   });
 
+  it('carries the tag-naming clarifier citing the ruling comment (Increment D, #46)', () => {
+    expect(DECLARATION_STANDARD).toContain('Tag-naming clarifier');
+    expect(DECLARATION_STANDARD).toContain('issuecomment-4910642939'); // verified live before embedding
+    expect(DECLARATION_STANDARD).toContain('declares the gap only in OUR vocabulary');
+    expect(DECLARATION_STANDARD).toContain("only if the novice's own word appears");
+  });
+
   it('the JUDGE prompt carries the standard verbatim — one source, two prompts (no drift possible)', () => {
     const prompt = buildJudgePrompt({ brief: BRIEF_POOL[0], transcript });
     expect(prompt).toContain(DECLARATION_STANDARD);

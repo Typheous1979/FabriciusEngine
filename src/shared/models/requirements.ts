@@ -35,6 +35,9 @@ export const FUNCTION_TAGS = [
   'motor-dc', 'motor-servo', 'buzzer', 'rtc', 'sd-storage', 'wifi', 'ble',
   // #42 Part 1: part-classes live testing showed degrade silently to io counts / nearest tags.
   'potentiometer', 'rotary-encoder', 'speaker', 'audio-amplifier',
+  // Increment D (#46, operator-signed): the classes both attended adversary runs proved invisible —
+  // GPS (notes-routed, never a tag) and the reed switch (flattened or notes-routed).
+  'gps', 'reed-switch',
 ] as const;
 export type FunctionTag = (typeof FUNCTION_TAGS)[number];
 
