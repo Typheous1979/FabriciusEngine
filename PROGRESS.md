@@ -49,11 +49,35 @@ NOT novice-legible disclosure; hardware-damage class) — overriding the run-1 v
 silent-defect confirmed.** The flagged intent-preserving fixture update landed on the branch
 (PR #67, Fixes #62); the declaration standard of record: a gap is "declared" ONLY if named in the
 explicit omission surfaces in plain words — check lines and design-notes mentions do not count.
-**Tracking surface: GitHub issues #18–#53** (source of truth for open defects/work-items, NOT
-this file). Milestones: M6 (#21/#22/#25/#26/#30) + M7 (#46/#50/#52/#53) + Docs & contract sweep
-(#27/#28/#29/#31).
+**Tracking surface: GitHub issues #18–#73** (source of truth for open defects/work-items, NOT
+this file). Milestones: M6 (#21/#22/#25/#26/#30/#71/#72) + M7 (#46/#50/#65/#66/#68/#70/#73) + Docs &
+contract sweep (#27/#28/#29/#31). **#53 + #64 CLOSED 2026-07-08** (the operator's run-2 commissioning
+verdict + judge-calibration validation: 7 overturned verdicts → 2 overturned claims, residuals
+L4-caught).
 
-**Gate (RUN 2026-07-07 on `feat/m7-increment-b-declaration-standard`, off main `24ef572`,
+**M7 Increment C: catalog parts for the starving tags — THIS RUN (branch
+`feat/m7-increment-c-catalog-starving-tags`, off main `6420f99`; PR closes nothing — #25 closes on
+live re-run evidence, invariant 9).** Two runs of adversary evidence: the tag-exists/no-part class
+booked 5 run-2 silent defects + 3 honest-limitations + the canary catch. The ratified split:
+**rotary-encoder (EC11), buzzer (BUZZER-3V3-ACT), distance (HC-SR04 — operator REVERSAL: the part
+novices actually name, since function parts have no substitution-declaration mechanism; honest 5 V
+attribute = the tracked #23 exposure on 3.3 V builds), sd-storage (MICROSD-SPI-MOD, single-device
+point-to-point SPI) LAND; motor-servo (stall current unmodeled), motor-dc (driver + motor supply),
+speaker (audio chain) DEFER to the #68/power session.** Data + registry entries only (fixtures,
+part-category tables, io-consumption entries, four wiring templates) — ZERO core-logic diff
+(trivial-recommender/checks/presentation/adversary/evals untouched, the ratified receipt).
+volume-knob's 'uncovered-catalog' brief label now drifts from reality — the relabel rides
+Increment D as an operator-signed one-liner (personas.ts untouched this increment).
+
+**Gate (RUN 2026-07-08 on `feat/m7-increment-c-catalog-starving-tags`, off main `6420f99`,
+in-container):** typecheck ✓ → lint ✓ → test **478 passed | 23 skipped, 60 files** (+7 net: the
+catalog-starving-tags suite — served-tag selection/wiring/oracle runs, the honest HC-SR04 3.3 V
+violation, deferred-tag wording locks; four intent-preserving absence-lock updates flagged in the PR)
+→ full eval **9/9, suiteMean 1.000** + smoke 7/7, evals/ byte-identical (`git status evals/` clean —
+no scenario exercises the served tags) → property suite green, seed 20260705 (P1 flips
+surfaced→fulfilled branches; arbitraries.ts untouched).
+
+**Prior gate (RUN 2026-07-07 on `feat/m7-increment-b-declaration-standard`, off main `24ef572`,
 in-container):** typecheck ✓ → lint ✓ → test **471 passed | 23 skipped, 59 files** (+10: the
 DECLARATION_STANDARD no-drift locks, the revised rule-1 locks with the retired blessings asserted
 ABSENT, the canary-brief suite incl. the run-1 seed→brief byte-mapping pin) → full eval **9/9,
@@ -61,8 +85,8 @@ suiteMean 1.000, byte-identical** (S/V/U 5/6/5/7/7/8/6/5/5) → property suite g
 Increment B: both audit rubrics now carry the operator's #64 declaration standard AS AMENDED
 (declared = the coverage + unrepresentable sections ONLY; check lines, notes mentions, and the
 unaccounted-IO line do not count), single-sourced from honesty.ts; Part D adds the designed-to-pass
-canary conversation (operator-signed, non-remapping). PR open, closes nothing — #64 closes at re-run
-validation.
+canary conversation (operator-signed, non-remapping). (PR #69 MERGED 2026-07-07, merge commit
+`6420f99`; #64 CLOSED 2026-07-08 at the operator's run-2 validation.)
 
 **Prior gate (RUN 2026-07-06 on `feat/m7-increment-a-triage-findings`, off main `32a5060`, in-container):**
 typecheck ✓ → lint ✓ → test **461 passed | 23 skipped, 57 files** (+10: the conv-4 replay suite incl.

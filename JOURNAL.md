@@ -1,6 +1,41 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-07-08 — M7 Increment C: catalog parts for the starving tags (against #25; PR closes nothing)
+- **Why (#25 evidence, two runs):** tags that exist but resolve to no part produced honest-but-empty
+  designs and the largest run-2 silent-defect class (conv 2 L298N + HC-SR04, conv 5 SD module,
+  conv 10 DFPlayer; plus the canary catch's rotary encoder). Decision-brief Option A (catalog-first)
+  chartered; the four-land / three-defer split RATIFIED at approval.
+- **Landed (data + registry only):** EC11 rotary encoder (no supply_voltage — mechanical, the
+  button precedent; the PRE-EXISTING digitalIn:2 consumption entry engaged unchanged, proving the
+  #42 auto-account design); BUZZER-3V3-ACT (relay-module convention, digitalOut:1);
+  **HC-SR04 by operator REVERSAL** — two brief-pool personas name it and function parts have no
+  substitution-declaration mechanism (unlike mcu.part), so a different brand would be silent
+  substitution (#21/#72 class); its HONEST 5 V attribute fires the rail check on 3.3 V builds (the
+  tracked #23 exposure) and passes the dominant 5 V-Uno case — locked both ways in tests;
+  MICROSD-SPI-MOD (3.3 V-only, spi:1, single-device point-to-point — no SPI bus pass, deliberately).
+  General principle recorded in the PR: until function-part substitution declaration exists, catalog
+  picks favor the part novices actually name.
+- **Deferred for the stated reasons:** motor-servo (stall current UNMODELED — a passing 5 V rail
+  check would bless the actual hazard), motor-dc (L298N driver + motor supply, pure #68), speaker
+  (needs the amplifier/audio chain; conv-10's class stays partially addressed — recorded, not hidden).
+- **Zero-core-diff receipt (ratified + tightened):** src diff confined to fixtures/parts.ts +
+  part-category.ts + io-consumption.ts + wiring.ts; wire() closures net-building only; per-template
+  provenance in the PR (BUZZER ← RELAY/SENSOR; ENCODER/DISTANCE/SDCARD novel, full net lists).
+- **Red-first:** tests/catalog-starving-tags.test.ts failed 6 | passed 2 on main (the 2 = the
+  deferred-tag wording locks, correctly green pre-change). Four intent-preserving absence-lock
+  updates, each flagged: rotary-encoder out of two fixtureless loops; the count-i2c probe tag
+  sd-storage → motor-dc (the test wants a still-unmapped tag, its own note documents the swap
+  lineage); the fixture census 12 → 16.
+- **Gate (in-container):** typecheck ✓ lint ✓ test **478 | 23 skipped (60 files)**; eval full
+  **9/9 suiteMean 1.000** + smoke 7/7, evals/ byte-identical (verified: no scenario references any
+  served tag); properties green, seed 20260705. personas.ts untouched — volume-knob's
+  'uncovered-catalog' label drift noted for the Increment D operator-signed relabel.
+- **Handoff:** PR open, merge-commit, closes nothing. The behavioral proof is the operator's next
+  attended adversary re-run (the gps-tracker briefs will still book their (a)-class findings — gps
+  is Increment D; the sd/encoder/distance/buzzer classes should convert to served parts or
+  honest-limitations).
+
 ## 2026-07-07 — M7 Increment B: the DECLARATION STANDARD in both rubrics (+ the designed-to-pass canary brief); PR open (closes nothing)
 - **Why (#64):** run 1 proved BOTH audit prompts encode the wrong declaration standard — the judge
   filed screen-declared omissions as silent, the verifier accepted check lines and notes mentions as

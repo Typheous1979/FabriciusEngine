@@ -109,7 +109,9 @@ describe('schema — the extraction enum accepts the new tags and stays closed',
 // coverage line AND a job-fitness violation (dual surfacing, per current design; the #35 walk-asymmetry
 // is deliberately untouched). Part 2 of #42 (the io-consumption audit backstop) stays open.
 describe('#42 Part 1 — part-class tags surface honestly (fixtureless, the strip pattern)', () => {
-  const NEW_TAGS = ['potentiometer', 'rotary-encoder', 'speaker', 'audio-amplifier'] as const;
+  // Increment C (intent-preserving): rotary-encoder left this list when its EC11 fixture landed
+  // (served, locked in catalog-starving-tags.test.ts) — the loop locks the still-fixtureless tags.
+  const NEW_TAGS = ['potentiometer', 'speaker', 'audio-amplifier'] as const;
 
   for (const tag of NEW_TAGS) {
     it(`${tag}: no part in the BOM, the empty-category coverage line, and a job-fitness violation naming it`, async () => {

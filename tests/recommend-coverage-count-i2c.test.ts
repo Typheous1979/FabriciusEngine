@@ -17,23 +17,25 @@ const recommender = new TrivialRecommender();
 const provider = new FixtureComponentSearchProvider();
 
 describe('#1 coverage — unmatched function/MCU surfaces honestly, never silently dropped/substituted', () => {
-  // NOTE (#21 vocab, then #30 MCU): the probe families/tags here must be ones that STILL do not resolve,
-  // so the honest no-resolution coverage path is what's exercised. 'rtc' → 'sd-storage' (#21 served rtc);
-  // the MCU family 'rp2040' → 'stm32' (#30 makes rp2040 resolve; stm32 has no fixture/query). INTENT
-  // unchanged: an unmapped function tag AND an unresolvable MCU family each surface as an honest coverage
-  // line — the same select() branches, exercised by a still-unmapped tag and a still-unresolvable family.
-  it('surfaces a non-resolvable MCU family (stm32) and an uncovered function (sd-storage), while a covered one is represented', async () => {
+  // NOTE (#21 vocab, then #30 MCU, then Increment C): the probe families/tags here must be ones that
+  // STILL do not resolve, so the honest no-resolution coverage path is what's exercised. 'rtc' →
+  // 'sd-storage' (#21 served rtc) → 'motor-dc' (Increment C served sd-storage; motor-dc is deferred to
+  // the #68 session); the MCU family 'rp2040' → 'stm32' (#30 makes rp2040 resolve; stm32 has no
+  // fixture/query). INTENT unchanged: an unmapped function tag AND an unresolvable MCU family each
+  // surface as an honest coverage line — the same select() branches, exercised by a still-unmapped tag
+  // and a still-unresolvable family.
+  it('surfaces a non-resolvable MCU family (stm32) and an uncovered function (motor-dc), while a covered one is represented', async () => {
     const req = applyRequirementsDefaults({
       projectType: 'actuator-control',
       mcu: { family: 'stm32' }, // no MCU_QUERIES entry + no fixture → no MCU part
-      functions: ['sd-storage', 'relay'], // sd-storage maps to nothing; relay maps + is templated
+      functions: ['motor-dc', 'relay'], // motor-dc maps to nothing; relay maps + is templated
       io: { ...DEFAULT_IO, digitalOut: 1 },
     });
     const result = await recommender.recommend(req, provider);
 
     // both omissions surfaced, nothing silently dropped
     expect([...result.coverage.map((c) => c.request)].sort()).toEqual(
-      ['microcontroller family stm32', 'sd-storage (function)'].sort(),
+      ['microcontroller family stm32', 'motor-dc (function)'].sort(),
     );
     // the covered function IS represented (and therefore NOT in coverage)
     expect(result.bom.lines.some((l) => l.mpn === 'RELAY-1CH-3V3-MOD')).toBe(true);

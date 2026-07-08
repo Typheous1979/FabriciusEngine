@@ -102,7 +102,9 @@ describe('pins — peripheral selection and honest degradation do not depend on 
   });
 
   it('every partless-category tag + family none: recommend() RESOLVES; each tag gets its honest coverage line; the BOM stays empty', async () => {
-    const tags = ['potentiometer', 'rotary-encoder', 'speaker', 'audio-amplifier', 'addressable-led-strip'] as const;
+    // Increment C (intent-preserving): rotary-encoder left this list when its EC11 fixture landed —
+    // the loop locks the still-fixtureless categories.
+    const tags = ['potentiometer', 'speaker', 'audio-amplifier', 'addressable-led-strip'] as const;
     const req = applyRequirementsDefaults({ mcu: { family: 'none' }, functions: [...tags] });
     const result = await recommender.recommend(req, provider); // a rejection here would fail the test
 

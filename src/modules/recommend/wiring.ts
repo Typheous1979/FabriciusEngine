@@ -314,6 +314,141 @@ const RTC: WiringTemplate = {
   },
 };
 
+// ---- Increment C templates (#25 evidence) — the served formerly-starving categories ----------------
+
+/**
+ * Active buzzer MODULE (Increment C): mirrored from RELAY/SENSOR — VCC/GND to the rails, the
+ * logic-level IN to a fresh GPIO. Module convention (driver folded in), matching the relay's safety
+ * rationale: a bare magnetic buzzer coil off a GPIO would over-draw it.
+ */
+const BUZZER: WiringTemplate = {
+  kind: 'buzzer',
+  refPrefix: 'BZ', // BZ = buzzer refdes
+  role: () => 'buzzer module',
+  pins: (): Pin[] => [powerPin(), groundPin(), { id: 'IN', name: 'IN', role: 'signal' }],
+  wire(main, _support, ctx) {
+    ctx.vcc.push({ component: main.ref, pin: 'VCC' });
+    ctx.gnd.push({ component: main.ref, pin: 'GND' });
+    const gpio = ctx.allocGpio();
+    if (gpio && ctx.mcuRef) {
+      ctx.nets.push({
+        name: `${main.ref}_IN`,
+        connections: [
+          { component: ctx.mcuRef, pin: gpio },
+          { component: main.ref, pin: 'IN' },
+        ],
+      });
+    }
+  },
+};
+
+/**
+ * Rotary encoder (Increment C) — NOVEL net shape: a bare EC11 quadrature encoder. Common (C) to GND;
+ * A and B each on their own fresh-GPIO net (`{ref}_A`, `{ref}_B`) — matches the pre-existing
+ * CATEGORY_IO_CONSUMPTION entry (digitalIn: 2). No pull-ups modeled: quadrature inputs conventionally
+ * use the MCU's internal pulls, and unlike the pushbutton there is no #17-class floating-input rule
+ * over encoder pins to satisfy — a documented simplification, mirroring the BUTTON's degraded branch.
+ * An integrated push-switch is deliberately NOT modeled (a separate `button` request; see
+ * io-consumption.ts).
+ */
+const ENCODER: WiringTemplate = {
+  kind: 'encoder',
+  refPrefix: 'SW', // switch-family refdes (electromechanical, like the pushbutton)
+  role: () => 'rotary encoder',
+  pins: (): Pin[] => [
+    { id: 'A', name: 'A', role: 'signal' },
+    { id: 'B', name: 'B', role: 'signal' },
+    { id: 'C', name: 'common', role: 'passive' },
+  ],
+  wire(main, _support, ctx) {
+    ctx.gnd.push({ component: main.ref, pin: 'C' });
+    for (const pin of ['A', 'B'] as const) {
+      const gpio = ctx.allocGpio();
+      if (gpio && ctx.mcuRef) {
+        ctx.nets.push({
+          name: `${main.ref}_${pin}`,
+          connections: [
+            { component: ctx.mcuRef, pin: gpio },
+            { component: main.ref, pin: pin },
+          ],
+        });
+      }
+    }
+  },
+};
+
+/**
+ * HC-SR04 distance sensor (Increment C) — NOVEL net shape: VCC/GND to the rails; TRIG (an MCU output)
+ * and ECHO (an MCU input) each on their own fresh-GPIO net (`{ref}_TRIG`, `{ref}_ECHO`) — matches
+ * CATEGORY_IO_CONSUMPTION (digitalOut: 1 + digitalIn: 1). The part's honest 5 V supply_voltage makes
+ * constraint-supply-rail fire on 3.3 V builds (#23); the ECHO-pin level constraint on 3.3 V MCUs is
+ * documented on the fixture — no v1 check models per-pin logic levels.
+ */
+const DISTANCE: WiringTemplate = {
+  kind: 'distance',
+  refPrefix: 'U',
+  role: () => 'distance sensor',
+  pins: (): Pin[] => [
+    powerPin(),
+    groundPin(),
+    { id: 'TRIG', name: 'TRIG', role: 'signal' },
+    { id: 'ECHO', name: 'ECHO', role: 'signal' },
+  ],
+  wire(main, _support, ctx) {
+    ctx.vcc.push({ component: main.ref, pin: 'VCC' });
+    ctx.gnd.push({ component: main.ref, pin: 'GND' });
+    for (const pin of ['TRIG', 'ECHO'] as const) {
+      const gpio = ctx.allocGpio();
+      if (gpio && ctx.mcuRef) {
+        ctx.nets.push({
+          name: `${main.ref}_${pin}`,
+          connections: [
+            { component: ctx.mcuRef, pin: gpio },
+            { component: main.ref, pin: pin },
+          ],
+        });
+      }
+    }
+  },
+};
+
+/**
+ * microSD SPI module (Increment C) — NOVEL net shape: VCC/GND to the rails; CS/MOSI/MISO/SCK each on
+ * their own fresh-GPIO point-to-point net (`{ref}_CS` …) — matches CATEGORY_IO_CONSUMPTION (spi: 1).
+ * SINGLE-DEVICE SCOPE by design: there is no SPI bus-sharing pass (the I²C pass has no SPI sibling),
+ * so a second SPI device would get its own four nets rather than a shared bus — acceptable for
+ * point-to-point, deliberately not a bus model.
+ */
+const SDCARD: WiringTemplate = {
+  kind: 'sdcard',
+  refPrefix: 'U',
+  role: () => 'SD card module',
+  pins: (): Pin[] => [
+    powerPin(),
+    groundPin(),
+    { id: 'CS', name: 'CS', role: 'signal' },
+    { id: 'MOSI', name: 'MOSI', role: 'signal' },
+    { id: 'MISO', name: 'MISO', role: 'signal' },
+    { id: 'SCK', name: 'SCK', role: 'signal' },
+  ],
+  wire(main, _support, ctx) {
+    ctx.vcc.push({ component: main.ref, pin: 'VCC' });
+    ctx.gnd.push({ component: main.ref, pin: 'GND' });
+    for (const pin of ['CS', 'MOSI', 'MISO', 'SCK'] as const) {
+      const gpio = ctx.allocGpio();
+      if (gpio && ctx.mcuRef) {
+        ctx.nets.push({
+          name: `${main.ref}_${pin}`,
+          connections: [
+            { component: ctx.mcuRef, pin: gpio },
+            { component: main.ref, pin: pin },
+          ],
+        });
+      }
+    }
+  },
+};
+
 /**
  * The peripheral wiring registry: a resolved PartCategory -> its template. The three sensor categories
  * share the SENSOR template (many-to-one). MCU (infrastructure) and resistor (support) are NOT
@@ -329,7 +464,13 @@ export const WIRING_REGISTRY: Partial<Record<PartCategory, WiringTemplate>> = {
   'oled-display': OLED,
   'lcd-display': LCD,
   'rtc-module': RTC,
+  // Increment C (#25 evidence): the served formerly-starving categories.
+  'rotary-encoder': ENCODER,
+  buzzer: BUZZER,
+  'distance-sensor': DISTANCE,
+  'sd-card-module': SDCARD,
   // 'addressable-led-strip' has NO template on purpose: its category is deliberately part-less until the
   // multi-rail power model lands (#22), so select() resolves the tag to an honest coverage omission —
-  // never a wired substitute (#21).
+  // never a wired substitute (#21). 'speaker' and 'audio-amplifier' likewise stay templateless (the
+  // audio-chain session, per the Increment C ratified split).
 };

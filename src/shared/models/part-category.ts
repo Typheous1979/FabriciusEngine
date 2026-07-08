@@ -28,11 +28,16 @@ export const PART_CATEGORIES = [
   'relay',
   'pushbutton',
   // #42 Part 1: deliberately FIXTURELESS part-class categories (the strip pattern) — see the
-  // FUNCTION_ALLOWED_CATEGORIES entries below for why.
+  // FUNCTION_ALLOWED_CATEGORIES entries below for why. (rotary-encoder gained its fixture in
+  // Increment C and moved to the served block below.)
   'potentiometer',
-  'rotary-encoder',
   'speaker',
   'audio-amplifier',
+  // Increment C (#25 evidence): categories SERVED by fixtures — formerly starving tags.
+  'rotary-encoder',
+  'buzzer',
+  'distance-sensor',
+  'sd-card-module',
 ] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
 
@@ -50,12 +55,18 @@ export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
   'Character LCD Displays': 'lcd-display',
   'RTC Modules': 'rtc-module',
   Microcontrollers: 'mcu', // non-RF MCU boards (Arduino Uno/ATmega328, RP2040/Pico); ESP32 stays 'RF Microcontrollers' (#30)
+  // Increment C (#25 evidence): the served formerly-starving categories.
+  'Rotary Encoders': 'rotary-encoder',
+  Buzzers: 'buzzer',
+  'Distance Sensors': 'distance-sensor',
+  'SD Card Modules': 'sd-card-module',
 };
 
 // Many-to-many: function tag -> the categories that satisfy it. Omitted tags: MCU-intrinsic ones live in
 // MCU_INTRINSIC_TAGS below (satisfied by the MCU, family-aware); everything else unmapped is a job-fitness
-// VIOLATION since #35 (not-yet-in-catalog: soil-moisture, motion-pir, distance, light, motor-*, buzzer,
-// sd-storage — add entries here when their fixtures + categories land).
+// VIOLATION since #35 (not-yet-in-catalog: soil-moisture, motion-pir, light, motor-* — add entries here
+// when their fixtures + categories land; motor-dc/motor-servo are DEFERRED to the #68 power/driver
+// session by the Increment C ratified split).
 // ARRAY ORDER = SELECTION PREFERENCE: catalog-driven selection (firstInCategory) tries a tag's categories
 // in order and takes the first catalog hit, so list the preferred category first (ADR-0014; JOURNAL 2026-06-22).
 export const FUNCTION_ALLOWED_CATEGORIES: Partial<Record<FunctionTag, PartCategory[]>> = {
@@ -77,11 +88,16 @@ export const FUNCTION_ALLOWED_CATEGORIES: Partial<Record<FunctionTag, PartCatego
   // speaker -> buzzer, PAM8302 amp -> nothing). Mapped but deliberately FIXTURELESS like the strip above:
   // a request resolves to the honest "no part available in its category" coverage line PLUS a job-fitness
   // violation (dual surfacing) — never a substitute, never only a number. Real parts/templates come later
-  // (pots/encoders need pin modeling the netlist lacks; speaker/amp are #22-gated power consumers).
+  // (pots need pin modeling the netlist lacks; speaker/amp are #22-gated power consumers).
   potentiometer: ['potentiometer'],
-  'rotary-encoder': ['rotary-encoder'],
   speaker: ['speaker'],
   'audio-amplifier': ['audio-amplifier'],
+  // Increment C (#25 evidence): formerly starving tags, now SERVED by fixture parts + templates.
+  // rotary-encoder was #42-fixtureless above until its EC11 fixture landed here.
+  'rotary-encoder': ['rotary-encoder'],
+  buzzer: ['buzzer'],
+  distance: ['distance-sensor'],
+  'sd-storage': ['sd-card-module'],
 };
 
 /** Controlled category for a Part via exact lookup, or undefined if its category is unmapped. */
