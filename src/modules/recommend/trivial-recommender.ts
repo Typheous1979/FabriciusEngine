@@ -29,8 +29,10 @@ import {
   type PartCategory,
 } from '../../shared/models/part-category';
 import { MCU_QUERIES } from '../../shared/models/mcu-queries';
+import { numericAttr } from '../../checks/attr/attribute-access';
+import { candidateRails, assessPowerCompat } from '../../checks/power-compat';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
-import type { Recommender, RecommendationResult, UnmetRequest } from './recommender';
+import type { Recommender, RecommendationResult, UnmetRequest, WithheldPowerConnection } from './recommender';
 import { validateArtifact } from './validate';
 import { WIRING_REGISTRY, MCU_PINS, RESISTOR_PINS, type WireContext } from './wiring';
 
@@ -370,7 +372,10 @@ function toComponent(s: Selected): NetlistComponent {
 }
 
 /** Step 3 — serialize the decision into the typed BOM + Netlist schemas. */
-function serialize(sel: Selection): Omit<RecommendationResult, 'claims' | 'coverage' | 'unaccountedIo'> {
+function serialize(
+  req: Requirements,
+  sel: Selection,
+): Omit<RecommendationResult, 'claims' | 'coverage' | 'unaccountedIo'> {
   const all = flatten(sel);
 
   // BOM: aggregate quantity by (mpn, provider); a resistor shared across LEDs sums up.
@@ -483,6 +488,36 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims' | 'cover
     });
   }
 
+  // Fail-closed power safety (#22): a peripheral MAIN whose declared voltage domain is incompatible with
+  // the rail(s) — or whose voltage is unknown — must NOT tie its power pin directly to the rail. Remove the
+  // tie the template added and record a structured withheld connection; the pin then floats by design and
+  // netlist-graph is told to skip it (validate.ts passes these on). The DECISION is single-sourced in
+  // assessPowerCompat — net emission and the supply-rail check share it (binding condition 8). satisfied
+  // emits; violated and unknown withhold (unknown is not permission to guess — binding condition 2).
+  const rails = candidateRails(req.supply);
+  const railLabel = rails.length > 0 ? `${rails.join('/')}V rail (declared)` : 'declared rail';
+  const withheldPower: WithheldPowerConnection[] = [];
+  for (const p of sel.peripherals) {
+    const at = vcc.findIndex((c) => c.component === p.main.ref && c.pin === 'VCC');
+    if (at === -1) continue; // this peripheral wired no direct power pin (e.g. a passive switch)
+    const a = assessPowerCompat(numericAttr(p.main.part, 'supply_voltage'), rails);
+    if (a.status === 'satisfied') continue; // compatible — emit the tie as the template wired it
+    vcc.splice(at, 1); // fail closed: do NOT emit the incompatible direct power connection
+    withheldPower.push({
+      source: railLabel,
+      sourceVoltage: rails,
+      destComponent: p.main.ref,
+      destPin: 'VCC',
+      destAcceptedVoltage: a.partVoltage,
+      status: a.status === 'violated' ? 'violated' : 'unknown',
+      reason:
+        a.status === 'violated'
+          ? `${p.main.part.mpn} accepts ${a.partVoltage}V but the rail is ${rails.join('/')}V — a compatible rail or a conversion path is required`
+          : `voltage compatibility could not be determined because the required voltage data is unavailable (no supply voltage on record for ${p.main.part.mpn})`,
+      resolutionKind: a.status === 'violated' ? 'compatible-rail-required' : 'voltage-data-required',
+    });
+  }
+
   if (vcc.length > 0) {
     nets.unshift({ name: 'VCC', connections: vcc });
   }
@@ -490,16 +525,21 @@ function serialize(sel: Selection): Omit<RecommendationResult, 'claims' | 'cover
     nets.push({ name: 'GND', connections: gnd });
   }
 
-  return { bom, netlist: { components, nets } };
+  return { bom, netlist: { components, nets }, withheldPower };
 }
 
 export class TrivialRecommender implements Recommender {
   async recommend(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationResult> {
-    const { bom, netlist, claims, coverage, unaccountedIo } = await this.plan(req, provider);
+    const { bom, netlist, claims, coverage, unaccountedIo, withheldPower } = await this.plan(req, provider);
+    let base: RecommendationResult = { bom, netlist, claims, coverage, unaccountedIo };
+    // #22: OMIT withheldPower when empty so an artifact with no withheld tie serializes byte-identically
+    // to the pre-#22 output (minimizes serialized-artifact drift).
+    if (withheldPower && withheldPower.length > 0) {
+      base = { ...base, withheldPower };
+    }
     // #56: the notes passthrough — verbatim, no interpretation. Notes are the extraction's designated
     // honest record for unrepresentable parts; copying them onto the result lets every renderer (text
     // and React alike) show them. Absent/empty notes add no field (renders stay byte-identical).
-    const base: RecommendationResult = { bom, netlist, claims, coverage, unaccountedIo };
     return req.notes ? { ...base, designNotes: req.notes } : base;
   }
 
@@ -507,8 +547,18 @@ export class TrivialRecommender implements Recommender {
   async plan(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationPlan> {
     const sel = await select(req, provider);
     const rationale = reason(req, sel);
-    const { bom, netlist } = serialize(sel);
-    const claims = await validateArtifact(req, bom, netlist, provider);
-    return { bom, netlist, claims, coverage: sel.coverage, unaccountedIo: sel.unaccountedIo, rationale };
+    const { bom, netlist, withheldPower } = serialize(req, sel);
+    // #22: the withheld pins let netlist-graph skip an intentionally-unpowered pin (validate.ts).
+    const withheldPins = (withheldPower ?? []).map((w) => ({ component: w.destComponent, pin: w.destPin }));
+    const claims = await validateArtifact(req, bom, netlist, provider, withheldPins);
+    return {
+      bom,
+      netlist,
+      claims,
+      coverage: sel.coverage,
+      unaccountedIo: sel.unaccountedIo,
+      rationale,
+      withheldPower,
+    };
   }
 }

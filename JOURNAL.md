@@ -1,6 +1,50 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — M7 Power-safety increment 1: power connections fail closed (against #22; PR closes nothing)
+- **Why (#22 — ELEVATED, safety/hardware-damage):** run-3 (and run-2) proved a 3.3 V module wired
+  directly to a declared 5 V rail is emitted as-drawn — the supply-rail check flags "not met" but the
+  dangerous tie still ships (NEO-6M, MICROSD-SPI-MOD, DS3231-MOD, all 3.3 V, on 5 V-Uno builds). This
+  increment makes proven-incompatible power ties FAIL CLOSED. It does NOT touch #22's extraction-flatten
+  face or #68's power-hardware representability — narrowly scoped, per the consultant's direction.
+- **Three-valued, never boolean (ADR-0013):** the shared `assessPowerCompat` (src/checks/power-compat.ts)
+  returns satisfied | violated | unknown with structured evidence (rail volts, accepted part volts,
+  status, reason). satisfied emits the tie; violated AND unknown withhold it — unknown is NOT permission
+  to guess.
+- **Single-sourced (binding condition 8):** net emission (serialize) and the supply-rail check both call
+  `assessPowerCompat` + `candidateRails`; neither re-implements voltage tolerance. `constraint.ts` keeps
+  its own byte-identical detail wording — eval S/V/U unchanged.
+- **Structured record + optional field:** `WithheldPowerConnection` { source, sourceVoltage,
+  destComponent, destPin, destAcceptedVoltage?, status: violated|unknown, reason, resolutionKind:
+  compatible-rail-required | voltage-data-required } on `RecommendationResult.withheldPower?` — OMITTED
+  when empty (byte-identical pre-#22 serialization). No `level-conversion` (signal-level is out of scope).
+- **Rendering:** a distinct novice-visible "Power connections not generated" section (honesty.ts
+  POWER_WITHHELD_HEADING + render-text.ts) — violated names component + mismatch + need for a compatible
+  rail/conversion path; unknown says compatibility could not be determined because the required voltage
+  data is unavailable. Never "safe"/"validated"/"electrically correct"; the standing unverified disclaimer
+  is preserved.
+- **Structural reconciliation (binding condition 6):** floating power/GND pins are NOT globally exempted.
+  `netlist-graph` suppresses the floating-power-pin finding ONLY when the exact (component, pin) is in
+  `ctx.withheldPowerPins` (threaded via validate.ts → makeCheckContext). Proven: an UNRELATED floating
+  power pin still reports a violation. structural.ts edited without disturbing its NUL-delimiter lines
+  (verified 0 raw NUL bytes; git treats it as text).
+- **Conservation (P1):** a withheld part stays in the BOM and is surfaced — never silently dropped.
+- **Red-first:** tests/power-connections-fail-closed.test.ts (NEO-6M / MICROSD-SPI-MOD / DS3231-MOD
+  violated; a no-supply_voltage powered part → unknown; compatible 3.3 V-on-3.3 V still connects;
+  suppression-of-exact-pin + unrelated-pin-still-fails; withheld-still-in-BOM; render names each withheld
+  connection) + tests/power-compat.test.ts. Pre-fix: 6 behavioral failures + the predicate module absent;
+  post-fix all green.
+- **Gate (in-container):** typecheck ✓ lint ✓ test **498 | 23 skipped (63 files)**; eval full **9/9
+  suiteMean 1.000** (satisfied 5/6/5/7/7/8/6/5/5, violated 0, unknown 0) + smoke **7/7**; properties
+  **4/4** seed 20260705; `git status evals/` + PROPERTIES.md clean.
+- **P4 (draft only):** scratchpad/p4-power-connection-safety.md carries the proposed "Power connection
+  safety" statement verbatim. NOT placed in PROPERTIES.md — property statements are operator-authored;
+  the executing Layer-1 test waits on Justin's ratification. This increment ships its guarantee as
+  deterministic unit tests.
+- **Handoff:** PR open, merge-commit, closes nothing. #22 requires a post-merge attended run to
+  validate the fail-closed behavior before closure; #68 (power hardware unrepresentable) is untouched.
+  No operator approval, live validation, or closure is claimed here.
+
 ## 2026-07-08 — M7 Increment D: the gps tag with a part behind it + the reed-switch rider (against #46; PR closes nothing)
 - **Why (#46 + #65, two runs):** gps was invisible END TO END — no tag, extraction explicitly
   instructed to route GPS to notes, 3 run-2 silent defects (convs 1/5/9), zero ledger rows across

@@ -19,6 +19,7 @@ import {
   UNREPRESENTABLE_HEADING,
   UNREPRESENTABLE_SUFFIX,
   DESIGN_NOTES_LABEL,
+  POWER_WITHHELD_HEADING,
 } from './honesty';
 
 const INDENT = '  ';
@@ -98,6 +99,21 @@ export function renderArtifactText(result: RecommendationResult): string {
           ? '(no pins)'
           : net.connections.map((c) => `${c.component}.${c.pin}`).join(' — ');
       lines.push(`${INDENT}${net.name}: ${pins}`);
+    }
+  }
+
+  // 3b. Power connections not generated (#22, fail-closed power safety) — power ties the recommender
+  //     WITHHELD because the endpoints' voltage domains are proven incompatible (violated) or the
+  //     deciding voltage data is absent (unknown). A distinct novice-visible section that names the
+  //     component, the mismatch, and what would resolve it (via the per-line reason) — never
+  //     "safe"/"validated"/"electrically correct". Conservation (P1): a withheld tie is surfaced here,
+  //     never silently dropped. Shown only when non-empty (field omitted otherwise).
+  const withheldPower = result.withheldPower ?? [];
+  if (withheldPower.length > 0) {
+    lines.push('');
+    lines.push(POWER_WITHHELD_HEADING);
+    for (const w of withheldPower) {
+      lines.push(`${INDENT}- ${w.destComponent}.${w.destPin}: ${w.reason}; connection not generated.`);
     }
   }
 

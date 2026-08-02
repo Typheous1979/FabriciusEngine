@@ -91,10 +91,15 @@ export const netlistGraph: Check = (ctx): CheckResult => {
     }
   }
 
+  // Fail-closed power-safety reconciliation (#22): a power pin the recommender deliberately left
+  // unconnected is recorded in ctx.withheldPowerPins; its floating-pin finding is suppressed. Only the
+  // EXACT (component, pin) is exempt — any other floating power/GND pin still fails (binding condition 6).
+  const withheldPins = ctx.withheldPowerPins ?? [];
   for (const c of ctx.netlist.components) {
     for (const p of c.pins) {
       // \u0000 delimiter: a deliberate NUL-byte key separator. Edit ONLY via a tool-generated escape (see NOTES/consulting-log.md) -- typing \u0000 directly is converted to a raw NUL by the harness and silently re-binaries this file.
       if ((p.role === 'power' || p.role === 'GND') && !connected.has(`${c.ref}\u0000${p.id}`)) {
+        if (withheldPins.some((w) => w.component === c.ref && w.pin === p.id)) continue;
         problems.push(`floating ${p.role} pin ${c.ref}.${p.id}`);
       }
     }

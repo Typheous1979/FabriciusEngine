@@ -1,6 +1,28 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**M7 Power-safety increment 1 — power connections FAIL CLOSED (against #22; branch
+`fix/power-connections-fail-closed`, off main `933bd2cd` = PR #77 merge). PR OPEN, closes nothing.**
+The recommender now WITHHELDS a direct power tie whose endpoints' declared voltage domains are
+deterministically incompatible (`violated`) or undecidable (`unknown` — never guessed); `satisfied`
+still emits. A withheld tie is recorded as a structured `WithheldPowerConnection`
+({source, sourceVoltage, destComponent, destPin, destAcceptedVoltage?, status, reason, resolutionKind})
+and surfaced in a distinct novice-visible **"Power connections not generated"** render section (no
+"safe"/"validated"/"electrically correct" wording; the standing unverified-suggestion disclaimer kept).
+The compatibility DECISION is single-sourced in `src/checks/power-compat.ts` (`assessPowerCompat`),
+shared by net emission AND the supply-rail check (neither re-implements tolerance). Structural
+reconciliation: `netlist-graph` suppresses the floating-power-pin finding ONLY for the exact withheld
+(component, pin) — any other floating pin still fails. Conservation (P1) preserved: a withheld part
+stays in the BOM and is surfaced. `withheldPower` is OPTIONAL and OMITTED when empty (byte-identical
+pre-#22 output). Red-first: `tests/power-connections-fail-closed.test.ts` + `tests/power-compat.test.ts`
+(6 behavioral failures + the missing predicate module pre-fix). Gate green in-container: test
+**498 | 23 skipped**, lint ✓, typecheck ✓, eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5,
+all violated=0/unknown=0), smoke **7/7**, properties **4/4** seed 20260705; `git status evals/` +
+PROPERTIES.md clean. **P4 candidate DRAFTED in scratchpad only** (`scratchpad/p4-power-connection-safety.md`)
+— Justin alone ratifies/places property statements. Deferred (NOT this increment): power-chain
+Requirements schema, catalog power hardware, battery/charger/current-budget/simulation, signal-level
+conversion. **#22 needs post-merge attended validation to close; #68 is NOT resolved by this increment.**
+
 **Current state (2026-07-04): ALL chartered milestones CLOSED — M0 → M5** (M3's `{1.0, 1.0}` acceptance
 was re-chartered into M4+M5 and is satisfied). **Last tag: `v0.3.0-m5`** (M5 closure, on `c461693`).
 Post-M5 work is **operator-directed per increment**: the CLI conversation interface (PRs #14–#16,
