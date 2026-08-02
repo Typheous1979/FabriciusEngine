@@ -1,6 +1,42 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — PR #82 integration pass: main (power-chain blocker) merged in + pending-turn UX
+- **Merge:** `0c40c0a` (fix/power-chain-feasibility) merged into `feat/phase1-local-runtime-bridge` —
+  conflicts in PROGRESS/JOURNAL only, union-resolved; zero code conflicts. Nothing was weakened:
+  power-chain review blocking, recommender defence-in-depth, secret isolation, browser-carried state,
+  no-key behavior and offline-demo truthfulness all pass their existing suites unchanged post-merge.
+- **Power-chain × live runtime — inherited, then locked:** the server's `handleExtract` and
+  `handleGenerate` both consume `requirementsReviewModel`, so the blocker's review gating crossed the
+  bridge with no adaptation. New tests/web-power-chain-live.test.tsx drives the EXACT four-AA/Pico
+  scenario through shell → server runtime → real router → real handlers → real extraction validator →
+  real recommender: review explains the unresolved chain and disables generation; a direct
+  POST /api/generate is refused (bad-request naming the power problem); the raw recommender still
+  reports powerChain violated; "battery-feasible" appears nowhere.
+- **Pending-turn UX (local-live only).** The no-key correction's invariant holds: the committed
+  transcript updates ONLY from a runtime-returned state. The optimistic surface is a SEPARATE
+  `pending` entity in the pure reducer — `turn-submitted` (guarded against duplicates while one is in
+  flight), marked failed by `failed`, cleared by `continued`. On success the validated server
+  transcript carries the turn exactly once; on failure the text stays visible with the honest
+  composed error + Retry (fresh clock, same content — asserted non-duplicating); the failed bubble
+  OWNS its error line (the screen-level line is suppressed — the no-key one-statement lesson).
+- **Timer discipline:** "Fabricius is thinking…" is provider-neutral, role=status, announced once and
+  never mutated; elapsed seconds are client-side only, aria-hidden (no per-second live-region spam),
+  never a percent or estimate; prefers-reduced-motion coarsens ticks to 5 s; the interval is cleared
+  on success, failure, navigation and unmount (vi.getTimerCount()===0 asserted).
+- **No-key + demo:** known no-key never creates a pending turn (no request, draft kept in the input);
+  the STALE no-key case now preserves the text as the visible failed bubble (test updated
+  intent-preservingly — stronger: visible + retryable, not just sitting in the input); the offline
+  demo is untouched (no pending surface, clear-on-confirm behavior, pinned).
+- **Red-first:** tests/web-pending-turn.test.tsx captured 13 failures pre-implementation;
+  web-power-chain-live's review-side test passed immediately post-merge (the inheritance proof) and
+  the defence-in-depth test locked the server refusal.
+- **Gate:** `npm ci` ✓ lint ✓ typecheck ✓ test **759 passed | 23 skipped (82 files)** · web:build ✓
+  (289 modules) · eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** ·
+  properties **4/4** seed 20260705 · locked surfaces clean. PR #82 remains OPEN/unmerged; operator
+  live review (keyed multi-turn incl. the four-AA scenario re-run) is the next step — no paid
+  conversation was run.
+
 ## 2026-08-02 — fix/power-chain-feasibility: a declared rail is never its own evidence (consultant-ruled blocker; PR closes nothing)
 - **The live finding (keyed run, PR #82 branch):** Pico + "four AA batteries ≈ 6 V" + declared 6 V and
   3.3 V rails + notes claiming the onboard regulator converts 6→3.3 + a PAM8302 "on the 6 V rail" was

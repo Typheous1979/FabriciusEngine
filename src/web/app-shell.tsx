@@ -97,17 +97,21 @@ export function AppShell({ deps }: AppShellProps) {
   /**
    * Resolves TRUE only when the turn was actually delivered.
    *
-   * The user turn is appended ONLY from the state the runtime returns. The previous optimistic append
-   * put the operator's message in the transcript before anything was sent, so a refused turn left a
-   * message sitting in the record of a conversation that never happened. A refused turn now changes
-   * nothing at all: no transcript entry, no interpretation change, no continuation state, no screen
-   * move — and the caller keeps the text as an unsent draft.
+   * The COMMITTED transcript is appended ONLY from the state the runtime returns — a refused or failed
+   * turn changes no transcript entry, no interpretation, no continuation state, no screen. What the
+   * operator sees immediately is the PENDING turn (local-live only): a separate optimistic surface the
+   * reducer keeps apart from the record, replaced by the validated server transcript on success and
+   * marked failed (text kept, Retry offered) on failure. No-key mode never creates one.
    */
   async function send(content: string): Promise<boolean> {
-    if (noKey) {
+    if (noKey || state.busy || state.pending?.status === 'pending') {
       return false;
     }
-    dispatch({ type: 'busy', value: true });
+    if (live) {
+      dispatch({ type: 'turn-submitted', content, startedAt: Date.now() });
+    } else {
+      dispatch({ type: 'busy', value: true });
+    }
     const carried = continuationOf({ ...state, turns: [...state.turns, { role: 'user', content }] });
     try {
       const { state: next } = await deps.nextAssistantReply(carried);
@@ -116,6 +120,13 @@ export function AppShell({ deps }: AppShellProps) {
     } catch (e) {
       failed(e);
       return false;
+    }
+  }
+
+  /** Retry the failed pending turn: same content, fresh clock, still exactly one committed copy. */
+  function retryPendingTurn() {
+    if (state.pending?.status === 'failed') {
+      void send(state.pending.content);
     }
   }
 
@@ -169,11 +180,27 @@ export function AppShell({ deps }: AppShellProps) {
   //
   // `no-api-key` is deliberately EXCLUDED: it is a standing configuration fact, not an event, and it is
   // already stated twice over — once in full by the banner and once concisely beside the controls it
-  // disables. Repeating it a third time as a failure line was the duplication the operator found.
+  // disables. Repeating it a third time as a failure line was the duplication the operator found. A
+  // FAILED PENDING TURN is likewise excluded on the conversation screen: the failed bubble owns its
+  // error (one statement, one place).
   const failureText =
     state.error === undefined || state.error.code === 'no-api-key'
       ? undefined
       : `${failureHeadline(state.error.code)} ${state.error.message} ${FAILURE_TRANSCRIPT_PRESERVED}`;
+
+  // The pending turn as the screen consumes it — copy composed HERE, never in the screen.
+  const pendingView =
+    state.pending === undefined
+      ? undefined
+      : {
+          content: state.pending.content,
+          status: state.pending.status,
+          startedAt: state.pending.startedAt,
+          errorText:
+            state.pending.error === undefined
+              ? undefined
+              : `${failureHeadline(state.pending.error.code)} ${state.pending.error.message} ${FAILURE_TRANSCRIPT_PRESERVED}`,
+        };
 
   return (
     <div className="fx-shell">
@@ -198,7 +225,7 @@ export function AppShell({ deps }: AppShellProps) {
           <ConversationScreen
             turns={state.turns}
             busy={state.busy}
-            error={failureText}
+            error={state.pending?.status === 'failed' ? undefined : failureText}
             runtimeBanner={runtimeBanner}
             guidedReplies={caps.guidedReplies?.(state.turns) ?? []}
             freeFormSupported={caps.supportsFreeForm}
@@ -206,8 +233,11 @@ export function AppShell({ deps }: AppShellProps) {
             interpretationContradicted={state.interpretation === 'contradicted'}
             controlsDisabled={noKey}
             controlsDisabledReason={noKey ? LIVE_NO_KEY_CONTROL_REASON : undefined}
+            optimistic={live}
+            pending={pendingView}
             headingRef={headingRef}
             onSend={send}
+            onRetry={retryPendingTurn}
             onReview={() => void review()}
           />
         )}

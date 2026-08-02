@@ -58,6 +58,13 @@ export const LIVE_STARTUP_HEADING = 'Local live engine unavailable';
 
 export const RETRY_ACTION = 'Try again';
 
+// ---- pending turns (local-live optimistic UX) -------------------------------------------------------
+
+/** Provider-neutral. Never names a vendor, never implies progress percentage or an estimate. */
+export const PENDING_THINKING_STATUS = 'Fabricius is thinking…';
+
+export const PENDING_RETRY_ACTION = 'Retry';
+
 /**
  * Novice-readable copy for each error code in the shared vocabulary. The screen shows THIS sentence as
  * the headline and the server's authored detail beneath it — never a provider payload, never a stack.

@@ -32,6 +32,23 @@ export interface RuntimeError {
   message: string;
 }
 
+/**
+ * An optimistic PENDING turn (local-live): the operator's submitted message, displayed immediately but
+ * kept STRICTLY APART from the committed transcript — `turns` is server-authoritative and only ever
+ * updates from a runtime-returned continuation state (the no-key correction's invariant). On success
+ * the pending turn vanishes, replaced by the validated server transcript; on failure it stays visible,
+ * marked 'failed' with the honest error, retryable — and the committed transcript and continuation
+ * state have not moved at all.
+ */
+export interface PendingTurn {
+  content: string;
+  status: 'pending' | 'failed';
+  /** ms epoch at submission — supplied by the shell so the reducer stays pure. */
+  startedAt: number;
+  /** The honest failure, present exactly when status is 'failed'. */
+  error?: RuntimeError;
+}
+
 export interface AppState {
   screen: Screen;
   /** The complete transcript — the carried conversation. */
@@ -50,10 +67,13 @@ export interface AppState {
   requirements?: Requirements;
   review?: RequirementsReviewModel;
   design?: DesignPresentationModel;
+  /** The optimistic local-live pending turn. Absent in the demo and whenever nothing is in flight. */
+  pending?: PendingTurn;
 }
 
 export type AppAction =
   | { type: 'user-said'; content: string }
+  | { type: 'turn-submitted'; content: string; startedAt: number }
   | { type: 'busy'; value: boolean }
   | { type: 'failed'; error: RuntimeError; state?: ContinuationState }
   | { type: 'continued'; state: ContinuationState }
@@ -106,19 +126,40 @@ export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case 'user-said':
       return { ...state, turns: [...state.turns, { role: 'user', content: action.content }] };
+    case 'turn-submitted':
+      // PURE duplicate-submission guard: while a turn is in flight, a second submission is refused
+      // outright. A FAILED pending turn IS replaceable — that is the retry path (same content, fresh
+      // clock). The committed transcript is deliberately untouched here.
+      if (state.pending?.status === 'pending' || state.busy) {
+        return state;
+      }
+      return {
+        ...state,
+        pending: { content: action.content, status: 'pending', startedAt: action.startedAt },
+        busy: true,
+        error: undefined,
+      };
     case 'busy':
       // starting new work clears a stale error alongside the busy flag
       return { ...state, busy: action.value, error: action.value ? undefined : state.error };
     case 'failed':
       // NON-DESTRUCTIVE: the transcript and every prior artifact survive. A recoverable failure may
       // carry updated continuation context (the #47/#49 rejected values) — folded in, never a reset.
+      // A pending turn is MARKED failed (text kept, honest error attached, retry possible) — never
+      // silently dropped, and never committed.
       return {
         ...(action.state === undefined ? state : applyContinuation(state, action.state)),
         busy: false,
         error: action.error,
+        pending:
+          state.pending?.status === 'pending'
+            ? { ...state.pending, status: 'failed', error: action.error }
+            : state.pending,
       };
     case 'continued':
-      return { ...applyContinuation(state, action.state), busy: false, error: undefined };
+      // Success: the validated server-returned transcript IS the record — the pending turn's content
+      // arrives inside it exactly once, so the pending surface disappears entirely.
+      return { ...applyContinuation(state, action.state), busy: false, error: undefined, pending: undefined };
     case 'reviewed':
       // a FRESH extraction resolves a prior contradiction: interpretation resets to 'unresolved'
       return {

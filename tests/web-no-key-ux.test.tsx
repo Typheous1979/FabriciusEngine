@@ -164,7 +164,10 @@ describe('stale capabilities: a late no-api-key answer is non-destructive', () =
     return { view, fetchFn, loseKey: () => (hasKey = false) };
   }
 
-  it('keeps the draft, the transcript and the screen, and shows the concise reason', async () => {
+  it('keeps the text, the transcript and the screen, and shows the concise reason', async () => {
+    // Pending-turn era, intent preserved and STRONGER: the submitted text survives as a visible
+    // FAILED pending turn (with the honest error), the committed transcript never gains it, the
+    // screen does not move, and the concise no-key reason disables further attempts.
     const { loseKey } = staleShell();
 
     // one healthy turn first, so there IS a transcript to lose
@@ -178,9 +181,11 @@ describe('stale capabilities: a late no-api-key answer is non-destructive', () =
     fireEvent.click(sendButton());
 
     expect(await screen.findByText(LIVE_NO_KEY_CONTROL_REASON)).toBeTruthy();
-    // the unsent draft survives …
-    expect(input().value).toBe(DRAFT);
-    // … the transcript is unchanged, and the rejected message was never appended …
+    // the submitted text survives, visibly, as a FAILED pending turn — never silently dropped …
+    const bubble = screen.getByTestId('pending-turn');
+    expect(bubble.getAttribute('data-status')).toBe('failed');
+    expect(bubble.textContent).toContain(DRAFT);
+    // … the committed transcript is unchanged, and the rejected message was never appended …
     const after = screen.getByRole('list', { name: /conversation transcript/i });
     expect(within(after).getByText(/a bike tracker/)).toBeTruthy();
     expect(within(after).queryByText(DRAFT)).toBeNull();

@@ -1,6 +1,28 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**Integration pass (THIS RUN): main merged (`0c40c0a` power-chain blocker) + optimistic pending-turn
+UX.** Merge had NO code conflicts (union-resolved PROGRESS/JOURNAL only); the server's generate gate and
+the review screen inherited power-chain blocking through requirementsReviewModel with ZERO adaptation —
+proved by tests/web-power-chain-live.test.tsx: the exact four-AA/Pico scenario blocks at Requirements
+Review ("battery voltage range not established…", generate disabled), a direct POST /api/generate is
+refused by the server-side review gate, the raw recommender still yields powerChain violated, and NO
+"battery-feasible" wording renders. **Pending-turn UX (local-live only):** a submitted message renders
+immediately as a PENDING turn strictly APART from the committed transcript (server-authoritative —
+turns only ever update from a runtime-returned state); provider-neutral "Fabricius is thinking…"
+(role=status, announced once) + client-side ELAPSED seconds (aria-hidden, never a percent/estimate;
+reduced-motion ⇒ 5 s ticks; interval cleared on success/failure/unmount/navigation); success replaces
+the pending turn with the validated server transcript (exactly one committed copy); failure keeps the
+text visible marked failed with the honest error + Retry (retry re-submits without duplicating turns);
+duplicate submission blocked in the screen AND the pure reducer; no-key mode never creates a pending
+turn; offline-demo unchanged (no pending surface, old clear-on-confirm behavior). Stale-no-key test
+updated intent-preservingly: the submitted text now survives as the visible failed bubble instead of
+the input. Red-first: 14-test tests/web-pending-turn.test.tsx (13 failing pre-implementation) +
+2-test web-power-chain-live. Gate green in-container: `npm ci` ✓ lint ✓ typecheck ✓ test **759 | 23
+skipped (82 files)** · web:build ✓ · eval **9/9 suiteMean 1.000** (S 5/6/5/7/7/8/6/5/5, V=U=0) + smoke
+**7/7** · properties **4/4** seed 20260705 · locked surfaces clean. Operator live review still pending
+(no paid conversation run).**
+
 **Phase 1 Local Runtime Bridge (branch `feat/phase1-local-runtime-bridge`, off main `de8eafc` = PR #81
 merge). PR OPEN, closes nothing, claims NO live operator validation.** The browser now talks to the REAL
 local engine — conversation, extraction, recommendation, presentation — with the provider credential
