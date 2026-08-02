@@ -1,6 +1,41 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — ci/keyless-canonical-gate: the hermetic full gate on every PR (issue #86, slice 1)
+- **What changed:** `.github/workflows/ci.yml` was the M5-era partial check (lint/typecheck/test/
+  eval:smoke on floating `@v4` tags, job name `build`). It is now the COMPLETE canonical gate in
+  CLAUDE.md order — `npm ci → lint → typecheck → test → web:build → eval (full) → eval:smoke →
+  properties` — on pull_request→main, push→main, and workflow_dispatch, as ONE job with the stable
+  check name **"CI / Canonical gate"**. `eval.yml` (nightly report, schedule+dispatch only)
+  untouched.
+- **Hermetic by construction:** no `secrets.` reference anywhere; an early guard iterates the runtime
+  bridge's COMPLETE nine-variable `PROVIDER_SECRET_ENV_VARS` list via bash indirect expansion and
+  FAILS the run if any is present — before `npm ci` even runs. Absent credentials, every env-gated
+  live surface (integration tests, adversary) self-skips, so no code path can contact Anthropic or
+  any other provider. The guard reads names indirectly, so no credential-shaped assignment exists in
+  the file (test-locked both ways).
+- **Supply-chain + privilege posture:** all three actions are official `actions/*`, pinned to full
+  immutable commit SHAs resolved live from their release tags (checkout v7.0.1 `3d3c42e5…`,
+  setup-node v7.0.0 `82076278…`, upload-artifact v7.0.1 `043fb46d…`) with version comments;
+  `permissions: contents: read` and nothing else; `persist-credentials: false`; 20-minute timeout;
+  concurrency cancels superseded runs per PR/ref; Node from `.nvmrc` with npm caching; no matrix.
+- **Failure evidence, bounded:** each gate tees to `ci-reports/*.log`; a job-summary table reports
+  per-gate outcomes; the artifact uploads ONLY on failure with 5-day retention, and `ci-reports/` is
+  the ONLY `path:` in the file — never the working directory, scratchpad content, environment dumps,
+  or anything user-derived. Deterministic seeds and frozen eval inputs untouched (no PROPERTY_RUNS,
+  no seed flags, no model overrides — locked).
+- **Deterministic lock:** tests/ci-workflow.test.ts (14 tests) imports PROVIDER_SECRET_ENV_VARS from
+  supervisor-core (lockstep with the bridge, never a copy) and pins triggers, the stable identity,
+  read-only permissions, cancellation, the exact command order, SHA pinning with version comments,
+  official-actions-only, the no-paid-command list, and the upload-path allowlist. Two initial
+  assertions tripped on the workflow's own COMMENTS ("scratchpad", "seed") — tightened to judge
+  actual config (`path:` values, `run:` lines) rather than prose.
+- **Gate (in-container):** lint ✓ typecheck ✓ test **821 passed | 23 skipped (88 files)** ·
+  web:build ✓ · eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** ·
+  properties **4/4** seed 20260705 · locked surfaces clean. Next: PR opened referencing #86 (no
+  closure), then watch the live Actions run and fix on the same PR until "CI / Canonical gate"
+  passes; required-check configuration happens only after merge + a green main run.
+
 ## 2026-08-02 — PR #82 fifth pass: blocker ownership, honest premature review, dedup (block unweakened)
 - **The final operator review CONFIRMED the generation block** (four alkaline cells bounded, claim
   displayed, ESP32-WROOM-32 has no modeled input path ⇒ blocked). This pass fixed only the review UX
