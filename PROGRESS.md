@@ -36,6 +36,16 @@ instruction copy naming the env var) · eval **9/9 suiteMean 1.000** (S 5/6/5/7/
 **7/7** · properties **4/4** seed 20260705 · locked surfaces clean. **The four operator live checks
 (no-key start, keyed multi-turn, explicit generation, API-server-stopped honesty) are NOT run — no
 metered conversation was executed autonomously.**
+**No-key UX correction (second pass, after the operator's no-key browser review):** identity passed
+(local-live named, offline-demo did not activate); affordances failed. `keyConfigured:false` — or a stale
+capability meeting a `no-api-key` answer — now DISABLES Send, Review requirements and the guided choices
+with one concise reason beside them; no turn or extraction request is issued; the typed text stays as an
+unsent draft (`onSend` resolves TRUE only on delivery); and the user turn is appended ONLY from the
+runtime-returned state, so a refused turn leaves no message in a conversation that never happened. The
+full notice lives once in the banner and `no-api-key` is excluded from the failure line. Red-first
+(`tests/web-no-key-ux.test.tsx`: 10 failing pre-fix → 15 green). Scoped gate: lint ✓ typecheck ✓ test
+**712 | 23 skipped (79 files)** · web:build ✓. Evals/properties/adversary NOT re-run — the diff is three
+files under `src/web/` plus tests; no domain, presentation, API-contract, secrets or seam change.
 
 **Phase 1 Web Interface — Increment 1: shell + tokens + three product states (branch
 `feat/phase1-web-shell`, off main `200761c` = PR #78 merge). PR OPEN, closes nothing.**

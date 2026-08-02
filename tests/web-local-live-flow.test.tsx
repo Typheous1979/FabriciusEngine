@@ -183,15 +183,23 @@ describe('honest failure states', () => {
     expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
   });
 
-  it('a keyless server states the missing key and BLOCKS generation instead of pretending', async () => {
+  it('a keyless server states the missing key and DISABLES the conversation instead of pretending', async () => {
+    // Corrected after the operator's no-key review: the interface must not offer work the runtime
+    // cannot do. The full no-key detail lives in tests/web-no-key-ux.test.tsx.
     const keyless: ApiDeps = { model: 'fake-model-for-tests', keyConfigured: false };
     shellFor(routedFetch(keyless), false);
-    expect(screen.getByText(/no provider key configured|has no provider key configured/i)).toBeTruthy();
+    expect(screen.getByText(/has no provider key configured/i)).toBeTruthy();
+    const send = screen.getByRole('button', { name: /^send$/i }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+
     fireEvent.change(screen.getByLabelText(/your message/i), { target: { value: 'hello' } });
-    fireEvent.click(screen.getByRole('button', { name: /^send$/i }));
-    // The failure is stated as a failure — never as a reply.
-    expect(await screen.findByText(/No provider key is configured on the local server/)).toBeTruthy();
+    fireEvent.submit(screen.getByLabelText(/your message/i).closest('form') as HTMLFormElement);
+    await Promise.resolve();
+    // Nothing was said on the operator's behalf, and nothing was fabricated in reply.
+    expect(screen.queryByRole('list', { name: /conversation transcript/i })).toBeNull();
     expect(screen.queryByText(/What board are you using/)).toBeNull();
+    // The typed text is still theirs.
+    expect((screen.getByLabelText(/your message/i) as HTMLInputElement).value).toBe('hello');
   });
 
   it('the transcript SURVIVES a retryable server failure, and the failure is never called a success', async () => {

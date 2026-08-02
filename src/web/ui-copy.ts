@@ -33,9 +33,22 @@ export const LIVE_BANNER_PREFIX = 'Local live engine — model ';
 export const LIVE_EXPLANATION =
   'This runs the real engine on your machine through a local API server. Your provider key stays on the server and never reaches this page.';
 
-/** Shown when the local server is running but has NO provider key — the honest, non-guessing state. */
+/**
+ * The ONE full no-key explanation. It belongs to the runtime BANNER — the place that describes what the
+ * runtime is — and is never repeated below the controls. (Operator no-key review finding: the same
+ * paragraph appeared twice, which reads as two different problems.)
+ */
 export const LIVE_NO_KEY_NOTICE =
   'The local server has no provider key configured, so it cannot hold a conversation. Stop it, set ANTHROPIC_API_KEY in your environment, and run npm run web:live again.';
+
+/**
+ * The concise reason rendered BESIDE the disabled controls. It answers only "why can't I press this?";
+ * the banner already carries the fix. A disabled control with no visible reason is a dead end, and a
+ * control that stays enabled for work that cannot happen is worse — it is a promise the runtime cannot
+ * keep.
+ */
+export const LIVE_NO_KEY_CONTROL_REASON =
+  'Live conversation unavailable until the server has an API key.';
 
 /** Shown when the browser cannot reach the local API server AT ALL (startup or mid-conversation). */
 export const LIVE_SERVER_UNAVAILABLE_NOTICE =

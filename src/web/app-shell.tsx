@@ -25,6 +25,7 @@ import {
   LIVE_BANNER_PREFIX,
   LIVE_EXPLANATION,
   LIVE_NO_KEY_NOTICE,
+  LIVE_NO_KEY_CONTROL_REASON,
   FAILURE_TRANSCRIPT_PRESERVED,
   failureHeadline,
   BLOCK_REASON_CONTRADICTED,
@@ -79,6 +80,11 @@ export function AppShell({ deps }: AppShellProps) {
         tone: 'info',
       };
 
+  // The runtime cannot hold a conversation at all. Declared by capabilities (keyConfigured:false) or
+  // discovered late, when a STALE capability meets a server that answers no-api-key. Either way the
+  // conversational controls are disabled rather than left to accept work that cannot happen.
+  const noKey = live && (caps.keyConfigured === false || state.error?.code === 'no-api-key');
+
   const failed = (err: unknown) => {
     const failure = asRuntimeFailure(err, 'server-unavailable', failureHeadline('server-unavailable'));
     dispatch({
@@ -88,19 +94,35 @@ export function AppShell({ deps }: AppShellProps) {
     });
   };
 
-  async function send(content: string) {
-    dispatch({ type: 'user-said', content });
+  /**
+   * Resolves TRUE only when the turn was actually delivered.
+   *
+   * The user turn is appended ONLY from the state the runtime returns. The previous optimistic append
+   * put the operator's message in the transcript before anything was sent, so a refused turn left a
+   * message sitting in the record of a conversation that never happened. A refused turn now changes
+   * nothing at all: no transcript entry, no interpretation change, no continuation state, no screen
+   * move — and the caller keeps the text as an unsent draft.
+   */
+  async function send(content: string): Promise<boolean> {
+    if (noKey) {
+      return false;
+    }
     dispatch({ type: 'busy', value: true });
     const carried = continuationOf({ ...state, turns: [...state.turns, { role: 'user', content }] });
     try {
       const { state: next } = await deps.nextAssistantReply(carried);
       dispatch({ type: 'continued', state: next });
+      return true;
     } catch (e) {
       failed(e);
+      return false;
     }
   }
 
   async function review() {
+    if (noKey) {
+      return;
+    }
     dispatch({ type: 'busy', value: true });
     try {
       const result = await deps.extractRequirements(continuationOf(state));
@@ -136,16 +158,20 @@ export function AppShell({ deps }: AppShellProps) {
       ? BLOCK_REASON_CONTRADICTED
       : reviewModel !== undefined && reviewModel.blocking
         ? `${BLOCK_REASON_UNRESOLVED_PREFIX}${reviewModel.unresolved.join('; ')}.`
-        : live && caps.keyConfigured === false
-          ? `${BLOCK_REASON_RUNTIME_FAILURE_PREFIX}${LIVE_NO_KEY_NOTICE}`
+        : noKey
+          ? `${BLOCK_REASON_RUNTIME_FAILURE_PREFIX}${LIVE_NO_KEY_CONTROL_REASON}`
           : state.error !== undefined
             ? `${BLOCK_REASON_RUNTIME_FAILURE_PREFIX}${failureHeadline(state.error.code)} ${state.error.message}`
             : undefined;
 
   // The honest failure line every screen shows: what failed, in novice words, plus the standing promise
   // that nothing was discarded. Never phrased as a partial success.
+  //
+  // `no-api-key` is deliberately EXCLUDED: it is a standing configuration fact, not an event, and it is
+  // already stated twice over — once in full by the banner and once concisely beside the controls it
+  // disables. Repeating it a third time as a failure line was the duplication the operator found.
   const failureText =
-    state.error === undefined
+    state.error === undefined || state.error.code === 'no-api-key'
       ? undefined
       : `${failureHeadline(state.error.code)} ${state.error.message} ${FAILURE_TRANSCRIPT_PRESERVED}`;
 
@@ -178,8 +204,10 @@ export function AppShell({ deps }: AppShellProps) {
             freeFormSupported={caps.supportsFreeForm}
             rejectionText={offlineDemoRejection(scenario)}
             interpretationContradicted={state.interpretation === 'contradicted'}
+            controlsDisabled={noKey}
+            controlsDisabledReason={noKey ? LIVE_NO_KEY_CONTROL_REASON : undefined}
             headingRef={headingRef}
-            onSend={(content) => void send(content)}
+            onSend={send}
             onReview={() => void review()}
           />
         )}

@@ -1,6 +1,36 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — No-key UX correction on PR #82 (operator no-key browser review, second pass)
+- **Operator's no-key review PASSED on identity** (local-live named correctly, offline-demo did not
+  activate) and **FAILED on affordances**: Send and Review requirements stayed enabled, a user message
+  landed in the transcript although no provider call ran, and the no-key explanation printed twice.
+- **The root defect was optimistic append.** `send()` dispatched `user-said` BEFORE calling the runtime,
+  so a refused turn left the operator's words in the record of a conversation that never happened. The
+  user turn is now appended ONLY from the state the runtime returns; a refused turn changes nothing —
+  no transcript entry, no interpretation, no continuation state, no screen move.
+- **Controls refuse work they cannot do.** `keyConfigured:false` (or a stale capability meeting a
+  server that answers `no-api-key`) disables Send, Review requirements and the guided choices, with the
+  concise reason rendered beside them inside the form: *"Live conversation unavailable until the server
+  has an API key."* No request is issued on either path.
+- **The draft is the operator's until it is delivered.** `onSend` now resolves TRUE only on delivery, and
+  the screen clears the input only then. Clearing first — the old behaviour — threw typed text away on
+  every failure, not just this one.
+- **One explanation, one place.** The BANNER owns the full notice (what is wrong and how to fix it); the
+  control-level line answers only "why can't I press this?"; and `no-api-key` is excluded from the
+  failure line entirely — it is a standing configuration fact, not an event. Three statements became one
+  plus one.
+- **Defence in depth kept:** server-side `no-api-key` still returns the envelope, and the browser's
+  handling of it is non-destructive (draft, transcript, screen all preserved).
+- **Red first:** `tests/web-no-key-ux.test.tsx` captured all four defects mechanically (Send enabled,
+  fetch fired, draft cleared, message appended) — 10 failing pre-fix, 15 green post. `web-local-live-flow`'s
+  keyless case updated intent-preservingly to the stricter assertion (disabled + no transcript + draft
+  kept). Offline-demo cases pinned unchanged.
+- **Gate (scoped as instructed):** lint ✓ typecheck ✓ test **712 passed | 23 skipped (79 files)** ·
+  web:build ✓ (287 modules). Evals, properties and adversary deliberately NOT re-run: no domain,
+  presentation, API-contract, secrets or application-seam behaviour changed — the diff is three files
+  under `src/web/` plus tests.
+
 ## 2026-08-02 — Phase 1 LOCAL RUNTIME BRIDGE: the browser talks to the real local engine (PR closes nothing)
 - **Purpose met, credential fence held:** the web interface now runs the REAL conversation → extraction
   → recommendation → presentation pipeline locally, and the provider key exists in exactly ONE process.

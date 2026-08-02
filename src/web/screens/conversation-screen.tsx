@@ -36,8 +36,15 @@ export interface ConversationScreenProps {
   /** The exact inline message shown when free-form input is rejected (composed by the shell). */
   rejectionText: string;
   interpretationContradicted: boolean;
+  /** True when the runtime cannot do conversational work at all (e.g. the server has no provider key).
+   *  Both actions are disabled — the interface never offers work the runtime cannot perform. */
+  controlsDisabled?: boolean;
+  /** The short reason rendered beside the disabled controls. Required whenever they are disabled. */
+  controlsDisabledReason?: string;
   headingRef?: (el: HTMLHeadingElement | null) => void;
-  onSend(content: string): void;
+  /** Resolves TRUE only when the message was actually delivered. A false result keeps the typed text
+   *  as an unsent draft — nothing the runtime refused may vanish from the operator's screen. */
+  onSend(content: string): Promise<boolean>;
   onReview(): void;
 }
 
@@ -50,6 +57,8 @@ export function ConversationScreen({
   freeFormSupported,
   rejectionText,
   interpretationContradicted,
+  controlsDisabled = false,
+  controlsDisabledReason,
   headingRef,
   onSend,
   onReview,
@@ -57,16 +66,21 @@ export function ConversationScreen({
   const [draft, setDraft] = useState('');
   const [rejection, setRejection] = useState<string | null>(null);
 
-  function accept(content: string) {
+  async function accept(content: string) {
     setRejection(null);
-    setDraft('');
-    onSend(content);
+    // The draft is cleared ONLY once the runtime confirms delivery. Clearing it first — the old
+    // behaviour — threw the operator's words away whenever the send failed.
+    if (await onSend(content)) {
+      setDraft('');
+    }
   }
 
   function submit(e: FormEvent) {
     e.preventDefault();
     const content = draft.trim();
-    if (content === '' || busy) {
+    // A disabled runtime submits nothing: no request, no transcript entry, no state change. The draft
+    // stays exactly where it is.
+    if (content === '' || busy || controlsDisabled) {
       return;
     }
     if (!freeFormSupported && !guidedReplies.includes(content)) {
@@ -74,7 +88,7 @@ export function ConversationScreen({
       setRejection(rejectionText);
       return;
     }
-    accept(content);
+    void accept(content);
   }
 
   return (
@@ -117,7 +131,12 @@ export function ConversationScreen({
         <div className="fx-guided" role="group" aria-label="guided scenario choices">
           <p className="fx-note">Guided choices for this scenario:</p>
           {guidedReplies.map((choice) => (
-            <Button key={choice} variant="quiet" disabled={busy} onClick={() => accept(choice)}>
+            <Button
+              key={choice}
+              variant="quiet"
+              disabled={busy || controlsDisabled}
+              onClick={() => void accept(choice)}
+            >
               {choice}
             </Button>
           ))}
@@ -133,13 +152,19 @@ export function ConversationScreen({
           disabled={busy}
         />
         <p>
-          <Button type="submit" variant="primary" disabled={busy}>
+          <Button type="submit" variant="primary" disabled={busy || controlsDisabled}>
             Send
           </Button>{' '}
-          <Button onClick={onReview} disabled={busy || turns.length === 0}>
+          <Button onClick={onReview} disabled={busy || controlsDisabled || turns.length === 0}>
             Review requirements
           </Button>
         </p>
+        {controlsDisabledReason !== undefined && (
+          // Beside the actions it explains, in the attention tone — not a tooltip, not a footnote.
+          <p className="fx-callout" data-tone="attention" role="status">
+            {controlsDisabledReason}
+          </p>
+        )}
       </form>
 
       {rejection !== null && (
