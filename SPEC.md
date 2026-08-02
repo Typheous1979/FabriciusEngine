@@ -1,5 +1,5 @@
 # Fabricius Engine — Product Specification (v1)
-_Status: active · Last updated: 2026-06-15 · Owner: single operator_
+_Status: active · Last updated: 2026-08-02 (§4 UI amendment, operator-authorized) · Owner: single operator_
 
 > This file is part of the **durable contract** the autonomous build loop reads on every run.
 > It is read-only to the loop. If SPEC, ARCHITECTURE, and ROADMAP appear to conflict, **STOP and
@@ -31,7 +31,10 @@ any one and v1 is pointless:
 - No 3D/CAD/enclosure/printer features.
 - No accounts, auth, or multi-tenancy.
 - No electrical-rules validation / correctness verification of the wiring (v1 output is a *suggestion*).
-- No designed/polished UI (chat pane + rendered artifact only; "looks right" has no oracle).
+- No polished production branding or marketing UI ("looks right" has no oracle). AMENDED 2026-08-02
+  (operator-authorized): a functional, accessible, themeable LOCAL interface — chat pane +
+  requirements review + rendered artifact — IS in scope (Phase 1 UX Foundation, ROADMAP.md); its
+  oracles are accessibility fundamentals and tested flows, never aesthetics.
 - No premature service extraction (clean module boundaries only; no RPC/network scaffolding).
 - No persisted parts database built from provider data — distributor ToS prohibit it; the catalog is a
   **live query surface** (ADR-0006).

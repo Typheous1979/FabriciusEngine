@@ -1,6 +1,34 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**Phase 1 Web Interface — Increment 1: shell + tokens + three product states (branch
+`feat/phase1-web-shell`, off main `200761c` = PR #78 merge). PR OPEN, closes nothing.**
+Per-instance operator authorization executed under the lift-glob protocol: SPEC.md §4 minimally
+amended (functional/accessible/themeable LOCAL interface IS in scope; polished production branding,
+schematic/PCB editors, drag-drop wiring, accounts, multi-tenancy, cloud deployment stay fenced) and
+ROADMAP.md gained the Phase 1 UX Foundation charter + acceptance; `.claude/settings.json` restored
+BYTE-FOR-BYTE (sha256 9d8a14bf… pre == post, verified; never staged). **Canonical presentation
+model** (`src/presentation/presentation-model.ts`): requirementsReviewModel + designPresentationModel —
+ONE React-free derivation layer consumed by BOTH `renderArtifactText` (refactored; output
+BYTE-IDENTICAL, inline snapshot + power/unrepresentable render locks untouched-green) and the new web
+screens; the duplicated wired-count/dedup/status-wording derivations are gone; the web-vs-text
+withheld-power divergence is CLOSED (the web now renders "Power connections not generated"); NEW
+honesty constants NOT_CHECKED_HEADING/NOT_CHECKED_NOTE ("What was not checked" renders web-only —
+the text surface stays byte-stable for the adversary). **Web runtime:** injectable WebAppDependencies
+boundary (screens/app-state/shell/primitives import NO concrete impls — mechanically guard-tested);
+deterministic offline demo runtime (DemoLlmClient → REAL LlmConversationModule validation +
+TrivialRecommender + fixtures; the demo script is a 5V-Uno GPS tracker so the REAL NEO-6M withheld
+tie renders); pure 3-state reducer with transition guards; shell with skip link/banner/progress
+stepper/main landmark + managed focus; 6 theme-neutral primitives; 3 screens. **Theme architecture:**
+semantic token contract (token-contract.ts + contract.css, reduced-motion handled theme-agnostically)
+with cyberpunk (default, restrained dark industrial, AA-targeted, one-glow budget) and neutral
+(reference proof) each implementing ALL required tokens (mechanically tested). ChatApp + ArtifactView
+RETIRED (evolved into AppShell/DesignResultScreen; ui-artifact → web-e2e-flow, validation-claims-ui
+extended — intent-preserving, flagged). Red captured first (6 files failing). Gate green: test
+**534 | 23 skipped**, lint ✓, typecheck ✓, **web:build ✓** (277 modules), eval **9/9 suiteMean
+1.000** (S 5/6/5/7/7/8/6/5/5, V=U=0) + smoke 7/7, properties 4/4 seed 20260705. Dev server boots
+(`npm run web`, ready ~80ms); the in-browser three-state walk is the operator's hand-check.
+
 **M7 Power-safety increment 1 — power connections FAIL CLOSED (against #22; branch
 `fix/power-connections-fail-closed`, off main `933bd2cd` = PR #77 merge). PR OPEN, closes nothing.**
 The recommender now WITHHELDS a direct power tie whose endpoints' declared voltage domains are

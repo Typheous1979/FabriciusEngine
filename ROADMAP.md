@@ -1,5 +1,15 @@
 # Fabricius Engine — Roadmap (v1)
-_Status: active · Last updated: 2026-06-21_
+_Status: active · Last updated: 2026-08-02 (Phase 1 UX Foundation chartered, operator-authorized)_
+
+## Phase 1 — UX Foundation (post-v1, operator-directed; chartered 2026-08-02)
+The primary product surface as a LOCAL, functional, accessible, themeable interface:
+conversation → requirements review → design artifact. Not production branding; not deployment.
+**Accept:**
+- A local browser entry works (`npm run web`).
+- The conversation → requirements review → design result flow works end to end.
+- Web and text output consume ONE presentation model (no parallel derivation logic).
+- The theme implementation is replaceable without changing product components.
+- Accessibility fundamentals and one end-to-end flow are covered by deterministic tests.
 
 **Current milestone: M3** — in progress. Shipped: increment 1 (discriminating scenario `gi-i2c-golden`),
 increment 2 (recommender wires I²C pull-ups), and structural-check hardening (power/GND short fix;

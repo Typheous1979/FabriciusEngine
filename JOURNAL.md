@@ -1,6 +1,60 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — Phase 1 Web Interface, Increment 1: shell + tokens + three product states (PR closes nothing)
+- **Governance first (per-instance authorization, lift-glob protocol):** SPEC.md §4's UI fence
+  minimally amended — a functional, accessible, themeable LOCAL chat + requirements-review + artifact
+  interface is in scope; polished production branding, schematic/PCB editors, drag-drop wiring,
+  accounts, multi-tenancy, and cloud deployment remain fenced. ROADMAP.md chartered Phase 1 UX
+  Foundation with its five acceptance criteria. `.claude/settings.json` lifted for exactly
+  Edit(/SPEC.md)+Edit(/ROADMAP.md), then restored byte-for-byte — sha256 9d8a14bf… identical pre/post,
+  verified; never staged. No other locked surface touched (ARCHITECTURE/CLAUDE/PROPERTIES/evals/
+  decisions all clean).
+- **The canonical presentation model** (src/presentation/presentation-model.ts):
+  requirementsReviewModel (purpose, controller, supply+rails, functions+attributed counts, readable
+  constraints, DERIVED unresolved info, verbatim user wording where the schema/session carries it) and
+  designPresentationModel (parts, connections, withheld power, omitted, unaccounted io, deduped
+  unrepresentable, notes, tier/status/scope checks with honesty words, disclaimers, the not-checked
+  ceiling). The derivations formerly duplicated in render-text.ts and artifact-view.tsx (multi-unit
+  wired-count, #56 dedup, status wording, withheld mapping) now live ONCE here.
+- **render-text.ts migrated onto the model — BYTE-IDENTICAL:** pure text layout, zero derivation; the
+  pre-existing inline snapshot (tests/presentation-render-text.test.ts) plus the power-safety and
+  unrepresentable render locks all pass UNCHANGED — the CLI/adversary-judged surface did not move.
+  "What was not checked" (NOT_CHECKED_HEADING/NOT_CHECKED_NOTE, new honesty constants) renders on the
+  WEB only, precisely to keep those bytes stable.
+- **Web runtime boundary:** WebAppDependencies { nextAssistantReply, extractRequirements, generate } —
+  screens/shell/app-state/primitives consume the interface only (guard test forbids concrete-impl
+  imports); src/web/demo/ implements it deterministically (DemoLlmClient behind the REAL
+  LlmConversationModule → real validation path; TrivialRecommender + fixture catalog). A server-backed
+  runtime later replaces demo/ at this boundary with zero screen changes. Demo script = a 5V-Uno bike
+  GPS tracker, so the REAL fail-closed NEO-6M withheld tie renders in the browser and in the e2e test.
+- **Shell + screens + primitives:** pure appReducer (conversation→review→result, guarded transitions,
+  back navigation), skip link, banner, progress stepper (aria-current), main landmark, managed focus
+  to each screen heading; Button/Panel/StatusBadge/SectionHeading/TextInput/EmptyState consume semantic
+  tokens only; Requirements Review shows every review-model field with the unresolved callout BEFORE
+  generation; Design Result separates the seven sections (withheld power now on the web — the
+  ArtifactView divergence closed), with explicit empty states.
+- **Theme architecture:** token contract (token-contract.ts + contract.css; visible focus and
+  reduced-motion handled theme-agnostically) + themes/cyberpunk (default: restrained dark industrial,
+  AA-targeted pairings, single-glow budget, readable type, no decorative animation) + themes/neutral
+  (minimal reference proving retheme-without-modification). Both implement ALL required tokens —
+  mechanically tested; components never name a theme.
+- **Retired, intent-preserving (flagged):** ChatApp → AppShell (its offline single-shot flow evolved
+  into tests/web-e2e-flow.test.tsx with strictly more states/assertions); ArtifactView →
+  DesignResultScreen (tests/validation-claims-ui.test.tsx keeps every honesty assertion and gains the
+  withheld-power + not-checked sections the old view lacked).
+- **Red-first:** 6 new test files captured failing before implementation (5 fail-to-load on missing
+  modules + the DI-boundary assertion; 3 guard tests vacuously green on absent files — stated).
+- **Gate (in-container):** lint ✓ typecheck ✓ test **534 passed | 23 skipped (68 files)** ·
+  **web:build ✓** (vite 5.4.21 pinned exact from the lockfile; dist/ gitignored) · eval full **9/9
+  suiteMean 1.000** (S 5/6/5/7/7/8/6/5/5, V=U=0) + smoke **7/7** · properties **4/4** seed 20260705.
+  Dev server boots (`npm run web`, VITE ready ~80ms); the sandbox blocks loopback HTTP round-trips, so
+  the in-browser three-state walk is the operator's hand-check (the happy-dom e2e drives the same
+  component tree deterministically).
+- **Handoff:** merge-commit PR, closes nothing. Out of scope stays out: live browser keys, server
+  runtime, auth/accounts/deployment/persistence/billing/purchasing, schematic editor, drag-drop,
+  collaboration, elaborate animation, finished branding, unrelated recommender fixes (#22 chain, #68).
+
 ## 2026-08-02 — M7 Power-safety increment 1: power connections fail closed (against #22; PR closes nothing)
 - **Why (#22 — ELEVATED, safety/hardware-damage):** run-3 (and run-2) proved a 3.3 V module wired
   directly to a declared 5 V rail is emitted as-drawn — the supply-rail check flags "not met" but the

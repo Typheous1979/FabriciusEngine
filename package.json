@@ -16,7 +16,9 @@
     "digest": "vite-node src/adversary/digest-cli.ts",
     "eval:smoke": "vite-node src/evals/runner/cli.ts smoke",
     "eval": "vite-node src/evals/runner/cli.ts full",
-    "eval:calibrate": "vite-node src/evals/runner/cli.ts calibrate"
+    "eval:calibrate": "vite-node src/evals/runner/cli.ts calibrate",
+    "web": "vite",
+    "web:build": "vite build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.105.0",
@@ -35,6 +37,7 @@
     "happy-dom": "^20.10.6",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.10.0",
+    "vite": "5.4.21",
     "vitest": "^2.1.3"
   }
 }
