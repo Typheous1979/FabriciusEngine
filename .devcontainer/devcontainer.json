@@ -4,6 +4,13 @@
   "workspaceFolder": "/workspaces/FabriciusEngine",
   "remoteUser": "node",
   "postCreateCommand": "npm ci",
+  "forwardPorts": [5176],
+  "portsAttributes": {
+    "5176": {
+      "label": "Fabricius Web",
+      "onAutoForward": "openBrowser"
+    }
+  },
   "customizations": {
     "vscode": {
       "extensions": ["dbaeumer.vscode-eslint", "vitest.explorer"]
