@@ -20,6 +20,11 @@ or env dumps). Deterministic lock: tests/ci-workflow.test.ts (14) imports PROVID
 (lockstep, not a copy) and pins triggers/identity/privilege/concurrency/order/pinning/no-paid-
 commands/no-seed-overrides. Gate green in-container: test **821 | 23 skipped (88 files)** · eval
 **9/9 1.000** + smoke **7/7** · properties **4/4** seed 20260705 · locked surfaces clean.
+**BLOCKER (operator action):** GitHub Actions is disabled for the Typheous1979 ACCOUNT (dispatch →
+HTTP 422 "Actions has been disabled for this user"; repo-level Actions reads enabled; total
+historical runs = 0, so the M5-era per-push check never ran either). PR #88 cannot show a green
+"CI / Canonical gate" until the account restriction is lifted (GitHub account verification/billing);
+then dispatch or re-push, confirm green on the PR and on main post-merge.
 
 **Review-UX ownership pass (THIS RUN, final operator review — the BLOCK was ruled CORRECT and is
 unweakened).** Every unresolved review condition is now a structured blocker {code, ownership,

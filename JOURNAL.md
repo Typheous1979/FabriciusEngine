@@ -32,9 +32,18 @@ _Append-only. Newest entry on top. One entry per run/checkpoint._
   actual config (`path:` values, `run:` lines) rather than prose.
 - **Gate (in-container):** lint ✓ typecheck ✓ test **821 passed | 23 skipped (88 files)** ·
   web:build ✓ · eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** ·
-  properties **4/4** seed 20260705 · locked surfaces clean. Next: PR opened referencing #86 (no
-  closure), then watch the live Actions run and fix on the same PR until "CI / Canonical gate"
-  passes; required-check configuration happens only after merge + a green main run.
+  properties **4/4** seed 20260705 · locked surfaces clean. PR #88 opened referencing #86 (no
+  closure).
+- **GITHUB VALIDATION BLOCKED — account-level, not workflow-level:** the push and the PR produced NO
+  run, and a manual `workflow_dispatch` returned HTTP 422 **"Actions has been disabled for this
+  user"**. The repository's Actions API reports enabled:true and both workflows registered/active,
+  the repo is public, and the TOTAL historical run count is **0** — meaning the M5-era "redundant
+  per-push check" has never once executed either; every "CI" signal to date has been the in-container
+  gate of record (which is why CLAUDE.md's gate-of-record posture mattered). This is an account
+  restriction only GitHub/the operator can lift (account verification/billing at
+  github.com/settings/billing or GitHub support). Once lifted: re-run via `gh workflow run CI --ref
+  ci/keyless-canonical-gate` (or push), confirm "CI / Canonical gate" green on PR #88, merge, confirm
+  a green main run, and only then consider required-check configuration.
 
 ## 2026-08-02 — PR #82 fifth pass: blocker ownership, honest premature review, dedup (block unweakened)
 - **The final operator review CONFIRMED the generation block** (four alkaline cells bounded, claim
