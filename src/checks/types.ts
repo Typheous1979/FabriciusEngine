@@ -27,6 +27,13 @@ export interface CheckContext {
   netlist: Netlist;
   /** Pure, pre-resolved catalog snapshot: mpn -> Part, or undefined if it did not resolve. No IO. */
   resolve(mpn: string): Part | undefined;
+  /**
+   * Power pins the recommender intentionally left UNCONNECTED by the fail-closed power-safety pass (#22).
+   * A floating-power-pin finding on EXACTLY these (component, pin) is suppressed by netlist-graph — the
+   * pin is unpowered by design, pending a compatible rail. Any OTHER floating power/GND pin still fails
+   * (binding condition 6). Absent/empty => the pre-#22 behavior (every floating power pin is a violation).
+   */
+  withheldPowerPins?: ReadonlyArray<{ component: string; pin: string }>;
 }
 
 export type Check = (ctx: CheckContext) => CheckResult;

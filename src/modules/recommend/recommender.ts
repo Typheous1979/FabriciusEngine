@@ -33,10 +33,35 @@ export interface UnmetRequest {
   reason: string; // why it could not be represented, e.g. "no matching part category in the catalog"
 }
 
+/**
+ * A power connection the recommender withheld because the endpoints' declared voltage domains are
+ * deterministically incompatible (#22, fail-closed power safety). Three-valued like every power check:
+ * `violated` = a proven mismatch (part voltage known, no compatible rail); `unknown` = the deciding
+ * voltage data is absent (never guessed). Like `coverage`, this is a REPRESENTABILITY / honesty
+ * surfacing, NOT a structural verification verdict — kept OUT of `claims`, rendered under its own
+ * novice-visible heading. It asserts nothing about electrical correctness or safety (ADR-0013 §10;
+ * SPEC §4); it records only that a direct tie was NOT generated and what would resolve it.
+ */
+export interface WithheldPowerConnection {
+  source: string; // the declared rail (or a component.pin) that would have supplied power
+  sourceVoltage: number[]; // the observed source/rail voltage(s)
+  destComponent: string; // destination component ref
+  destPin: string; // destination pin id
+  destAcceptedVoltage?: number; // the destination's accepted supply voltage, when on record
+  status: 'violated' | 'unknown';
+  reason: string;
+  resolutionKind: 'compatible-rail-required' | 'voltage-data-required';
+}
+
 export interface RecommendationResult {
   bom: BillOfMaterials;
   netlist: Netlist;
   claims: ValidationClaim[];
+  /**
+   * Power connections withheld by the fail-closed power-safety pass (#22). OPTIONAL and OMITTED when
+   * empty, so an artifact with no withheld connection serializes byte-identically to the pre-#22 output.
+   */
+  withheldPower?: WithheldPowerConnection[];
   /** Requested capabilities with no matching catalog part — omitted honestly, never silently or substituted. */
   coverage: UnmetRequest[];
   /**

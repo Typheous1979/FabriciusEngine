@@ -69,3 +69,12 @@ export const UNREPRESENTABLE_SUFFIX = ' (recorded in the design notes)';
 
 /** Label for the verbatim design-notes line rendered inside the unrepresentable block. */
 export const DESIGN_NOTES_LABEL = 'Design notes: ';
+
+/**
+ * Heading over the withheld-power-connections block (#22, fail-closed power safety). A DISTINCT
+ * novice-visible section: these power ties were NOT generated because the endpoints' voltage domains are
+ * incompatible (violated) or the deciding voltage data is absent (unknown). A representability / honesty
+ * surfacing like the coverage heading — NOT a verification verdict, and deliberately free of
+ * "safe" / "validated" / "electrically correct" language (which a hobbyist reads as endorsement).
+ */
+export const POWER_WITHHELD_HEADING = 'Power connections not generated';

@@ -53,8 +53,11 @@ export async function validateArtifact(
   bom: BillOfMaterials,
   netlist: Netlist,
   provider: ComponentSearchProvider,
+  withheldPowerPins?: ReadonlyArray<{ component: string; pin: string }>,
 ): Promise<ValidationClaim[]> {
   const parts = await resolveParts(provider, bom, netlist);
-  const ctx = makeCheckContext({ requirements, bom, netlist, parts });
+  // #22: forward the fail-closed withheld pins so netlist-graph does not read an intentionally-unpowered
+  // pin as a floating-pin violation (the reconciliation; any OTHER floating pin still fails).
+  const ctx = makeCheckContext({ requirements, bom, netlist, parts, withheldPowerPins });
   return runRules(ctx).map(toClaim);
 }

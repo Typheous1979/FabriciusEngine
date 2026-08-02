@@ -14,14 +14,18 @@ export interface CheckContextInput {
   bom: BillOfMaterials;
   netlist: Netlist;
   parts: ReadonlyMap<string, Part>;
+  /** Pins the fail-closed power-safety pass left unconnected (#22) — forwarded to netlist-graph for
+   *  the floating-pin reconciliation (binding condition 6). Optional; defaults to none. */
+  withheldPowerPins?: ReadonlyArray<{ component: string; pin: string }>;
 }
 
 export function makeCheckContext(input: CheckContextInput): CheckContext {
-  const { requirements, bom, netlist, parts } = input;
+  const { requirements, bom, netlist, parts, withheldPowerPins } = input;
   return {
     requirements,
     bom,
     netlist,
     resolve: (mpn: string): Part | undefined => parts.get(mpn),
+    withheldPowerPins,
   };
 }

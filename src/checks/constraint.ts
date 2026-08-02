@@ -7,6 +7,7 @@
 import type { Constraint, Requirements } from '../shared/models/requirements';
 import type { Part } from '../shared/models/part';
 import { numericAttr, stringAttr } from './attr/attribute-access';
+import { candidateRails, assessPowerCompat } from './power-compat';
 import { mk } from './result';
 import type { Check, CheckContext, CheckResult } from './types';
 
@@ -17,7 +18,6 @@ export const CHECK_CONSTRAINT_BATTERY = 'constraint-battery';
 export const CHECK_CONSTRAINT_FORM_FACTOR = 'constraint-form-factor';
 export const CHECK_CONSTRAINT_BUDGET = 'constraint-budget';
 
-const SUPPLY_TOLERANCE_V = 0.3; // nominal-rail match window; a 5V part on a 3.3V rail is well outside.
 const THT_RE = /through|tht|axial|radial|\bdip\b/i;
 const SMD_RE = /\bsmd\b|\bsmt\b|0201|0402|0603|0805|1206|soic|qfn|qfp|bga|\bsot\b/i;
 
@@ -41,33 +41,27 @@ function designParts(ctx: CheckContext): Part[] {
 
 /** Each part's rated supply voltage is within tolerance of the rail. Unknown if no rail / no spec. */
 export const constraintSupplyRail: Check = (ctx): CheckResult => {
-  // Candidate rail set (#22 multi-rail): the required scalar UNION any declared rails, positive-only. Rails
-  // absent/empty -> [railVolts] -> BYTE-IDENTICAL verdict to the pre-#22 single-scalar behavior (this is the
-  // property that keeps the 34 locked eval JSONs valid and eval 9/9). A part is satisfied if it matches SOME
-  // declared rail (coverage-match). NOTE: with no netlist rail identity this does NOT verify a part is wired
-  // to its matching rail — that connection-match is deferred netlist work.
-  const { railVolts, rails } = ctx.requirements.supply;
-  const candidateRails = [railVolts, ...(rails ?? []).map((r) => r.volts)].filter((v) => v > 0);
-  if (candidateRails.length === 0) {
+  // The compatibility DECISION is single-sourced in ./power-compat (assessPowerCompat), shared with net
+  // emission so the two can never drift on tolerance logic (#22, binding condition 8). This check keeps
+  // its own detail FORMATTING (byte-identical to the pre-#22 wording — the property that keeps the 34
+  // locked eval JSONs valid and eval 9/9). NOTE: with no netlist rail identity this does NOT verify a part
+  // is wired to its matching rail — that connection-match is deferred netlist work.
+  const rails = candidateRails(ctx.requirements.supply);
+  if (rails.length === 0) {
     return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, 'unknown', 'supply rail unspecified (railVolts = 0)');
   }
-  const railsLabel = `${candidateRails.join('/')}V`;
   const details: string[] = [];
   let sawViolation = false;
   let sawData = false;
   for (const p of designParts(ctx)) {
-    const v = numericAttr(p, 'supply_voltage');
-    if (v === undefined) {
+    const a = assessPowerCompat(numericAttr(p, 'supply_voltage'), rails);
+    if (a.partVoltage === undefined) {
       details.push(`${p.mpn}: no supply_voltage`);
       continue;
     }
     sawData = true;
-    if (candidateRails.some((rv) => Math.abs(v - rv) <= SUPPLY_TOLERANCE_V)) {
-      details.push(`${p.mpn}: ${v}V ok`);
-    } else {
-      sawViolation = true;
-      details.push(`${p.mpn}: ${v}V vs rail(s) ${railsLabel}`);
-    }
+    details.push(`${p.mpn}: ${a.reason}`); // "3.3V ok" | "3.3V vs rail(s) 5V" — the pre-#22 wording
+    if (a.status === 'violated') sawViolation = true;
   }
   const status = sawViolation ? 'violated' : sawData ? 'satisfied' : 'unknown';
   return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, status, details.join('; ') || 'no parts with supply_voltage');
