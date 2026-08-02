@@ -25,14 +25,14 @@ export interface ProjectBrief {
 export const BRIEF_POOL: readonly ProjectBrief[] = [
   { id: 'night-light', coverage: 'covered', text: 'a little night light: a button turns an LED on and off' },
   { id: 'weather-display', coverage: 'covered', text: 'a desk gadget that shows the temperature on a small screen' },
-  { id: 'soil-logger', coverage: 'covered', text: 'a battery powered thing that checks if my plant soil is dry' },
+  { id: 'soil-logger', coverage: 'uncovered-catalog', text: 'a battery powered thing that checks if my plant soil is dry' },
   { id: 'door-alarm', coverage: 'covered', text: 'an alarm that notices when the door opens and blinks a light' },
   { id: 'motor-rover', coverage: 'uncovered-vocab', text: 'a little rover that drives around on two DC motors' },
-  { id: 'gps-tracker', coverage: 'uncovered-vocab', text: 'a tracker that remembers where my bike has been with GPS' },
+  { id: 'gps-tracker', coverage: 'covered', text: 'a tracker that remembers where my bike has been with GPS' },
   { id: 'led-strip-shelf', coverage: 'uncovered-catalog', text: 'colorful addressable LED strips under my shelf that I can set to any color' },
   { id: 'speaker-doorbell', coverage: 'uncovered-catalog', text: 'a doorbell with two buttons that plays different sounds through a speaker' },
   { id: 'servo-feeder', coverage: 'uncovered-catalog', text: 'a cat feeder where a servo arm flips open a little door on a schedule' },
-  { id: 'volume-knob', coverage: 'uncovered-catalog', text: 'a USB volume knob that uses one of those turny encoder dials' },
+  { id: 'volume-knob', coverage: 'covered', text: 'a USB volume knob that uses one of those turny encoder dials' },
 ];
 
 /**

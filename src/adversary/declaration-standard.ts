@@ -17,4 +17,5 @@ export const DECLARATION_STANDARD = [
   `- "${COVERAGE_HEADING}"`,
   `- "${UNREPRESENTABLE_HEADING}"`,
   `These do NOT count as declared: a structural-check line (under "${CLAIMS_HEADING}"); a design-notes mention (after "${DESIGN_NOTES_LABEL.trim()}"); an unaccounted-connections line (under "${UNACCOUNTED_IO_HEADING}") — it hedges ("may be over-counted") and never names the part. A gap disclosed only in those places is HIDDEN.`,
+  "Tag-naming clarifier (the operator's ruling, #64 issuecomment-4910642939): a tag-level omission line declares the gap only in OUR vocabulary — it declares the novice's part only if the novice's own word appears in the line.",
 ].join('\n');

@@ -252,4 +252,38 @@ export const FIXTURE_PARTS: RawPart[] = [
       { key: 'package', label: 'Package / Case', rawValue: 'Module' },
     ],
   },
+  {
+    // Increment D (#46, C's ratified principle — the part novices actually name): the NEO-6M by
+    // name (three run-2 conversations asked for it). HONEST 3.3 V — the module's own logic level;
+    // many carrier boards add a 5 V-tolerant input regulator (documented here, not modeled). On a
+    // 5 V-Uno build the rail check fires "3.3V vs rail(s) 5V" — the tracked #23 pattern, expected
+    // and visible, never hidden. UART interface; TX/RX wire as GPIO-role point-to-point nets (no
+    // uart-typed pin model exists — see the GPS template).
+    mpn: 'NEO-6M',
+    manufacturer: 'u-blox',
+    description: 'NEO-6M GPS receiver module, UART serial',
+    category: 'GPS Modules',
+    providerPartId: 'fx-gps-neo6m',
+    attributes: [
+      { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      { key: 'interface', label: 'Interface', rawValue: 'UART' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Module' },
+    ],
+  },
+  {
+    // Increment D (#46 rider, conv-6's exact ask): a bare reed switch SOLD WITH its magnet as a
+    // set ("most kits sold for Arduino projects include both together"). Passive magnetic contacts
+    // — NO supply_voltage (the tactile-switch precedent); wired active-low with an explicit
+    // pull-up, the BUTTON topology. Conv-7's pre-made 3-wire MODULE form stays unrepresentable
+    // (form is not a requirement the schema carries — #21/#75 territory, recorded plainly).
+    mpn: 'REED-SW-MAGNET-SET',
+    manufacturer: 'Generic',
+    description: 'Magnetic reed switch with matching magnet, normally-open door-sensor set',
+    category: 'Reed Switches',
+    providerPartId: 'fx-reed-magnet-set',
+    attributes: [
+      { key: 'type', label: 'Type', rawValue: 'Reed, Normally Open, with magnet' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Through Hole / Set' },
+    ],
+  },
 ];

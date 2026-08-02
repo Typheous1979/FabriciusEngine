@@ -38,6 +38,9 @@ export const PART_CATEGORIES = [
   'buzzer',
   'distance-sensor',
   'sd-card-module',
+  // Increment D (#46, operator-signed): the formerly tag-less classes, served.
+  'gps-module',
+  'reed-switch',
 ] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
 
@@ -60,6 +63,9 @@ export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
   Buzzers: 'buzzer',
   'Distance Sensors': 'distance-sensor',
   'SD Card Modules': 'sd-card-module',
+  // Increment D (#46): the formerly tag-less classes.
+  'GPS Modules': 'gps-module',
+  'Reed Switches': 'reed-switch',
 };
 
 // Many-to-many: function tag -> the categories that satisfy it. Omitted tags: MCU-intrinsic ones live in
@@ -98,6 +104,9 @@ export const FUNCTION_ALLOWED_CATEGORIES: Partial<Record<FunctionTag, PartCatego
   buzzer: ['buzzer'],
   distance: ['distance-sensor'],
   'sd-storage': ['sd-card-module'],
+  // Increment D (#46): the formerly tag-less classes — gps + reed-switch, tag and part together.
+  gps: ['gps-module'],
+  'reed-switch': ['reed-switch'],
 };
 
 /** Controlled category for a Part via exact lookup, or undefined if its category is unmapped. */

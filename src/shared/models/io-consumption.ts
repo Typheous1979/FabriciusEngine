@@ -69,6 +69,11 @@ export const CATEGORY_IO_CONSUMPTION: Partial<Record<PartCategory, Partial<Recor
   buzzer: { digitalOut: 1 }, // BUZZER template: 1 GPIO -> IN (active module, relay convention)
   'distance-sensor': { digitalIn: 1, digitalOut: 1 }, // HC-SR04: ECHO in, TRIG out
   'sd-card-module': { spi: 1 }, // SPI device (single-device point-to-point wiring)
+  // Increment D (#46): documented truth like the i2c entries — uart is NOT audited in v1
+  // (MCU-intrinsic exempt), so this entry records the consumption and engages only if uart ever
+  // becomes an audited field.
+  'gps-module': { uart: 1 },
+  'reed-switch': { digitalIn: 1 }, // the BUTTON topology: 1 GPIO signal
 };
 
 /**

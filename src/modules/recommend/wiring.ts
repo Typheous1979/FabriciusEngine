@@ -450,6 +450,79 @@ const SDCARD: WiringTemplate = {
 };
 
 /**
+ * GPS module (Increment D, #46) — NOVEL net shape: VCC/GND to the rails; TX and RX each on their own
+ * fresh-GPIO point-to-point net (`{ref}_TX`, `{ref}_RX`), pins named from the MODULE's perspective.
+ * STATED LIMIT: there is no uart-typed pin model (the I²C SDA/SCL master-pin pass has no UART
+ * sibling), so the MCU-side pins are ordinary GPIO-role pins; io.uart is exempt from the audit
+ * (MCU-intrinsic), so the consumption entry is documented truth only — see io-consumption.ts.
+ */
+const GPS: WiringTemplate = {
+  kind: 'gps',
+  refPrefix: 'U',
+  role: () => 'GPS module',
+  pins: (): Pin[] => [
+    powerPin(),
+    groundPin(),
+    { id: 'TX', name: 'TX', role: 'signal' },
+    { id: 'RX', name: 'RX', role: 'signal' },
+  ],
+  wire(main, _support, ctx) {
+    ctx.vcc.push({ component: main.ref, pin: 'VCC' });
+    ctx.gnd.push({ component: main.ref, pin: 'GND' });
+    for (const pin of ['TX', 'RX'] as const) {
+      const gpio = ctx.allocGpio();
+      if (gpio && ctx.mcuRef) {
+        ctx.nets.push({
+          name: `${main.ref}_${pin}`,
+          connections: [
+            { component: ctx.mcuRef, pin: gpio },
+            { component: main.ref, pin: pin },
+          ],
+        });
+      }
+    }
+  },
+};
+
+/**
+ * Reed switch + magnet set (Increment D, #46 rider) — MIRRORED FROM BUTTON verbatim: a passive
+ * 2-terminal switch wired active-low through an explicit external pull-up (the pull stays visible
+ * and reviewable — the BUTTON template's safety rationale applies unchanged). Same degraded
+ * GPIO-direct fallback if the catalog has no resistor.
+ */
+const REED: WiringTemplate = {
+  kind: 'reed-switch',
+  refPrefix: 'SW',
+  role: () => 'reed switch + magnet',
+  pins: BUTTON_PINS,
+  support: [PULLUP_SUPPORT],
+  wire(main, support, ctx) {
+    ctx.gnd.push({ component: main.ref, pin: '2' });
+    const gpio = ctx.allocGpio();
+    const pullup = support[0];
+    if (gpio && pullup) {
+      ctx.vcc.push({ component: pullup.ref, pin: '1' });
+      ctx.nets.push({
+        name: `${main.ref}_SIGNAL`,
+        connections: [
+          { component: ctx.mcuRef ?? '', pin: gpio },
+          { component: main.ref, pin: '1' },
+          { component: pullup.ref, pin: '2' },
+        ],
+      });
+    } else if (gpio) {
+      ctx.nets.push({
+        name: `${main.ref}_SIGNAL`,
+        connections: [
+          { component: ctx.mcuRef ?? '', pin: gpio },
+          { component: main.ref, pin: '1' },
+        ],
+      });
+    }
+  },
+};
+
+/**
  * The peripheral wiring registry: a resolved PartCategory -> its template. The three sensor categories
  * share the SENSOR template (many-to-one). MCU (infrastructure) and resistor (support) are NOT
  * peripherals and intentionally absent.
@@ -469,6 +542,9 @@ export const WIRING_REGISTRY: Partial<Record<PartCategory, WiringTemplate>> = {
   buzzer: BUZZER,
   'distance-sensor': DISTANCE,
   'sd-card-module': SDCARD,
+  // Increment D (#46): the formerly tag-less classes.
+  'gps-module': GPS,
+  'reed-switch': REED,
   // 'addressable-led-strip' has NO template on purpose: its category is deliberately part-less until the
   // multi-rail power model lands (#22), so select() resolves the tag to an honest coverage omission —
   // never a wired substitute (#21). 'speaker' and 'audio-amplifier' likewise stay templateless (the
