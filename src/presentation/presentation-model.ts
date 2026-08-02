@@ -1,0 +1,326 @@
+// The CANONICAL presentation model (Phase 1 UX Foundation) — the single React-free, theme-free
+// derivation layer between the domain results and every renderer. BOTH renderArtifactText (the
+// CLI/adversary text surface) and the web screens consume THESE models; neither re-derives. The
+// derivations that previously lived duplicated in render-text.ts and artifact-view.tsx moved here:
+// the multi-unit wired-count aggregate, the unrepresentable-vs-coverage dedup (#56), claim status
+// wording, and the withheld-power mapping (#22). The UX-repair pass added: truthful wording
+// PROVENANCE (yourWords = verbatim user input ONLY; designNotes = synthesized/normalized — never
+// mixed), novice-first labels with the internal enum kept as secondary technical detail, the
+// design-status summary, and derived REQUIRED ACTIONS (what / why it matters / next step). All
+// user-facing domain-honesty wording is sourced from ./honesty — composed, never re-typed. Layering:
+// shared models + recommender types only; no React, no DOM, no theme.
+
+import type { Requirements, FunctionTag, ProjectType, McuFamily, SupplySource } from '../shared/models/requirements';
+import type { BomLine } from '../shared/models/bom';
+import type { RecommendationResult } from '../modules/recommend/recommender';
+import type { CheckStatus } from '../checks/types';
+import {
+  CLAIM_STATUS_WORD,
+  STRUCTURAL_TIER_LABEL,
+  CLAIMS_HEADING,
+  CLAIMS_DISCLAIMER,
+  UNVERIFIED_SUGGESTION,
+  COVERAGE_HEADING,
+  UNACCOUNTED_IO_HEADING,
+  MULTI_UNIT_NOTE,
+  UNREPRESENTABLE_HEADING,
+  UNREPRESENTABLE_SUFFIX,
+  DESIGN_NOTES_LABEL,
+  POWER_WITHHELD_HEADING,
+  NOT_CHECKED_HEADING,
+  NOT_CHECKED_NOTE,
+} from './honesty';
+
+// ---- novice-first labels (presentation vocabulary; the enum stays as secondary technical detail) --
+
+const PURPOSE_LABELS: Record<ProjectType, string> = {
+  'sensor-logger': 'Sensing / data logging',
+  'actuator-control': 'Controlling motors or devices',
+  'indicator-display': 'Indicators and displays',
+  'power-supply': 'Power supply',
+  'data-comm': 'Data communication',
+  audio: 'Audio',
+  robotics: 'Robotics',
+  other: 'Other project type',
+};
+
+const FAMILY_LABELS: Record<McuFamily, string> = {
+  esp32: 'ESP32 board',
+  esp8266: 'ESP8266 board',
+  rp2040: 'Raspberry Pi Pico (RP2040) board',
+  'atmega328-arduino': 'Arduino Uno-class board',
+  stm32: 'STM32 board',
+  none: 'No microcontroller',
+  other: 'Another controller',
+};
+
+const SOURCE_LABELS: Record<SupplySource, string> = {
+  usb: 'USB power',
+  battery: 'Battery power',
+  'mains-adapter': 'Wall adapter',
+  unspecified: 'Not decided yet',
+};
+
+const humanizeTag = (tag: FunctionTag): string => tag.replace(/-/g, ' ');
+
+// ---- Requirements review ---------------------------------------------------------------------------
+
+export interface ReviewFunction {
+  tag: FunctionTag;
+  /** Novice-readable label; the raw tag stays available as secondary technical detail. */
+  label: string;
+  /** The user-attributed quantity (functionCounts). Absent = legacy io-derived quantity downstream. */
+  count?: number;
+}
+
+export interface RequirementsReviewModel {
+  purpose: { label: string; technical: string };
+  controller: { label: string; technical: string; requestedPart?: string };
+  supply: {
+    railVolts: number;
+    source: string;
+    sourceLabel: string;
+    rails: { volts: number; name?: string }[];
+  };
+  functions: ReviewFunction[];
+  /** Constraints as plain readable lines. */
+  constraints: string[];
+  /** Honestly-derived BLOCKING gaps the conversation did not pin — shown BEFORE what was understood. */
+  unresolved: string[];
+  /** True when unresolved power/controller information must block generation. */
+  blocking: boolean;
+  /** VERBATIM user input ONLY (transcript quotes + session-carried values). Never synthesized text. */
+  yourWords: string[];
+  /** Synthesized/normalized notes from extraction. NEVER labeled as the user's words. */
+  designNotes?: string;
+}
+
+function constraintLine(c: Requirements['constraints'][number]): string {
+  switch (c.kind) {
+    case 'budget':
+      return `budget: at most $${c.maxUsd}`;
+    case 'battery-powered':
+      return `battery powered: ${c.value ? 'yes' : 'no'}`;
+    case 'max-current-ma':
+      return `maximum current: ${c.value} mA`;
+    case 'through-hole-only':
+      return `through-hole parts only: ${c.value ? 'yes' : 'no'}`;
+    case 'form-factor':
+      return `form factor: ${c.value}`;
+  }
+}
+
+export function requirementsReviewModel(
+  req: Requirements,
+  opts: { yourWords?: string[] } = {},
+): RequirementsReviewModel {
+  const unresolved: string[] = [];
+  if (req.supply.railVolts === 0) {
+    unresolved.push('supply rail voltage not specified');
+  }
+  if (req.supply.source === 'unspecified') {
+    unresolved.push('power source not specified');
+  }
+  if (req.mcu.family === 'other' && req.mcu.part === undefined) {
+    unresolved.push('microcontroller not pinned (family "other" with no named part)');
+  }
+  return {
+    purpose: { label: PURPOSE_LABELS[req.projectType], technical: req.projectType },
+    controller: {
+      label: FAMILY_LABELS[req.mcu.family],
+      technical: req.mcu.family,
+      requestedPart: req.mcu.part,
+    },
+    supply: {
+      railVolts: req.supply.railVolts,
+      source: req.supply.source,
+      sourceLabel: SOURCE_LABELS[req.supply.source as SupplySource] ?? req.supply.source,
+      rails: (req.supply.rails ?? []).map((r) => ({ volts: r.volts, name: r.name })),
+    },
+    functions: req.functions.map((tag) => ({
+      tag,
+      label: humanizeTag(tag),
+      count: req.functionCounts?.[tag],
+    })),
+    constraints: req.constraints.map(constraintLine),
+    unresolved,
+    blocking: unresolved.length > 0,
+    yourWords: [...(opts.yourWords ?? [])],
+    designNotes: req.notes,
+  };
+}
+
+// ---- Design result ---------------------------------------------------------------------------------
+
+export interface PresentedConnection {
+  name: string;
+  /** "U1.GPIO1 — SW1.1", or "(no pins)" for an empty net — the shared joined form. */
+  pins: string;
+}
+
+export interface PresentedWithheldPower {
+  /** "U2.VCC" — the raw endpoint (secondary technical detail). */
+  endpoint: string;
+  /** The part the novice recognizes (mpn/role), for the primary explanation. */
+  partLabel: string;
+  reason: string;
+  status: 'violated' | 'unknown';
+}
+
+export interface PresentedCheck {
+  id: string;
+  tierLabel: string;
+  status: CheckStatus;
+  /** The honesty verdict word (met / not met / not determined) — never re-typed by a renderer. */
+  statusWord: string;
+  scope: string;
+}
+
+export interface RequiredAction {
+  what: string;
+  whyItMatters: string;
+  nextStep: string;
+}
+
+export type DesignOverallState = 'ready-for-review' | 'requires-attention' | 'blocked';
+
+export interface DesignStatusSummary {
+  overall: DesignOverallState;
+  label: string;
+  parts: number;
+  connections: number;
+  withheld: number;
+  omittedOrUnresolved: number;
+}
+
+export interface DesignPresentationModel {
+  status: DesignStatusSummary;
+  /** What happened / why it matters / what to do next — rendered BEFORE the BOM when non-empty. */
+  requiredActions: RequiredAction[];
+  parts: BomLine[];
+  /** Present exactly when a BOM quantity exceeds the wired count of that MPN (the honest aggregate). */
+  multiUnitNote?: string;
+  connections: PresentedConnection[];
+  withheldPower: PresentedWithheldPower[];
+  /** Requested capabilities omitted — coverage, verbatim. */
+  omitted: { request: string; reason: string }[];
+  unaccountedIo: { field: string; request: string; reason: string }[];
+  /** #56 dedup applied: values already surfaced as coverage lines render exactly once. */
+  unrepresentable: string[];
+  designNotes?: string;
+  checks: PresentedCheck[];
+  notChecked: string;
+  headings: {
+    omitted: string;
+    unaccountedIo: string;
+    unrepresentable: string;
+    unrepresentableSuffix: string;
+    designNotesLabel: string;
+    withheldPower: string;
+    checks: string;
+    notChecked: string;
+  };
+  disclaimers: { unverified: string; checks: string };
+  multiUnitNoteText: string;
+}
+
+const OVERALL_LABEL: Record<DesignOverallState, string> = {
+  'ready-for-review': 'Ready for review',
+  'requires-attention': 'Requires attention',
+  blocked: 'Blocked',
+};
+
+export function designPresentationModel(result: RecommendationResult): DesignPresentationModel {
+  const { bom, netlist, claims, coverage, unaccountedIo } = result;
+
+  // The multi-unit aggregate (#2): a line whose quantity exceeds the number of that MPN actually wired
+  // is rendered for ONE representative — the note says so. count > 0 guards minimal fixtures.
+  const wiredCount = (mpn: string): number => netlist.components.filter((c) => c.mpn === mpn).length;
+  const hasAggregate = bom.lines.some(
+    (line) => wiredCount(line.mpn) > 0 && line.quantity > wiredCount(line.mpn),
+  );
+
+  // #56 dedup: a value already surfaced as a coverage line renders exactly once.
+  const unrepresentable = (result.unrepresentable ?? []).filter(
+    (v) => !coverage.some((c) => c.request === v || c.request === `${v} (function)`),
+  );
+
+  // The part a novice recognizes for a withheld endpoint: resolve the ref to its mpn (fallback: ref).
+  const partLabelFor = (ref: string): string =>
+    netlist.components.find((c) => c.ref === ref)?.mpn ?? ref;
+
+  const withheldPower: PresentedWithheldPower[] = (result.withheldPower ?? []).map((w) => ({
+    endpoint: `${w.destComponent}.${w.destPin}`,
+    partLabel: partLabelFor(w.destComponent),
+    reason: w.reason,
+    status: w.status,
+  }));
+
+  // Required actions — what happened / why it matters / next step, derived from the honest surfaces.
+  const requiredActions: RequiredAction[] = [
+    ...withheldPower.map((w) => ({
+      what: `A power connection for ${w.partLabel} was not generated.`,
+      whyItMatters: w.reason,
+      nextStep:
+        w.status === 'violated'
+          ? 'Add a compatible supply or a step-down regulator for this part, then generate again.'
+          : "Find this part's supply voltage on its datasheet — compatibility could not be determined without it.",
+    })),
+    ...coverage.map((c) => ({
+      what: `${c.request} could not be included.`,
+      whyItMatters: `${c.reason} — the design is missing something you asked for.`,
+      nextStep: 'Source this part separately, or adjust the project in conversation.',
+    })),
+  ];
+
+  const omittedOrUnresolved = coverage.length + unaccountedIo.length + unrepresentable.length;
+  const requiresAttention =
+    withheldPower.length > 0 || omittedOrUnresolved > 0 || claims.some((c) => c.status === 'violated');
+  const overall: DesignOverallState = requiresAttention ? 'requires-attention' : 'ready-for-review';
+
+  return {
+    status: {
+      overall,
+      label: OVERALL_LABEL[overall],
+      parts: bom.lines.length,
+      connections: netlist.nets.length,
+      withheld: withheldPower.length,
+      omittedOrUnresolved,
+    },
+    requiredActions,
+    parts: bom.lines,
+    multiUnitNote: hasAggregate ? MULTI_UNIT_NOTE : undefined,
+    connections: netlist.nets.map((net) => ({
+      name: net.name,
+      pins:
+        net.connections.length === 0
+          ? '(no pins)'
+          : net.connections.map((c) => `${c.component}.${c.pin}`).join(' — '),
+    })),
+    withheldPower,
+    omitted: coverage.map((c) => ({ request: c.request, reason: c.reason })),
+    unaccountedIo: unaccountedIo.map((l) => ({ field: l.field, request: l.request, reason: l.reason })),
+    unrepresentable,
+    designNotes: result.designNotes,
+    checks: claims.map((c) => ({
+      id: c.verifierId,
+      tierLabel: STRUCTURAL_TIER_LABEL,
+      status: c.status,
+      statusWord: CLAIM_STATUS_WORD[c.status],
+      scope: c.scope,
+    })),
+    notChecked: NOT_CHECKED_NOTE,
+    headings: {
+      omitted: COVERAGE_HEADING,
+      unaccountedIo: UNACCOUNTED_IO_HEADING,
+      unrepresentable: UNREPRESENTABLE_HEADING,
+      unrepresentableSuffix: UNREPRESENTABLE_SUFFIX,
+      designNotesLabel: DESIGN_NOTES_LABEL,
+      withheldPower: POWER_WITHHELD_HEADING,
+      checks: CLAIMS_HEADING,
+      notChecked: NOT_CHECKED_HEADING,
+    },
+    disclaimers: { unverified: UNVERIFIED_SUGGESTION, checks: CLAIMS_DISCLAIMER },
+    multiUnitNoteText: MULTI_UNIT_NOTE,
+  };
+}

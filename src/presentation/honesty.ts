@@ -78,3 +78,16 @@ export const DESIGN_NOTES_LABEL = 'Design notes: ';
  * "safe" / "validated" / "electrically correct" language (which a hobbyist reads as endorsement).
  */
 export const POWER_WITHHELD_HEADING = 'Power connections not generated';
+
+/** Heading over the what-was-not-checked block (Phase 1 UX Foundation) — the honest ceiling, named. */
+export const NOT_CHECKED_HEADING = 'What was not checked';
+
+/**
+ * The ADR-0013 §10 ceiling stated plainly for the hobbyist: what NO check in this output examined.
+ * Rendered so "the checks are green" can never be read as more than it means. This names the bound —
+ * it is not a disclaimer replacement; the standing unverified-suggestion line still accompanies wiring.
+ */
+export const NOT_CHECKED_NOTE =
+  'Not checked in this suggestion: electrical correctness and safety, current draw and power sufficiency, ' +
+  'whether each part actually fits your purpose beyond its category, signal-level compatibility, and cost. ' +
+  'The checks above are structural only.';

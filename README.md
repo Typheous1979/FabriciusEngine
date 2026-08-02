@@ -37,6 +37,16 @@ docker run --rm -v "$PWD":/workspaces/FabriciusEngine -w /workspaces/FabriciusEn
   fabricius-dev bash -lc "npm ci && npm run lint && npm run typecheck && npm test"
 ```
 
+### The local web interface
+```bash
+npm run web
+```
+Serves on the **fixed port 5176** (host `0.0.0.0`, `strictPort` — if 5176 is busy it fails clearly
+rather than drifting to another port). The dev container forwards 5176 (“Fabricius Web”) and opens
+your browser automatically when supported; if it doesn't, use the VS Code **Ports** panel → 5176 →
+**Open in Browser**. Dev-container configuration changes may require **“Reopen in Container”** (or a
+one-time rebuild) before the forward takes effect.
+
 ### The canonical gate
 **“Green” means green inside the container:** `npm ci → npm run lint → npm run typecheck → npm test`.
 GitHub Actions (`.github/workflows/ci.yml`) is a redundant convenience check on push, **not** the gate of

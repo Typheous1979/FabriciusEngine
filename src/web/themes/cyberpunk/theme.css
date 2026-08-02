@@ -1,0 +1,74 @@
+/* CYBERPUNK — the default theme (Phase 1 UX repair). Restrained INDUSTRIAL INSTRUMENTATION, not a
+   generic dark admin panel: layered graphite surfaces (three visible strata over a blue-graphite
+   base, never flat black), readable sans body type with display/mono reserved for branding, labels,
+   and technical data, restrained cyan for navigation/primary actions, AMBER for unresolved,
+   MAGENTA-RED for blocked/violated, glow limited to active focus/primary state, and a subtle
+   technical grid marking (via the optional --grid-line token) on the header and status strip.
+   Every value satisfies the token contract (token-contract.ts); principal text/surface and
+   status-on-surface pairings target WCAG AA. This directory is the ONLY place cyberpunk values exist. */
+
+html[data-theme='cyberpunk'] {
+  /* layered graphite — base, two strata up, one down (inputs) */
+  --color-bg: hsl(216, 20%, 9%);
+  --color-surface: hsl(216, 17%, 12.5%);
+  --color-surface-raised: hsl(215, 15%, 16.5%);
+  --color-surface-sunken: hsl(217, 22%, 7%);
+
+  /* text hierarchy — near-white on graphite (AA at body sizes) */
+  --color-text: hsl(210, 28%, 91%);
+  --color-text-muted: hsl(214, 12%, 66%);
+
+  /* accents — restrained cyan for navigation and primary actions only */
+  --color-accent: hsl(187, 82%, 52%);
+  --color-accent-strong: hsl(187, 90%, 66%);
+
+  /* borders */
+  --color-border: hsl(217, 14%, 24%);
+
+  /* claim statuses — colour reinforces; the text/glyph carries the meaning */
+  --color-status-met: hsl(150, 55%, 60%);
+  --color-status-not-met: hsl(340, 88%, 68%);
+  --color-status-unknown: hsl(40, 92%, 60%);
+
+  /* feedback — AMBER = unresolved/attention, MAGENTA-RED = blocked/violated */
+  --color-warn: hsl(40, 92%, 60%);
+  --color-error: hsl(340, 88%, 68%);
+  --color-success: hsl(150, 55%, 60%);
+
+  /* spacing rhythm — slightly airier than default for surface depth to read */
+  --space-1: 0.4rem;
+  --space-2: 0.8rem;
+  --space-3: 1.35rem;
+  --space-4: 2.2rem;
+
+  /* typography — readable sans body; mono display for branding/labels/technical data only */
+  --font-body: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace;
+  --font-size-body: 1rem;
+  --font-size-small: 0.85rem;
+
+  /* radius */
+  --radius: 4px;
+
+  /* elevation/glow — reserved for active focus / primary state (the entire glow budget) */
+  --shadow-elev: 0 0 0.6rem hsla(187, 82%, 52%, 0.35);
+  --shadow-elev-passive: 0 1px 0 hsla(0, 0%, 0%, 0.35);
+
+  /* subtle technical marking — a faint engineering grid (header + status strip consume it) */
+  --grid-line: repeating-linear-gradient(
+      90deg,
+      hsla(210, 30%, 80%, 0.025) 0,
+      hsla(210, 30%, 80%, 0.025) 1px,
+      transparent 1px,
+      transparent 24px
+    );
+
+  /* focus visibility — solid, unmistakable, not glow-dependent */
+  --focus-ring: 2px solid hsl(187, 90%, 66%);
+
+  /* motion — brief and functional only */
+  --motion-fast: 120ms;
+  --motion-medium: 200ms;
+
+  color-scheme: dark;
+}
