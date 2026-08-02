@@ -45,6 +45,29 @@ describe('.devcontainer/devcontainer.json — port forwarding for the host brows
   });
 });
 
+describe('.devcontainer/devcontainer.json — Python for Claude Code hooks (dev tooling, NOT a product dependency)', () => {
+  const dc = () => JSON.parse(read('.devcontainer/devcontainer.json')) as {
+    features?: Record<string, { version?: string }>;
+    forwardPorts?: number[];
+  };
+
+  it('declares the official Dev Containers Python feature', () => {
+    const features = dc().features ?? {};
+    const key = Object.keys(features).find((k) => k.includes('devcontainers/features/python'));
+    expect(key).toBeTruthy();
+  });
+
+  it('pins an explicit stable Python version (never "latest"/"os-provided")', () => {
+    const features = dc().features ?? {};
+    const key = Object.keys(features).find((k) => k.includes('devcontainers/features/python'))!;
+    expect(features[key]?.version).toMatch(/^3\.\d+$/);
+  });
+
+  it('the port-forwarding configuration remains intact alongside the feature', () => {
+    expect(dc().forwardPorts).toContain(5176);
+  });
+});
+
 describe('.claude/skills/local-web-review — the UX-review skill with its safety constraints', () => {
   const skill = () => read('.claude/skills/local-web-review/SKILL.md');
 
