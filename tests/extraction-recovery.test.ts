@@ -31,7 +31,7 @@ import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import { renderArtifactText } from '../src/presentation/render-text';
 import { UNACCOUNTED_IO_HEADING } from '../src/presentation/honesty';
-import { generateDesign, recoveryMessage } from '../src/cli/interview-session';
+import { generateDesign, recoveryMessage } from '../src/application/interview-session';
 
 // The exact sentence the operator locked as the honesty constraint — asserted VERBATIM below.
 const NOTES_NOT_SUBSTITUTE = 'do not pick a similar-looking tag as a stand-in; record it verbatim in notes.';

@@ -17,7 +17,9 @@
     "eval:smoke": "vite-node src/evals/runner/cli.ts smoke",
     "eval": "vite-node src/evals/runner/cli.ts full",
     "eval:calibrate": "vite-node src/evals/runner/cli.ts calibrate",
+    "serve": "vite-node src/api/serve.ts",
     "web": "vite",
+    "web:live": "vite-node src/supervisor/web-live.ts",
     "web:build": "vite build"
   },
   "dependencies": {

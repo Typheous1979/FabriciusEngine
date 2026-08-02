@@ -1,6 +1,71 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — Phase 1 LOCAL RUNTIME BRIDGE: the browser talks to the real local engine (PR closes nothing)
+- **Purpose met, credential fence held:** the web interface now runs the REAL conversation → extraction
+  → recommendation → presentation pipeline locally, and the provider key exists in exactly ONE process.
+  The browser has no key, asks for none, sends no Authorization header, and — proved by scanning the
+  built bundle — carries neither the Anthropic SDK nor a credential (the one `ANTHROPIC_API_KEY` string
+  in `dist/` is the operator instruction *"set ANTHROPIC_API_KEY in your environment"*, which is the
+  honest thing to show when no key is configured).
+- **Neutral application seam:** `src/cli/interview-session.ts` → `src/application/interview-session.ts`.
+  A pure `git mv` at the same directory depth, so every relative import inside is byte-unchanged; the
+  CLI, the adversary and the new server all import the ONE module, and `src/cli/` now holds only
+  `interview.ts`. Guard-tested: nothing imports the retired path, and no module under `src/api/`
+  imports from `src/cli/`. The #56 enrichment became `enrichWithSessionHonesty(result, priorInvalidTags)`
+  — extracted, not copied, so the HTTP two-step flow and the CLI's one-step `/done` cannot drift; the
+  empty case returns the SAME object reference (byte-identical artifacts, asserted).
+- **One shared contract** (`src/api/contract.ts`): types + pure narrowing validators + the closed
+  nine-code vocabulary + `SAFE_MESSAGES` + the three limits. Hand-written validators rather than ajv
+  DELIBERATELY — the domain models keep their ajv single source (the server re-validates `Requirements`
+  with THAT validator, never a copy), while the envelope validators run identically in Node and the
+  browser with zero bundle cost. Locked: the contract imports types only, names no schema, and the
+  limits/vocabulary are declared nowhere else in `src/`.
+- **The transport is deliberately boring:** `node:http`, ~180 lines, no Express/Fastify/WebSocket/RPC.
+  Loopback 127.0.0.1:5177, no CORS headers at all (Vite's `/api` proxy makes every call same-origin),
+  body read with a hard 64 KB ceiling that destroys the request instead of buffering, malformed JSON
+  answered as `bad-request` without touching the process, and OUTBOUND responses validated against the
+  same contract before they reach the wire.
+- **Browser-carried, server-validated state.** No session ids, no server-side map, no cookies, no
+  database, no persistence — `AppState` IS the carried state, projected once by `continuationOf`. A
+  server restart loses nothing the browser holds, and a failure is non-destructive by construction: the
+  reducer has no path from `failed` to `review` or `result`, so a failed extraction can never be
+  mistaken for a successful one. One subtlety worth recording: the interpretation is deliberately NOT
+  read back from the wire — a server response must never be able to clear a contradiction the operator
+  raised.
+- **Review-pass finding, fixed before the PR:** the contradiction and unresolved-power gates existed
+  only in the browser. A gate that lives in the UI is an assumption about the client, not a guarantee —
+  `/api/generate` now refuses both server-side (the fixture requirements in the handler suite had to
+  become genuinely resolved, which is itself the honest consequence).
+- **`npm run web:live`** — a repository-owned supervisor (`src/supervisor/`, zero new dependencies).
+  Policy lives in `supervisor-core.ts` behind an injected IO seam, so the environment split, sibling
+  termination, exit-code propagation, Ctrl-C and the occupied-port refusal are all proved over FAKE
+  children with no real port bound and no real key. The Vite child's environment has the key DELETED
+  (not blanked — an empty variable is still a variable Vite could inline), along with 8 other provider
+  secrets, and gains `VITE_FABRICIUS_RUNTIME=local-live`.
+- **Two modes, never substituted.** Runtime selection is explicit and one-way: `local-live` is chosen by
+  that env marker, and when the server is unreachable the page shows an honest startup failure with a
+  retry. It does NOT quietly mount the demonstration — showing a fixed GPS-tracker scenario to someone
+  who believes they are looking at their own project is the worst lie this interface could tell.
+- **Red-first, then green:** the relocation and the boundary change were captured as a failing typecheck
+  surface first (16 errors across `main.tsx` + 5 web suites), then closed. New deterministic suites:
+  `api-contract` (23), `api-handlers` (33), `web-server-runtime` (18), `supervisor-web-live` (15),
+  `web-local-live-flow` (7 — React shell → server runtime → ApiClient → injected fetch → the REAL router
+  → the REAL handlers → fake LLM + fixture catalog, no socket anywhere), `application-seam` (10);
+  `web-boundaries-guard` widened to forbid provider SDKs, server/CLI/application imports, `process.env`,
+  credential-shaped identifiers and authorization headers anywhere under `src/web`. Intent-preserving
+  updates flagged: `web-app-state` (rewritten for the carried-state reducer), `web-ux-truth` (two stubs
+  moved to the evolved boundary; the extraction-failure case now rejects with a CODED `RuntimeFailure`,
+  which is stricter — a foreign error's text no longer reaches the screen at all).
+- **Gate:** `npm ci` ✓ lint ✓ typecheck ✓ test **697 passed | 23 skipped (78 files)** · web:build ✓
+  (287 modules) · eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5, V=U=0) + smoke **7/7** ·
+  properties **4/4** seed 20260705 · `src/presentation/` untouched (CLI/render output unchanged; the
+  snapshot + power + unrepresentable locks green) · SPEC/ARCHITECTURE/ROADMAP/PROPERTIES/CLAUDE/
+  `.claude/settings.json`/`evals/`/`decisions/` all clean.
+- **NO live operator validation is claimed.** The four manual checks (keyless start, a real keyed
+  multi-turn conversation, explicit generation, and stopping the API server mid-conversation) are the
+  operator's — no metered conversation was run autonomously.
+
 ## 2026-08-02 — chore/persist-claude-tooling: persist the Claude Code tooling config (prerequisite, PR closes nothing)
 - **Scope:** tooling configuration ONLY. No runtime bridge, no product code, no eval/adversary/web
   surfaces touched. Prerequisite branch off main `c9e7b39`.

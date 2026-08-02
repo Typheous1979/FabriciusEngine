@@ -11,7 +11,7 @@ import { BRIEF_POOL, CANARY_BRIEF, CANARY_PERSONA, buildPersona } from '../src/a
 import { collectRunPatterns } from '../src/adversary/patterns';
 import { MockLlmClient } from '../src/shared/llm/mock-llm-client';
 import { applyRequirementsDefaults, type AdversaryVerdict, type CompletionJudgment } from '../src/shared/models';
-import type { GenerateOutcome, InterviewSessionDeps } from '../src/cli/interview-session';
+import type { GenerateOutcome, InterviewSessionDeps } from '../src/application/interview-session';
 
 const CONTINUE: CompletionJudgment = { done: false, sufficient: false, missing: 'more' };
 const OK: GenerateOutcome = { ok: true, requirements: applyRequirementsDefaults({}), rendered: 'THE-SCREEN' };

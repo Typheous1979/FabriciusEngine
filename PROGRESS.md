@@ -1,6 +1,42 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**Phase 1 Local Runtime Bridge (branch `feat/phase1-local-runtime-bridge`, off main `de8eafc` = PR #81
+merge). PR OPEN, closes nothing, claims NO live operator validation.** The browser now talks to the REAL
+local engine — conversation, extraction, recommendation, presentation — with the provider credential
+never leaving the API-server process. **Neutral application seam:** `src/cli/interview-session.ts` →
+`src/application/interview-session.ts` (pure relocation, same depth so every internal import is
+byte-identical); CLI + adversary + server all consume it, and the server imports NOTHING from `src/cli/`
+(mechanically guard-tested). The #56 session-seam enrichment was extracted as
+`enrichWithSessionHonesty` so the HTTP two-step (extract, then an explicitly requested generate) applies
+the IDENTICAL honesty the CLI's one-step `/done` applies — the empty case returns the result object
+untouched, which is what keeps artifacts byte-identical. **Shared API contract**
+(`src/api/contract.ts`, types-only imports): request/response types, pure narrowing validators, the
+CLOSED nine-code error vocabulary, `SAFE_MESSAGES`, and the three limits (body 64 KB / transcript 40
+turns / message 4 KB, measured in BYTES). Browser client and server handlers consume THAT module — no
+parallel schema; `Requirements` stays ajv-validated by its existing single source. **Thin `node:http`
+server** on **127.0.0.1:5177** (loopback only, NO CORS headers, no framework); Vite keeps
+**0.0.0.0:5176** and proxies `/api`. Four endpoints: `GET /api/capabilities` (`mode:"local-live"`,
+`keyConfigured`, `model`), `POST /api/turn` (one reply + next state), `POST /api/extract` (validated
+Requirements + the SERVER-composed `RequirementsReviewModel`), `POST /api/generate` (the SERVER-composed
+`DesignPresentationModel`). **State:** browser-carried, server-validated on every request — no session
+ids, no server-side session map, no cookies, no database, no transcript persistence; `AppState` IS the
+carried state, projected by `continuationOf`. **Explicit generation:** neither the LLM sufficiency
+judgment nor extraction can produce a design; the contradiction and unresolved-power gates are now
+enforced SERVER-SIDE as well as in the browser (a review-pass finding, fixed before the PR).
+**Credential isolation:** `npm run web:live` (repository-owned supervisor, zero new dependencies)
+forwards `ANTHROPIC_API_KEY` to the API child only and DELETES it — plus 8 other provider-secret vars —
+from the Vite child, sets `VITE_FABRICIUS_RUNTIME=local-live`, kills the sibling when either child
+exits, propagates exit codes, handles Ctrl-C, prints names never values, and FAILS on an occupied port
+rather than killing anything. `npm run serve` + `npm run web` stay for debugging. **Both modes
+preserved:** local-live failure NEVER activates offline-demo — an unreachable server renders the honest
+startup screen with a retry. Gate green in-container: `npm ci` ✓ lint ✓ typecheck ✓ test **697 | 23
+skipped (78 files)** · web:build ✓ (287 modules; bundle scanned — no SDK, no key, only the operator
+instruction copy naming the env var) · eval **9/9 suiteMean 1.000** (S 5/6/5/7/7/8/6/5/5, V=U=0) + smoke
+**7/7** · properties **4/4** seed 20260705 · locked surfaces clean. **The four operator live checks
+(no-key start, keyed multi-turn, explicit generation, API-server-stopped honesty) are NOT run — no
+metered conversation was executed autonomously.**
+
 **Phase 1 Web Interface — Increment 1: shell + tokens + three product states (branch
 `feat/phase1-web-shell`, off main `200761c` = PR #78 merge). PR OPEN, closes nothing.**
 Per-instance operator authorization executed under the lift-glob protocol: SPEC.md §4 minimally

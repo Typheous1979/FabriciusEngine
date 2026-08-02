@@ -19,5 +19,16 @@ export default defineConfig({
     port: 5176,
     strictPort: true,
     open: false, // the browser opens on the HOST via the dev container's onAutoForward, not from inside
+    proxy: {
+      // The local runtime bridge: the browser calls same-origin /api/* and Vite forwards to the
+      // loopback API server. The API server itself is NOT reachable from the host — it binds
+      // 127.0.0.1 only — and it sets NO CORS headers, because nothing cross-origin ever reaches it.
+      // The provider key lives in that server's process and never enters this dev server's
+      // environment (npm run web:live scrubs it from the Vite child).
+      '/api': {
+        target: 'http://127.0.0.1:5177',
+        changeOrigin: false,
+      },
+    },
   },
 });

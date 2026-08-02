@@ -16,6 +16,7 @@ import {
   designPresentationModel,
 } from '../src/presentation/presentation-model';
 import type { RecommendationResult } from '../src/modules/recommend/recommender';
+import { RuntimeFailure } from '../src/web/runtime-failure';
 
 afterEach(cleanup);
 
@@ -88,17 +89,20 @@ describe('generation blocking', () => {
   });
 
   it('blocking unresolved power information disables generation with the reason beside the action', async () => {
+    const unresolved = applyRequirementsDefaults({
+      projectType: 'sensor-logger',
+      mcu: { family: 'atmega328-arduino' },
+      supply: { railVolts: 5, source: 'unspecified' },
+      io: { ...DEFAULT_IO, uart: 1 },
+      functions: ['gps'],
+    });
     shellWith({
-      extractRequirements: () =>
-        Promise.resolve(
-          applyRequirementsDefaults({
-            projectType: 'sensor-logger',
-            mcu: { family: 'atmega328-arduino' },
-            supply: { railVolts: 5, source: 'unspecified' },
-            io: { ...DEFAULT_IO, uart: 1 },
-            functions: ['gps'],
-          }),
-        ),
+      extractRequirements: (state) =>
+        Promise.resolve({
+          requirements: unresolved,
+          review: requirementsReviewModel(unresolved, { yourWords: [] }),
+          state,
+        }),
     });
     await driveToReview();
     const generate = screen.getByRole('button', { name: /confirm and generate/i }) as HTMLButtonElement;
@@ -107,7 +111,11 @@ describe('generation blocking', () => {
   });
 
   it('a runtime extraction failure blocks generation with the reason', async () => {
-    shellWith({ extractRequirements: () => Promise.reject(new Error('extraction failed hard')) });
+    // The runtime boundary rejects with a CODED RuntimeFailure; a foreign error's text never surfaces.
+    shellWith({
+      extractRequirements: () =>
+        Promise.reject(new RuntimeFailure('extraction-invalid', 'extraction failed hard')),
+    });
     fireEvent.click(screen.getByRole('button', { name: GUIDED_OPENER }));
     await screen.findByRole('list', { name: /conversation transcript/i });
     fireEvent.click(screen.getByRole('button', { name: /review requirements/i }));

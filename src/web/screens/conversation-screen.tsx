@@ -12,17 +12,25 @@ import { TextInput } from '../primitives/text-input';
 import { SectionHeading } from '../primitives/section-heading';
 import { EmptyState } from '../primitives/empty-state';
 
-export interface DemoBanner {
-  title: string; // "Offline demonstration — Bike GPS Tracker"
+/**
+ * What the runtime IS, rendered where the operator converses. Both runtimes declare one: the offline
+ * demonstration names its fixed scenario, the local-live engine names its model and — when no provider
+ * key is configured — says so in the attention tone instead of leaving the operator to discover it by
+ * failure. The banner is never absent: an unlabelled conversation surface is the masquerade this
+ * product forbids.
+ */
+export interface RuntimeBanner {
+  title: string; // "Offline demonstration — Bike GPS Tracker" / "Local live engine — model …"
   description: string;
   explanation: string;
+  tone: 'info' | 'attention';
 }
 
 export interface ConversationScreenProps {
   turns: TranscriptTurn[];
   busy: boolean;
   error?: string;
-  demoBanner?: DemoBanner;
+  runtimeBanner: RuntimeBanner;
   guidedReplies: string[];
   freeFormSupported: boolean;
   /** The exact inline message shown when free-form input is rejected (composed by the shell). */
@@ -37,7 +45,7 @@ export function ConversationScreen({
   turns,
   busy,
   error,
-  demoBanner,
+  runtimeBanner,
   guidedReplies,
   freeFormSupported,
   rejectionText,
@@ -75,14 +83,12 @@ export function ConversationScreen({
         Conversation
       </SectionHeading>
 
-      {demoBanner !== undefined && (
-        <aside className="fx-demo-banner" aria-label="runtime mode">
-          <p className="fx-demo-banner-title">{demoBanner.title}</p>
-          <p className="fx-note">
-            {demoBanner.explanation} {demoBanner.description}
-          </p>
-        </aside>
-      )}
+      <aside className="fx-demo-banner" aria-label="runtime mode" data-tone={runtimeBanner.tone}>
+        <p className="fx-demo-banner-title">{runtimeBanner.title}</p>
+        <p className="fx-note">
+          {runtimeBanner.explanation} {runtimeBanner.description}
+        </p>
+      </aside>
 
       {interpretationContradicted && (
         <p className="fx-callout" data-tone="attention" role="status">

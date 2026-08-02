@@ -9,7 +9,7 @@ import {
   runInterviewSession,
   type InterviewSessionDeps,
   type SessionOutcome,
-} from '../cli/interview-session';
+} from '../application/interview-session';
 import type { Transcript, TranscriptTurn } from '../modules/conversation/conversation-module';
 import type { LlmClient } from '../shared/llm/llm-client';
 import { BudgetExceededError, type UsageSlice } from '../shared/llm/usage-meter';

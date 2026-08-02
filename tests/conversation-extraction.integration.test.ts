@@ -14,7 +14,7 @@ import {
 } from '../src/modules/conversation/conversation-module';
 import { AnthropicLlmClient } from '../src/shared/llm/anthropic-llm-client';
 import { validateRequirements } from '../src/shared/models';
-import { recoveryMessage } from '../src/cli/interview-session';
+import { recoveryMessage } from '../src/application/interview-session';
 import { makeCheckContext, constraintSupplyRail } from '../src/checks';
 import { normalizeAttributeValue } from '../src/modules/search/normalize';
 import type { Part, BillOfMaterials, Netlist, CheckContext, Requirements } from '../src/checks';

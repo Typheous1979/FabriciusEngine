@@ -14,7 +14,7 @@ import { Interviewer } from '../src/modules/conversation/interviewer';
 import { ConversationStateMachine } from '../src/modules/conversation/conversation-state-machine';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
-import { generateDesign, type InterviewSessionDeps, type SessionOutcome } from '../src/cli/interview-session';
+import { generateDesign, type InterviewSessionDeps, type SessionOutcome } from '../src/application/interview-session';
 import { runAdversaryConversation } from '../src/adversary/driver';
 import { writeRunReport } from '../src/adversary/report';
 

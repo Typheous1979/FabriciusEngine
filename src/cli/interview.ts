@@ -21,7 +21,7 @@ import { ConversationStateMachine } from '../modules/conversation/conversation-s
 import { Interviewer } from '../modules/conversation/interviewer';
 import { TrivialRecommender } from '../modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../modules/search/fixture-provider';
-import { runInterviewSession, generateDesign } from './interview-session';
+import { runInterviewSession, generateDesign } from '../application/interview-session';
 
 async function main(): Promise<void> {
   const client = new AnthropicLlmClient(); // reads ANTHROPIC_API_KEY + ANTHROPIC_MODEL; throws if no key

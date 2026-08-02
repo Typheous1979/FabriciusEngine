@@ -38,10 +38,31 @@ docker run --rm -v "$PWD":/workspaces/FabriciusEngine -w /workspaces/FabriciusEn
 ```
 
 ### The local web interface
+
+There are **two explicit runtimes**, and one never silently substitutes for the other.
+
+**Live — the real engine on your machine (one command):**
+```bash
+ANTHROPIC_API_KEY=… npm run web:live
+```
+Starts and supervises two processes: the local API server on **127.0.0.1:5177** (loopback only — it
+holds your provider key) and Vite on **0.0.0.0:5176** (which is started with every provider-secret
+variable *removed* from its environment, so nothing credential-shaped can reach the browser bundle).
+Vite proxies `/api` to the API server; the page itself never sees a key. Ctrl-C stops both, and if
+either child exits the supervisor stops the other, says which one failed, and propagates its exit code.
+If a required port is occupied it **fails and tells you** — it never kills the occupant.
+
+Without a key the stack still starts: `/api/capabilities` reports `keyConfigured:false`, the page says
+so plainly, and generation is blocked with the reason. It does **not** fall back to the demonstration.
+
+**Offline demonstration — a fixed scenario, no key, no network:**
 ```bash
 npm run web
 ```
-Serves on the **fixed port 5176** (host `0.0.0.0`, `strictPort` — if 5176 is busy it fails clearly
+
+**Debugging the halves separately:** `npm run serve` (API only) and `npm run web` (Vite only).
+
+The web port is **fixed at 5176** (host `0.0.0.0`, `strictPort` — if 5176 is busy it fails clearly
 rather than drifting to another port). The dev container forwards 5176 (“Fabricius Web”) and opens
 your browser automatically when supported; if it doesn't, use the VS Code **Ports** panel → 5176 →
 **Open in Browser**. Dev-container configuration changes may require **“Reopen in Container”** (or a
