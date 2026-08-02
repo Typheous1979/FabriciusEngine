@@ -94,6 +94,11 @@ Power/voltage guidance:
 - When the design genuinely needs more than one voltage rail — for example a 5V peripheral such as a WS2812B strip or a servo alongside a 3.3V-logic microcontroller — populate supply.rails[] with each distinct rail (for example [{ "volts": 5 }, { "volts": 3.3 }]). Only add rails[] when a real second-voltage consumer exists; do not invent one.
 - When everything in the design runs at a single voltage (for example a bare ESP32 on USB, or an all-3.3V sensor design), leave rails out entirely and set railVolts to that one logic voltage. This is the common case.
 
+Power source and conversion guidance (claims, never proof):
+- When a battery or supply is described, populate supply.sourceVolts: chemistry (one of: alkaline, nimh, li-ion, lifepo4) and cellCount when the person stated them; nominalVolts when only a number was said (for example "about 6V"); minVolts/maxVolts ONLY when an explicit or measured range was stated. Never invent or guess a range — an absent bound is honest, an invented one is not.
+- When a regulator or voltage-conversion step is described — the board's own onboard regulator, or a separate converter part — record it in supply.transitions as a CLAIM: {toVolts, via: "board-intrinsic" or "part", part where named, inputPath where named (for example "VSYS"), fromVolts where stated}. A described conversion is what the person BELIEVES, not a verified fact; a deterministic step verifies claims against catalog data downstream. There is no way to mark a transition verified, and you must not imply one.
+- Still populate railVolts/rails[] per the power/voltage guidance above; sourceVolts and transitions describe how those rails are supposedly FED, and never replace them.
+
 Parts and function-tag guidance:
 - Every physical part or component the person requested or agreed to MUST be represented: as a function tag when one genuinely names it, otherwise verbatim in notes. The io counts describe PIN USAGE and NEVER substitute for representing a part — a part captured only as an io count silently disappears from the parts list.
 - Example: three potentiometers for joint feedback -> functions[] includes "potentiometer" (io.analogIn may also be 3; the count complements the tag, never replaces it).

@@ -1,6 +1,69 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — fix/power-chain-feasibility: a declared rail is never its own evidence (consultant-ruled blocker; PR closes nothing)
+- **The live finding (keyed run, PR #82 branch):** Pico + "four AA batteries ≈ 6 V" + declared 6 V and
+  3.3 V rails + notes claiming the onboard regulator converts 6→3.3 + a PAM8302 "on the 6 V rail" was
+  ACCEPTED — 0 withheld, `constraint-battery satisfied "defined 3.3V rail is battery-feasible"`, no
+  conversion hardware anywhere (red probe reproduced this exactly on main pre-fix). Pico VSYS is
+  specified only to 5.5 V; four FRESH alkaline cells reach ~6.6 V. Root cause: `candidateRails` treated
+  every declared rail as an existing feasible rail, an LLM-described regulator functioned as proof, and
+  no part carried an accepted-INPUT range (`supply_voltage` says what a part consumes, not what its
+  power input accepts).
+- **Additive schema, claims-not-proof:** `supply.sourceVolts` (nominal/min/max/chemistry/cellCount) +
+  `supply.transitions` (fromVolts?/toVolts/via part|board-intrinsic/part?/inputPath?). There is NO
+  `verified` flag anywhere by design — extraction records what was DESCRIBED; verification lives solely
+  in `checks/power-chain.ts` against catalog data. Legacy shapes stay schema-valid and byte-identical.
+- **Deterministic source range:** bounded = explicit min+max, or supported chemistry × cellCount via the
+  new `shared/models/battery-chemistry.ts` data table (fresh-cell maxima — alkaline 1.65 V/cell, the
+  exact "6 V nominal is really up to 6.6 V" hazard). Nominal alone may prove VIOLATED (nominal > proven
+  accepted max) and NEVER satisfied; insufficient bounds ⇒ unknown.
+- **Pin/path-specific intrinsic capability as CATALOG DATA:** five attributes on the board fixture —
+  `power_input_path`/`power_input_min`/`power_input_max`/`power_output_rail`/`power_path_evidence` —
+  ALL required (a capability without evidence does not exist). The Pico fixture models VSYS 1.8–5.5 V →
+  3.3 V with the datasheet citation. The range belongs to the NAMED path only: a claim naming VBUS
+  cannot borrow VSYS data (unknown); a board with no modeled path is unknown, never approximated. A
+  flat whole-board range deliberately does not qualify. Zero special cases: no Pico/PAM8302/AA logic
+  exists in the recommender — fixtures + schema + the shared assessor decide everything.
+- **The shared three-valued assessor** (`assessPowerChain`, single-sourced like assessPowerCompat one
+  level up): per candidate rail — direct bounded supply within tolerance ⇒ satisfied; proven transition
+  ⇒ satisfied; deterministically impossible claim ⇒ violated (over-max AND under-min both); everything
+  else ⇒ unknown, including a declared rail with no described path ("a declared rail is never its own
+  evidence"). Chain verdict = the WORST engaged verdict. `via:'part'` claims are unknown until #68
+  makes converter hardware representable — stated, not faked.
+- **Layered enforcement:** (1) review gate — `requirementsReviewModel` gains the requirements-decidable
+  critical unknowns from `powerChainReviewUnresolved` (unestablished source range; rail with no
+  described path) ⇒ blocking at Requirements Review (the old web shell inherits now; PR #82's server
+  gate inherits when it merges main). (2) Defence in depth — recommend() withholds EVERY tie to the
+  rail nets when the engaged chain is violated/unknown (pull-up tops included: the rail's existence is
+  the question), attaches `result.powerChain` (omitted on legacy), and the presentation maps it to the
+  previously-unused **Blocked** overall state with a leading required action. (3) constraint-battery on
+  an engaged chain reports the chain verdict — the "battery-feasible" blessing NEVER appears engaged;
+  legacy wording byte-locked by test.
+- **Interviewer + extraction guidance:** never assert a board regulator accepts a source, never claim
+  current sufficiency, elicit chemistry/cell count or an explicit min–max, phrase conversions as
+  needing verification; extraction populates sourceVolts/transitions as claims and never invents a
+  range (guidance-present locks in the suite).
+- **Red-first:** `tests/power-chain-feasibility.test.ts` (31 tests) written first — module-missing +
+  the behavioral probe on main (0 withheld, VCC net live, "battery-feasible: met") captured as red.
+  Exact-scenario assertions: chain violated naming 5.5 V vs 6 V, no VCC net, U1 withheld, Blocked
+  presentation, no "battery-feasible", review blocking. Controls: bounded 3×AA intrinsic satisfied,
+  USB 5 V direct satisfied, bounded 3.3 V direct satisfied; nominal-only unknown; wrong-path borrow
+  unknown; PAM8302-style part claim unknown; legacy byte-identity + no powerChain key.
+- **Gate:** lint ✓ typecheck ✓ test **609 passed | 23 skipped (73 files)** · eval full **9/9 suiteMean
+  1.000** (S/V/U 5/6/5/7/7/8/6/5/5, V=U=0) + smoke **7/7** · properties **4/4** seed 20260705 ·
+  web:build ✓ · evals/PROPERTIES.md/decisions/ + all governance docs untouched (`git status` clean).
+- **Governance drafts (scratchpad ONLY, not landed, not committed):** `p5-source-to-rail-feasibility.md`
+  (property candidate) + `adr-candidate-power-chain-feasibility.md` — Justin ratifies/places or rejects.
+- **#22 and #68 REMAIN OPEN** — this increment is the deterministic backstop, not power-hardware
+  representation (#68) nor extraction-flattening/netlist rail identity (#22). Known honest residual: an
+  engaged-unproven I²C design also fails pullup-present (its pull-ups genuinely are not tied) — noisy
+  but true; revisit with #68.
+- **PR #82 handling:** stays OPEN and unmerged. After this blocker merges: #82 merges main, reruns its
+  full gate, and the operator repeats the same keyed browser scenario — review must now block on the
+  unestablished battery range, and resolving it must unblock. No live conversation was run this
+  increment.
+
 ## 2026-08-02 — No-key UX correction on PR #82 (operator no-key browser review, second pass)
 - **Operator's no-key review PASSED on identity** (local-live named correctly, offline-demo did not
   activate) and **FAILED on affordances**: Send and Review requirements stayed enabled, a user message
