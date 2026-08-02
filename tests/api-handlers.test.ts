@@ -28,6 +28,8 @@ import { initialContinuationState, MAX_TRANSCRIPT_TURNS, type ContinuationState 
 import { ExtractionValidationError } from '../src/modules/conversation/conversation-module';
 import { AnthropicLlmClient } from '../src/shared/llm/anthropic-llm-client';
 import { applyRequirementsDefaults } from '../src/shared/models';
+import { assessGenerationEligibility } from '../src/application/generation-eligibility';
+import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import type { RecommendationResult } from '../src/modules/recommend/recommender';
 
 const FAKE_KEY = 'sk-ant-THIS-IS-NOT-A-REAL-KEY-0123456789';
@@ -63,6 +65,8 @@ function session(over: Partial<ApiSessionDeps> = {}): ApiSessionDeps {
     judge: async () => ({ done: false, sufficient: false }),
     extract: async () => requirements,
     recommend: async () => emptyResult,
+    // the REAL preflight over the fixture catalog — deterministic, credential-free
+    eligibility: (req) => assessGenerationEligibility(req, new FixtureComponentSearchProvider()),
     ...over,
   };
 }
@@ -445,7 +449,7 @@ describe('POST /api/generate', () => {
     expect(recommend).not.toHaveBeenCalled();
   });
 
-  it('REFUSES to generate over blocking unresolved power/controller information', async () => {
+  it('REFUSES to generate over blocking unresolved power/controller information (typed generation-blocked)', async () => {
     const recommend = vi.fn(async () => emptyResult);
     const unresolved = applyRequirementsDefaults({
       functions: ['button'],
@@ -454,7 +458,7 @@ describe('POST /api/generate', () => {
     const result = await handleGenerate(deps({ session: session({ recommend }) }), {
       requirements: unresolved,
     });
-    expect(result.body).toMatchObject({ ok: false, error: { code: 'bad-request' } });
+    expect(result.body).toMatchObject({ ok: false, error: { code: 'generation-blocked' } });
     expect((result.body as { error: { message: string } }).error.message).toMatch(/power source not specified/);
     expect(recommend).not.toHaveBeenCalled();
   });

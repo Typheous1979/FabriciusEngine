@@ -20,6 +20,7 @@ import { ConversationStateMachine } from '../src/modules/conversation/conversati
 import { Interviewer } from '../src/modules/conversation/interviewer';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
+import { assessGenerationEligibility } from '../src/application/generation-eligibility';
 import { applyRequirementsDefaults, DEFAULT_IO } from '../src/shared/models';
 
 afterEach(cleanup);
@@ -58,6 +59,7 @@ function liveDeps(): ApiDeps {
       judge: (t) => stateMachine.judgeCompletion(t),
       extract: (t, prior) => conversation.extract(t, prior),
       recommend: (r) => recommender.recommend(r, provider),
+      eligibility: (r) => assessGenerationEligibility(r, provider),
     },
   };
 }
@@ -106,9 +108,9 @@ describe('the four-AA/Pico scenario blocks generation in the live runtime', () =
       requirements,
       state: initialContinuationState(),
     });
-    // The server-side review gate refuses outright…
-    expect(gate.status).toBe(400);
-    expect(gate.body).toMatchObject({ ok: false, error: { code: 'bad-request' } });
+    // The server-side eligibility gate refuses outright with the typed code…
+    expect(gate.status).toBe(409);
+    expect(gate.body).toMatchObject({ ok: false, error: { code: 'generation-blocked' } });
     expect((gate.body as { error: { message: string } }).error.message).toMatch(/power|range|rail/i);
 
     // …and even the raw recommender (review gate bypassed entirely) produces a Blocked result with

@@ -28,6 +28,7 @@ import { ConversationStateMachine } from '../src/modules/conversation/conversati
 import { Interviewer } from '../src/modules/conversation/interviewer';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
+import { assessGenerationEligibility } from '../src/application/generation-eligibility';
 import { LIVE_NO_KEY_CONTROL_REASON, LIVE_NO_KEY_NOTICE } from '../src/web/ui-copy';
 
 afterEach(cleanup);
@@ -60,6 +61,7 @@ function liveDeps(): ApiDeps {
       judge: (t) => stateMachine.judgeCompletion(t),
       extract: (t, prior) => conversation.extract(t, prior),
       recommend: (r) => recommender.recommend(r, provider),
+      eligibility: (r) => assessGenerationEligibility(r, provider),
     },
   };
 }

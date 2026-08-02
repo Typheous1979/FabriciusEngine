@@ -1,6 +1,32 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**Generation-eligibility preflight (THIS RUN, fourth operator finding): the correctly-captured
+battery sailed through review.** The live run captured alkaline×4, bounded ~4.5–6.0 V, ESP32, and the
+intrinsic-conversion claim — but review displayed none of it and enabled Confirm and generate; only
+the recommender blocked. Root cause: claim VERIFICATION lived solely inside recommend() — no
+catalog-backed pre-generation gate existed. NEW `src/application/generation-eligibility.ts`
+(`assessGenerationEligibility`): deterministic, designs NOTHING — resolves the board via the newly
+EXPORTED `resolveMcuPart` (the recommender's own resolver, single-sourced), runs the SAME
+assessPowerChain, folds in the sync review blockers; consumed by ALL THREE gates — handleExtract
+embeds `catalogBlockers` into the review model (`extraUnresolved`, deduped), the web disables
+Confirm-and-generate off the same blocking model, and handleGenerate recomputes it and refuses with
+the ONE new typed code **`generation-blocked` (409)** before any recommender work (no design
+constructed or returned). **Review now DISPLAYS the captured power facts**
+(`RequirementsReviewModel.power`): chemistry, cell count, bounded range with basis, each claimed
+conversion labeled with the standing unverified note — and the exact novice blocker
+("…ESP32-WROOM-32 has no modeled power-input path…") in Needs clarification. Demo runtime runs the
+SAME preflight over the fixture catalog. Controls: Pico+bounded-3×AA+modeled-VSYS walks through to a
+design; requirements-only omissions still block; USB/legacy/demo/eval flows untouched; recommender
+blocking stays defence-in-depth; zero ESP32/alkaline/transcript special-casing. Red-first: 14 new tests
+(generation-eligibility 11, web-eligibility 3) with 4 intent-shifted updates flagged (nine→ten
+codes; bad-request→generation-blocked at three gates). Backlog drafts (scratchpad ONLY, not filed):
+`audit-operations-backlog.md` + `catalog-operations-backlog.md` (runtime catalog mutation prohibited
+structurally; provenance/quarantine/promotion; presentation dedup of repeated power-chain actions
+noted as a separate post-merge increment). Gate: `npm ci` ✓ lint ✓ typecheck ✓ test **797 | 23
+skipped (86 files)** · web:build ✓ · eval **9/9 1.000** + smoke **7/7** · properties **4/4** seed
+20260705 · locked surfaces clean.
+
 **Operator-review blockers (THIS RUN): completion handoff, scaffolding leak, power extraction gate.**
 (1) The web assistant NEVER teaches typed commands: the server derives a structured `readyForReview`
 from the SHARED completion judgment (resolveCompletionAction) — a terminating turn answers with the

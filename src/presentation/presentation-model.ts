@@ -11,7 +11,7 @@
 // shared models + recommender types only; no React, no DOM, no theme.
 
 import type { Requirements, FunctionTag, ProjectType, McuFamily, SupplySource } from '../shared/models/requirements';
-import { powerChainReviewUnresolved } from '../checks/power-chain';
+import { powerChainReviewUnresolved, resolveSourceRange } from '../checks/power-chain';
 import type { BomLine } from '../shared/models/bom';
 import type { RecommendationResult } from '../modules/recommend/recommender';
 import type { CheckStatus } from '../checks/types';
@@ -74,6 +74,28 @@ export interface ReviewFunction {
   count?: number;
 }
 
+/** The captured power facts, displayed VERBATIM-faithful on review (operator finding: the captured
+ *  chemistry/count/range/claim were invisible). Derived purely from Requirements — the catalog
+ *  VERDICT arrives separately through the eligibility blockers in `unresolved`. */
+export interface ReviewPowerModel {
+  source: {
+    chemistry?: string;
+    cellCount?: number;
+    nominalVolts?: number;
+    /** Present when the range is bounded (explicit or chemistry-derived); basis names which. */
+    range?: { minVolts: number; maxVolts: number; basis: string };
+  };
+  /** Every claimed conversion, each carrying the standing unverified note. */
+  transitions: {
+    toVolts: number;
+    fromVolts?: number;
+    mechanism: string;
+    part?: string;
+    inputPath?: string;
+    note: string;
+  }[];
+}
+
 export interface RequirementsReviewModel {
   purpose: { label: string; technical: string };
   controller: { label: string; technical: string; requestedPart?: string };
@@ -90,6 +112,9 @@ export interface RequirementsReviewModel {
   unresolved: string[];
   /** True when unresolved power/controller information must block generation. */
   blocking: boolean;
+  /** The captured power facts (source description + claimed conversions) — present exactly when the
+   *  Requirements carry them. */
+  power?: ReviewPowerModel;
   /** VERBATIM user input ONLY (transcript quotes + session-carried values). Never synthesized text. */
   yourWords: string[];
   /** Synthesized/normalized notes from extraction. NEVER labeled as the user's words. */
@@ -111,9 +136,45 @@ function constraintLine(c: Requirements['constraints'][number]): string {
   }
 }
 
+/** The standing wording for a claimed-but-unproven conversion — displayed with every transition. */
+export const TRANSITION_UNVERIFIED_NOTE =
+  'claimed in conversation — not yet verified against catalog data';
+
+const TRANSITION_MECHANISM_LABEL: Record<'part' | 'board-intrinsic', string> = {
+  'board-intrinsic': "the board's onboard regulator",
+  part: 'a separate converter part',
+};
+
+function reviewPowerModel(req: Requirements): ReviewPowerModel | undefined {
+  const { sourceVolts, transitions } = req.supply;
+  if (sourceVolts === undefined && (transitions?.length ?? 0) === 0) {
+    return undefined;
+  }
+  const range = resolveSourceRange(sourceVolts);
+  return {
+    source: {
+      chemistry: sourceVolts?.chemistry,
+      cellCount: sourceVolts?.cellCount,
+      nominalVolts: sourceVolts?.nominalVolts,
+      range:
+        range.bounded && range.minVolts !== undefined && range.maxVolts !== undefined
+          ? { minVolts: range.minVolts, maxVolts: range.maxVolts, basis: range.detail }
+          : undefined,
+    },
+    transitions: (transitions ?? []).map((t) => ({
+      toVolts: t.toVolts,
+      fromVolts: t.fromVolts,
+      mechanism: TRANSITION_MECHANISM_LABEL[t.via],
+      part: t.part,
+      inputPath: t.inputPath,
+      note: TRANSITION_UNVERIFIED_NOTE,
+    })),
+  };
+}
+
 export function requirementsReviewModel(
   req: Requirements,
-  opts: { yourWords?: string[] } = {},
+  opts: { yourWords?: string[]; extraUnresolved?: string[] } = {},
 ): RequirementsReviewModel {
   const unresolved: string[] = [];
   if (req.supply.railVolts === 0) {
@@ -130,6 +191,14 @@ export function requirementsReviewModel(
   // described path. Single-sourced in checks/power-chain.ts (never re-derived here); empty on legacy
   // shapes, so existing reviews are untouched.
   unresolved.push(...powerChainReviewUnresolved(req.supply));
+  // Catalog-verified eligibility blockers (generation-eligibility preflight) — computed by the
+  // caller where the catalog is reachable, merged here so every consumer of `blocking` (the web
+  // gate, the block reason, the server refusal) sees ONE list. Deduplicated against the sync lines.
+  for (const line of opts.extraUnresolved ?? []) {
+    if (!unresolved.includes(line)) {
+      unresolved.push(line);
+    }
+  }
   return {
     purpose: { label: PURPOSE_LABELS[req.projectType], technical: req.projectType },
     controller: {
@@ -149,6 +218,7 @@ export function requirementsReviewModel(
       count: req.functionCounts?.[tag],
     })),
     constraints: req.constraints.map(constraintLine),
+    power: reviewPowerModel(req),
     unresolved,
     blocking: unresolved.length > 0,
     yourWords: [...(opts.yourWords ?? [])],

@@ -21,6 +21,7 @@ import { READY_FOR_REVIEW_MESSAGE } from '../src/modules/conversation/completion
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import { requirementsReviewModel } from '../src/presentation/presentation-model';
+import { assessGenerationEligibility } from '../src/application/generation-eligibility';
 import { applyRequirementsDefaults, DEFAULT_IO, type Requirements } from '../src/shared/models';
 
 afterEach(cleanup);
@@ -50,6 +51,7 @@ function liveDeps(over: Partial<ApiSessionDeps> = {}): ApiDeps {
       judge: async () => ({ done: false, sufficient: false }),
       extract: async () => applyRequirementsDefaults(OMITTED_POWER),
       recommend: (r) => recommender.recommend(r, provider),
+      eligibility: (r) => assessGenerationEligibility(r, provider),
       ...over,
     },
   };
@@ -142,9 +144,10 @@ describe('blocker 3 — the omitted-power extraction blocks review and generatio
       requirements,
       state: initialContinuationState(),
     });
-    expect(gate.status).toBe(400);
-    expect(gate.body).toMatchObject({ ok: false, error: { code: 'bad-request' } });
+    expect(gate.status).toBe(409);
+    expect(gate.body).toMatchObject({ ok: false, error: { code: 'generation-blocked' } });
     expect((gate.body as { error: { message: string } }).error.message).toMatch(/battery|range|power/i);
+    expect(gate.body).not.toHaveProperty('design');
   });
 
   it('the review model itself carries the incompleteness — battery + rail without a bounded source blocks', () => {

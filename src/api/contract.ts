@@ -65,6 +65,7 @@ export const API_ERROR_CODES = [
   'bad-request',
   'too-large',
   'too-many-turns',
+  'generation-blocked',
   'server-unavailable',
 ] as const;
 
@@ -89,6 +90,8 @@ export const SAFE_MESSAGES: Record<ApiErrorCode, string> = {
   'recommendation-failed':
     'The design could not be generated from these requirements. Your requirements are intact — try again.',
   'bad-request': 'The local server rejected the request as malformed.',
+  'generation-blocked':
+    'No design was generated: the requirements are not yet eligible for generation. Resolve the blocking items shown on the requirements review, then try again.',
   'too-large': 'That input is larger than the local server accepts.',
   'too-many-turns': 'This conversation is longer than the local server accepts.',
   'server-unavailable':

@@ -18,6 +18,7 @@ import { ConversationStateMachine } from '../modules/conversation/conversation-s
 import { Interviewer } from '../modules/conversation/interviewer';
 import { TrivialRecommender } from '../modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../modules/search/fixture-provider';
+import { assessGenerationEligibility } from '../application/generation-eligibility';
 import type { ApiDeps } from './handlers';
 
 /** The model reported by /api/capabilities when no client exists to ask. Mirrors the client's default. */
@@ -56,6 +57,7 @@ export function buildApiDeps(opts: BuildOptions = {}): ApiDeps {
       judge: (transcript) => stateMachine.judgeCompletion(transcript),
       extract: (transcript, priorInvalidTags) => conversation.extract(transcript, priorInvalidTags),
       recommend: (requirements) => recommender.recommend(requirements, provider),
+      eligibility: (requirements) => assessGenerationEligibility(requirements, provider),
     },
   };
 }

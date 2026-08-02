@@ -18,6 +18,7 @@ import { ExtractionValidationError } from '../../modules/conversation/conversati
 import { TrivialRecommender } from '../../modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../../modules/search/fixture-provider';
 import { enrichWithSessionHonesty, recoveryMessage } from '../../application/interview-session';
+import { assessGenerationEligibility } from '../../application/generation-eligibility';
 import { requirementsReviewModel, designPresentationModel } from '../../presentation/presentation-model';
 import type { ContinuationState } from '../../api/contract';
 import type { TranscriptTurn } from '../../modules/conversation/conversation-module';
@@ -63,10 +64,13 @@ export function buildDemoWebAppDependencies(): WebAppDependencies {
     extractRequirements: async (state: ContinuationState) => {
       try {
         const requirements = await conversation.extract(state.transcript, state.invalidTags);
+        // The demo runs the SAME preflight over the fixture catalog — one gate, two runtimes.
+        const eligibility = await assessGenerationEligibility(requirements, provider);
         return {
           requirements,
           review: requirementsReviewModel(requirements, {
             yourWords: state.transcript.turns.filter((t) => t.role === 'user').map((t) => t.content),
+            extraUnresolved: eligibility.catalogBlockers,
           }),
           state: { ...state, extractionFailed: false },
         };

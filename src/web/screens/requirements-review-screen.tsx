@@ -72,6 +72,45 @@ export function RequirementsReviewScreen({
           </dd>
         </dl>
 
+        {/* The captured power facts (operator finding: chemistry/count/range/claim were invisible).
+            The catalog VERDICT lives in Needs clarification above; this section shows what was
+            CAPTURED, with every conversion carrying its standing unverified note. */}
+        {model.power !== undefined && (
+          <section aria-label="power details">
+            <SectionHeading level={3}>Power details</SectionHeading>
+            <dl className="fx-kv">
+              <dt>Source</dt>
+              <dd>
+                {[
+                  model.power.source.cellCount !== undefined && model.power.source.chemistry !== undefined
+                    ? `${model.power.source.cellCount} × ${model.power.source.chemistry} cells`
+                    : model.power.source.chemistry,
+                  model.power.source.range !== undefined
+                    ? `${model.power.source.range.minVolts}–${model.power.source.range.maxVolts} V (${model.power.source.range.basis})`
+                    : model.power.source.nominalVolts !== undefined
+                      ? `about ${model.power.source.nominalVolts} V (nominal only — no bounded range)`
+                      : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'not described'}
+              </dd>
+              {model.power.transitions.map((t, i) => (
+                <span key={i} style={{ display: 'contents' }}>
+                  <dt>Claimed conversion</dt>
+                  <dd>
+                    {t.fromVolts !== undefined ? `${t.fromVolts} V → ` : ''}
+                    {t.toVolts} V via {t.mechanism}
+                    {t.part !== undefined && ` (“${t.part}”)`}
+                    {t.inputPath !== undefined && ` through ${t.inputPath}`}
+                    {' — '}
+                    <em>{t.note}</em>
+                  </dd>
+                </span>
+              ))}
+            </dl>
+          </section>
+        )}
+
         <SectionHeading level={3}>Requested functions</SectionHeading>
         {model.functions.length === 0 ? (
           <EmptyState />

@@ -60,6 +60,7 @@ function session(over: Partial<ApiSessionDeps> = {}): ApiSessionDeps {
     recommend: async () => {
       throw new Error('not under test');
     },
+    eligibility: async () => ({ eligible: true, blockers: [], catalogBlockers: [] }),
     ...over,
   };
 }

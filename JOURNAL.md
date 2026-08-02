@@ -1,6 +1,47 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — PR #82 fourth pass: the generation-eligibility preflight (catalog-backed pre-generation gate)
+- **The finding:** extraction finally captured everything — alkaline×4, bounded ~4.5–6.0 V, ESP32,
+  the claimed onboard 3.3 V conversion — and Requirements Review showed ONLY "Battery power, 3.3 V
+  rail", enabled Confirm and generate, and let the operator walk into a Blocked Design Result. The
+  defence-in-depth worked; the pre-generation gate did not exist: claim verification lived solely
+  inside recommend(), and the review-time rules were requirements-only by design.
+- **ONE shared preflight** (`src/application/generation-eligibility.ts`): deterministic and
+  catalog-backed, constructs NO design — its only catalog access is the board lookup through the
+  recommender's own resolver, now EXPORTED as `resolveMcuPart` (single source: the gate can never
+  resolve a different board than selection would). It runs the same `assessPowerChain` and returns
+  `{eligible, blockers, catalogBlockers}`. Consumers: (1) handleExtract merges `catalogBlockers` into
+  the review model via the new `extraUnresolved` option — the review screen shows the exact verdict;
+  (2) the web Confirm-and-generate control disables off that same blocking model; (3) handleGenerate
+  recomputes eligibility server-side and refuses BEFORE any recommender work with the ONE new typed
+  code **`generation-blocked`** (409; added to the vocabulary, validators, SAFE_MESSAGES, and the web
+  headline map) — no Design Result state or route is created.
+- **Review now displays the captured power facts** (`RequirementsReviewModel.power`, pure): chemistry,
+  cell count, bounded range with its basis, and every claimed conversion labeled "claimed in
+  conversation — not yet verified against catalog data"; the exact blocker reads
+  "the claimed onboard conversion cannot be verified — ESP32-WROOM-32 has no modeled power-input path
+  in the catalog". Visibility is not failure-only: the passing Pico control shows the same section.
+- **Controls:** Pico + bounded 3×AA + modeled VSYS ⇒ eligible, review passes, generation succeeds;
+  requirements-only omissions still block; USB/legacy/demo/eval flows untouched (the demo runs the
+  SAME preflight over the fixture catalog); recommender fail-closed blocking remains defence in
+  depth; no ESP32/alkaline/transcript special case anywhere.
+- **Red-first:** tests/generation-eligibility.test.ts (11) + tests/web-eligibility.test.tsx (3 — the
+  browser half proves display, the disabled control with no route, and the walk-through control).
+  Intent-shifted, flagged: nine→ten error codes; three gate tests bad-request→generation-blocked.
+  Pending-turn, timer, no-key, offline-demo, CLI and prompt-leak suites pass UNCHANGED.
+- **Backlog drafts (scratchpad only, NOT filed):** `audit-operations-backlog.md` (per-run
+  deterministic audit + async judge, nightly/weekly cadence, report schema/retention/redaction,
+  alerts, deployment gates, queue evolution, acceptance criteria; the power-chain required-action
+  DEDUP is noted there as a separate post-merge presentation increment) and
+  `catalog-operations-backlog.md` (coverage telemetry, candidate intake with LLM-suggestions-as-
+  untrusted-stubs, provenance, quarantine/promotion with human approval, safety rules, versioning/
+  rollback, audit integration, metrics, the operator-observed gap list, acceptance criteria —
+  runtime catalog mutation prohibited structurally).
+- **Gate:** `npm ci` ✓ lint ✓ typecheck ✓ test **797 passed | 23 skipped (86 files)** · web:build ✓ ·
+  eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** · properties **4/4**
+  seed 20260705 · locked surfaces clean. PR #82 open/unmerged; no paid model calls.
+
 ## 2026-08-02 — PR #82 third pass: completion handoff, scaffolding leak, power-extraction gate (operator-review blockers)
 - **Blocker 1 — "type exactly: generate it" rendered in the browser.** Structural fix, no string
   replacement: `handleTurn` derives the completion from the SHARED `resolveCompletionAction`; a

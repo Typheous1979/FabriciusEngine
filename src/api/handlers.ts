@@ -46,6 +46,14 @@ export interface ApiSessionDeps {
   extract(transcript: Transcript, priorInvalidTags: string[]): Promise<Requirements>;
   /** The recommender over the reviewed Requirements. */
   recommend(requirements: Requirements): Promise<RecommendationResult>;
+  /** The generation-eligibility preflight (application/generation-eligibility): deterministic,
+   *  catalog-backed, designs NOTHING. Consumed at extract time (review display) and generate time
+   *  (the refusal gate). */
+  eligibility(requirements: Requirements): Promise<{
+    eligible: boolean;
+    blockers: string[];
+    catalogBlockers: string[];
+  }>;
 }
 
 export interface ApiDeps {
@@ -67,6 +75,7 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   'too-large': 413,
   'too-many-turns': 413,
   'extraction-invalid': 422,
+  'generation-blocked': 409,
   'no-api-key': 503,
   'provider-unavailable': 502,
   'model-output-invalid': 502,
@@ -229,6 +238,16 @@ export async function handleExtract(deps: ApiDeps, rawBody: unknown): Promise<Ha
     return errorResult(classifyProviderError(err));
   }
 
+  // The generation-eligibility preflight (catalog-backed, designs nothing): its catalog-verified
+  // blockers ride INTO the review model, so the review screen shows the exact verdict — an
+  // unverifiable conversion claim blocks HERE, visibly, not silently at generation time.
+  let catalogBlockers: string[];
+  try {
+    catalogBlockers = (await deps.session.eligibility(requirements)).catalogBlockers;
+  } catch (err) {
+    return errorResult(classifyProviderError(err));
+  }
+
   const next: ContinuationState = { ...state, extractionFailed: false };
   const body: ExtractResponse = {
     ok: true,
@@ -236,6 +255,7 @@ export async function handleExtract(deps: ApiDeps, rawBody: unknown): Promise<Ha
     review: requirementsReviewModel(requirements, {
       // Verbatim user input ONLY — the provenance rule the review model depends on.
       yourWords: transcript.turns.filter((t) => t.role === 'user').map((t) => t.content),
+      extraUnresolved: catalogBlockers,
     }),
     state: next,
   };
@@ -264,21 +284,29 @@ export async function handleGenerate(deps: ApiDeps, rawBody: unknown): Promise<H
     );
   }
 
-  // The two generation gates are enforced HERE as well as in the browser. A gate that lives only in
-  // the UI is an assumption about the client, not a guarantee: this endpoint is reachable directly,
-  // and generating over a contradicted interpretation or over unresolved power/controller information
-  // is exactly what the product promises never to do.
+  // The generation gates are enforced HERE as well as in the browser. A gate that lives only in the
+  // UI is an assumption about the client, not a guarantee: this endpoint is reachable directly, and
+  // generating over a contradicted interpretation or an ineligible power chain is exactly what the
+  // product promises never to do.
   if (request.value.state?.interpretation === 'contradicted') {
     return errorResult(
       'bad-request',
       'No design was generated: the interpretation of this project is contradicted. Resolve it in the conversation first.',
     );
   }
-  const review = requirementsReviewModel(requirements);
-  if (review.blocking) {
+  // The SAME shared preflight the review consumed — recomputed, never trusted from the client. An
+  // ineligible state is refused with the typed code BEFORE any recommender work: no design artifact
+  // is constructed, none is returned.
+  let eligibility: { eligible: boolean; blockers: string[] };
+  try {
+    eligibility = await deps.session.eligibility(requirements);
+  } catch (err) {
+    return errorResult(classifyProviderError(err));
+  }
+  if (!eligibility.eligible) {
     return errorResult(
-      'bad-request',
-      `No design was generated: unresolved power or controller information — ${review.unresolved.join('; ')}.`,
+      'generation-blocked',
+      `No design was generated: ${eligibility.blockers.join('; ')}.`,
     );
   }
 

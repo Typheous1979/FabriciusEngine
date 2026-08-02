@@ -29,6 +29,7 @@ import { ConversationStateMachine } from '../src/modules/conversation/conversati
 import { Interviewer } from '../src/modules/conversation/interviewer';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
+import { assessGenerationEligibility } from '../src/application/generation-eligibility';
 import { POWER_WITHHELD_HEADING, UNVERIFIED_SUGGESTION } from '../src/presentation/honesty';
 import { OFFLINE_DEMO_BANNER_PREFIX } from '../src/web/ui-copy';
 
@@ -67,6 +68,7 @@ function liveDeps(over: Partial<ApiDeps> = {}): ApiDeps {
       judge: (transcript) => stateMachine.judgeCompletion(transcript),
       extract: (transcript, priorInvalidTags) => conversation.extract(transcript, priorInvalidTags),
       recommend: (requirements) => recommender.recommend(requirements, provider),
+      eligibility: (requirements) => assessGenerationEligibility(requirements, provider),
     },
     ...over,
   };

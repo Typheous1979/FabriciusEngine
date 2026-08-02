@@ -86,11 +86,12 @@ describe('shared limits', () => {
 });
 
 describe('error vocabulary and envelope', () => {
-  it('supports exactly the nine required codes', () => {
+  it('supports exactly the ten required codes (the nine originals + generation-blocked)', () => {
     expect([...API_ERROR_CODES].sort()).toEqual(
       [
         'bad-request',
         'extraction-invalid',
+        'generation-blocked',
         'model-output-invalid',
         'no-api-key',
         'provider-unavailable',

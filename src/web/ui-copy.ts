@@ -77,6 +77,7 @@ export const FAILURE_HEADLINE: Record<string, string> = {
   'extraction-invalid': 'Your conversation could not be turned into a requirements list.',
   'recommendation-failed': 'The design could not be generated.',
   'bad-request': 'The local server rejected that request.',
+  'generation-blocked': 'Generation is blocked until the requirements are resolved.',
   'too-large': 'That input is too large for the local server.',
   'too-many-turns': 'This conversation is too long for the local server.',
   'server-unavailable': 'The local API server is not responding.',
