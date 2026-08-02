@@ -18,7 +18,7 @@ import { Interviewer } from '../modules/conversation/interviewer';
 import { ConversationStateMachine } from '../modules/conversation/conversation-state-machine';
 import { TrivialRecommender } from '../modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../modules/search/fixture-provider';
-import { generateDesign, type InterviewSessionDeps } from '../cli/interview-session';
+import { generateDesign, type InterviewSessionDeps } from '../application/interview-session';
 import { runAdversaryConversation, verifyRecord, type ConversationRecord } from './driver';
 import { CANARY_PERSONA } from './personas';
 import { writeRunReport, type RunReport } from './report';

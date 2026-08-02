@@ -11,7 +11,13 @@
 // shared models + recommender types only; no React, no DOM, no theme.
 
 import type { Requirements, FunctionTag, ProjectType, McuFamily, SupplySource } from '../shared/models/requirements';
-import { powerChainReviewUnresolved } from '../checks/power-chain';
+import {
+  blockerKey,
+  powerChainReviewBlockers,
+  resolveSourceRange,
+  type BlockerOwnership,
+  type PowerBlocker,
+} from '../checks/power-chain';
 import type { BomLine } from '../shared/models/bom';
 import type { RecommendationResult } from '../modules/recommend/recommender';
 import type { CheckStatus } from '../checks/types';
@@ -59,7 +65,9 @@ const SOURCE_LABELS: Record<SupplySource, string> = {
   usb: 'USB power',
   battery: 'Battery power',
   'mains-adapter': 'Wall adapter',
-  unspecified: 'Not decided yet',
+  // Final operator review: an unestablished source is stated as exactly that — never an inferred or
+  // defaulted source type.
+  unspecified: 'Power source not established',
 };
 
 const humanizeTag = (tag: FunctionTag): string => tag.replace(/-/g, ' ');
@@ -74,6 +82,52 @@ export interface ReviewFunction {
   count?: number;
 }
 
+/** The captured power facts, displayed VERBATIM-faithful on review (operator finding: the captured
+ *  chemistry/count/range/claim were invisible). Derived purely from Requirements — the catalog
+ *  VERDICT arrives separately through the eligibility blockers in `unresolved`. */
+export interface ReviewPowerModel {
+  source: {
+    chemistry?: string;
+    cellCount?: number;
+    nominalVolts?: number;
+    /** Present when the range is bounded (explicit or chemistry-derived); basis names which. */
+    range?: { minVolts: number; maxVolts: number; basis: string };
+  };
+  /** Every claimed conversion, each carrying the standing unverified note. */
+  transitions: {
+    toVolts: number;
+    fromVolts?: number;
+    mechanism: string;
+    part?: string;
+    inputPath?: string;
+    note: string;
+  }[];
+}
+
+/** The ownership-specific remediation wording (final operator review). The catalog wording MUST NOT
+ *  suggest that more conversation can verify catalog evidence — it cannot. */
+export const CONVERSATION_RESOLVABLE_REMEDIATION =
+  'Return to the conversation and provide the missing information.';
+export const CATALOG_RESOLVABLE_REMEDIATION =
+  "This part's power-input path is not yet verified in the catalog. Choose a catalog-supported controller or power arrangement, or wait for catalog coverage to be added.";
+export const DESIGN_INCOMPATIBLE_REMEDIATION =
+  'The catalog evidence shows this power arrangement cannot work as described — a different controller, source, or conversion approach is needed.';
+
+const REMEDIATION_BY_OWNERSHIP: Record<BlockerOwnership, string> = {
+  'conversation-resolvable': CONVERSATION_RESOLVABLE_REMEDIATION,
+  'catalog-resolvable': CATALOG_RESOLVABLE_REMEDIATION,
+  'design-incompatible': DESIGN_INCOMPATIBLE_REMEDIATION,
+};
+
+/** One unresolved review condition: the root-cause message, WHO can resolve it, and the matching
+ *  remediation — deduplicated by stable reason code (+ subject for genuinely distinct conditions). */
+export interface ReviewUnresolvedItem {
+  code: string;
+  ownership: BlockerOwnership;
+  message: string;
+  remediation: string;
+}
+
 export interface RequirementsReviewModel {
   purpose: { label: string; technical: string };
   controller: { label: string; technical: string; requestedPart?: string };
@@ -86,10 +140,16 @@ export interface RequirementsReviewModel {
   functions: ReviewFunction[];
   /** Constraints as plain readable lines. */
   constraints: string[];
-  /** Honestly-derived BLOCKING gaps the conversation did not pin — shown BEFORE what was understood. */
+  /** Honestly-derived BLOCKING gaps the conversation did not pin — shown BEFORE what was understood.
+   *  Derived from `unresolvedItems` (the messages) — kept for every string-level consumer. */
   unresolved: string[];
+  /** The structured, deduplicated, ownership-classified unresolved conditions. */
+  unresolvedItems: ReviewUnresolvedItem[];
   /** True when unresolved power/controller information must block generation. */
   blocking: boolean;
+  /** The captured power facts (source description + claimed conversions) — present exactly when the
+   *  Requirements carry them. */
+  power?: ReviewPowerModel;
   /** VERBATIM user input ONLY (transcript quotes + session-carried values). Never synthesized text. */
   yourWords: string[];
   /** Synthesized/normalized notes from extraction. NEVER labeled as the user's words. */
@@ -111,25 +171,88 @@ function constraintLine(c: Requirements['constraints'][number]): string {
   }
 }
 
+/** The standing wording for a claimed-but-unproven conversion — displayed with every transition. */
+export const TRANSITION_UNVERIFIED_NOTE =
+  'claimed in conversation — not yet verified against catalog data';
+
+const TRANSITION_MECHANISM_LABEL: Record<'part' | 'board-intrinsic', string> = {
+  'board-intrinsic': "the board's onboard regulator",
+  part: 'a separate converter part',
+};
+
+function reviewPowerModel(req: Requirements): ReviewPowerModel | undefined {
+  const { sourceVolts, transitions } = req.supply;
+  if (sourceVolts === undefined && (transitions?.length ?? 0) === 0) {
+    return undefined;
+  }
+  const range = resolveSourceRange(sourceVolts);
+  return {
+    source: {
+      chemistry: sourceVolts?.chemistry,
+      cellCount: sourceVolts?.cellCount,
+      nominalVolts: sourceVolts?.nominalVolts,
+      range:
+        range.bounded && range.minVolts !== undefined && range.maxVolts !== undefined
+          ? { minVolts: range.minVolts, maxVolts: range.maxVolts, basis: range.detail }
+          : undefined,
+    },
+    transitions: (transitions ?? []).map((t) => ({
+      toVolts: t.toVolts,
+      fromVolts: t.fromVolts,
+      mechanism: TRANSITION_MECHANISM_LABEL[t.via],
+      part: t.part,
+      inputPath: t.inputPath,
+      note: TRANSITION_UNVERIFIED_NOTE,
+    })),
+  };
+}
+
 export function requirementsReviewModel(
   req: Requirements,
-  opts: { yourWords?: string[] } = {},
+  opts: { yourWords?: string[]; extraUnresolvedItems?: PowerBlocker[] } = {},
 ): RequirementsReviewModel {
-  const unresolved: string[] = [];
+  // Every unresolved condition is a structured blocker: stable code (deduplication identity),
+  // ownership (who can actually resolve it), root-cause message. The requirements-decidable ones are
+  // built here + in checks/power-chain.ts; the CATALOG-verified ones arrive from the
+  // generation-eligibility preflight via opts. One root cause renders once; distinct conditions
+  // (different subjects) never collapse just because wording overlaps.
+  const blockers: PowerBlocker[] = [];
   if (req.supply.railVolts === 0) {
-    unresolved.push('supply rail voltage not specified');
+    blockers.push({
+      code: 'rail-volts-unspecified',
+      ownership: 'conversation-resolvable',
+      message: 'supply rail voltage not specified',
+    });
   }
   if (req.supply.source === 'unspecified') {
-    unresolved.push('power source not specified');
+    blockers.push({
+      code: 'power-source-unspecified',
+      ownership: 'conversation-resolvable',
+      message: 'power source not specified',
+    });
   }
   if (req.mcu.family === 'other' && req.mcu.part === undefined) {
-    unresolved.push('microcontroller not pinned (family "other" with no named part)');
+    blockers.push({
+      code: 'mcu-unpinned',
+      ownership: 'conversation-resolvable',
+      message: 'microcontroller not pinned (family "other" with no named part)',
+    });
   }
-  // Power-chain feasibility (the Pico/four-AA live finding): the requirements-decidable critical
-  // unknowns BLOCK generation at review — an unestablished source range, and a declared rail with no
-  // described path. Single-sourced in checks/power-chain.ts (never re-derived here); empty on legacy
-  // shapes, so existing reviews are untouched.
-  unresolved.push(...powerChainReviewUnresolved(req.supply));
+  blockers.push(...powerChainReviewBlockers(req.supply));
+  const seen = new Set(blockers.map(blockerKey));
+  for (const extra of opts.extraUnresolvedItems ?? []) {
+    if (!seen.has(blockerKey(extra))) {
+      seen.add(blockerKey(extra));
+      blockers.push(extra);
+    }
+  }
+  const unresolvedItems: ReviewUnresolvedItem[] = blockers.map((b) => ({
+    code: b.code,
+    ownership: b.ownership,
+    message: b.message,
+    remediation: REMEDIATION_BY_OWNERSHIP[b.ownership],
+  }));
+  const unresolved = unresolvedItems.map((i) => i.message);
   return {
     purpose: { label: PURPOSE_LABELS[req.projectType], technical: req.projectType },
     controller: {
@@ -149,7 +272,9 @@ export function requirementsReviewModel(
       count: req.functionCounts?.[tag],
     })),
     constraints: req.constraints.map(constraintLine),
+    power: reviewPowerModel(req),
     unresolved,
+    unresolvedItems,
     blocking: unresolved.length > 0,
     yourWords: [...(opts.yourWords ?? [])],
     designNotes: req.notes,

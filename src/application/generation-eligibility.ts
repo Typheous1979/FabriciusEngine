@@ -1,0 +1,83 @@
+// The GENERATION-ELIGIBILITY PREFLIGHT (operator finding: a correctly-captured battery + claimed
+// conversion sailed through Requirements Review because claim VERIFICATION only happened inside the
+// recommender). ONE shared, deterministic, catalog-backed decision consumed by all three gates:
+//
+//   - Requirements Review (the server embeds the blockers into the review model's unresolved list);
+//   - the web Confirm-and-generate control (disabled by the same blocking review model);
+//   - POST /api/generate (recomputes THIS and refuses with the typed `generation-blocked` code).
+//
+// What it does: resolve the board part EXACTLY as the recommender would (the same exported resolver —
+// never a duplicate selection heuristic), run the SAME assessPowerChain the recommender runs, and
+// fold the requirements-level review blockers in. What it deliberately does NOT do: construct a BOM,
+// a netlist, or any other design artifact — a preflight that quietly generates a hidden design would
+// make "blocked" a lie about work already done. The only catalog access is the board lookup.
+//
+// The recommender's own fail-closed pass stays in place as defence in depth: even a caller that skips
+// every gate still gets withheld power ties and a Blocked presentation, never a Ready one.
+//
+// No board, battery, or transcript is special-cased here; everything flows from the Requirements
+// shape, catalog capability attributes, and the shared assessor.
+
+import type { Requirements } from '../shared/models/requirements';
+import type { ComponentSearchProvider } from '../modules/search/component-search-provider';
+import { resolveMcuPart } from '../modules/recommend/trivial-recommender';
+import {
+  assessPowerChain,
+  blockerKey,
+  chainVerdictBlockers,
+  powerChainEngaged,
+  type PowerBlocker,
+} from '../checks/power-chain';
+import { requirementsReviewModel } from '../presentation/presentation-model';
+
+export interface GenerationEligibility {
+  eligible: boolean;
+  /** Every blocker, structured and deduplicated — requirements-level and catalog-verified alike.
+   *  `ownership` says WHO can resolve it: the conversation, the catalog, or the design itself. */
+  blockers: PowerBlocker[];
+  /** ONLY the catalog-verified additions (absent from the sync review model) — the server merges
+   *  these into the review model without duplicating its own conditions (dedup by stable code). */
+  catalogBlockers: PowerBlocker[];
+}
+
+export async function assessGenerationEligibility(
+  req: Requirements,
+  provider: ComponentSearchProvider,
+): Promise<GenerationEligibility> {
+  // The requirements-decidable blockers — the same structured conditions the review model shows.
+  const syncItems = requirementsReviewModel(req).unresolvedItems;
+  // Dedup identity for the sync layer is the CODE alone: the review model emits every distinct
+  // subject itself (e.g. one line per uncovered rail), so a chain verdict sharing a sync code is
+  // always the same root cause restated, never a new condition.
+  const syncKeys = new Set(syncItems.map((i) => i.code));
+
+  // The catalog-verified layer: when the chain data is engaged, resolve the board and verify the
+  // claims against its modeled capability. An unresolved board or an unmodeled path is a CRITICAL
+  // unknown — the claim cannot be verified, so generation is not eligible.
+  const catalogBlockers: PowerBlocker[] = [];
+  if (powerChainEngaged(req.supply)) {
+    const board = await resolveMcuPart(req, provider);
+    const chain = assessPowerChain(req, board ?? undefined);
+    for (const blocker of chainVerdictBlockers(chain)) {
+      // Dedup by stable reason code against the sync conditions (the source-range condition is the
+      // known overlap); a code the review already carries is one root cause, not a second line.
+      if (!syncKeys.has(blocker.code) && !catalogBlockers.some((b) => blockerKey(b) === blockerKey(blocker))) {
+        catalogBlockers.push(blocker);
+      }
+    }
+    if (chain.status !== 'satisfied' && catalogBlockers.length === 0 && syncItems.length === 0) {
+      // Fail closed even if no individual condition survived deduplication.
+      catalogBlockers.push({
+        code: 'power-chain-unproven',
+        ownership: 'catalog-resolvable',
+        message: 'the source-to-rail power chain could not be verified against the catalog',
+      });
+    }
+  }
+
+  const blockers: PowerBlocker[] = [
+    ...syncItems.map((i) => ({ code: i.code, ownership: i.ownership, message: i.message })),
+    ...catalogBlockers,
+  ];
+  return { eligible: blockers.length === 0, blockers, catalogBlockers };
+}

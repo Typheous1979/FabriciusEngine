@@ -10,7 +10,27 @@
 
 import type { LlmClient } from '../../shared/llm/llm-client';
 import type { Transcript } from './conversation-module';
-import { INTERVIEWER_SYSTEM_PROMPT } from './interviewer-prompt';
+import { INTERVIEWER_SYSTEM_PROMPT, INTERVIEWER_SYSTEM_PROMPT_WEB } from './interviewer-prompt';
+
+/** Which completion-handoff wording the interviewer teaches: typed commands (CLI) or the Review
+ *  requirements action (web). Everything else in the guidance is IDENTICAL by construction. */
+export type InterviewerVariant = 'cli' | 'web';
+
+/**
+ * Recognizable INTERNAL prompt scaffolding in a model reply (the live leak was
+ * "user: same power supply Write the assistant's next message:"). Fail-closed consumer contract: a
+ * reply matching this is REJECTED as malformed model output — never sanitized, never committed to a
+ * transcript, never rendered. Patterns are deliberately narrow: a bare role-label at a line start, or
+ * the folded prompt's closing instruction.
+ */
+const SCAFFOLDING_PATTERNS: RegExp[] = [
+  /write the assistant's next message/i,
+  /^\s*(user|assistant)\s*:/im,
+];
+
+export function containsPromptScaffolding(text: string): boolean {
+  return SCAFFOLDING_PATTERNS.some((re) => re.test(text));
+}
 
 /**
  * Fold the interviewer system prompt + the transcript into the single string complete() accepts.
@@ -19,12 +39,9 @@ import { INTERVIEWER_SYSTEM_PROMPT } from './interviewer-prompt';
  * ask about the most important gap instead of generating. Absent `missing`, the prompt is byte-identical to
  * before (back-compat locked in tests).
  */
-export function buildInterviewerPrompt(
-  transcript: Transcript,
-  missing?: string,
-  extractionFailed?: string[],
-): string {
-  const body = transcript.turns.map((turn) => `${turn.role}: ${turn.content}`).join('\n');
+/** The #39 prompt-back and #49 failure-note instruction text, shared VERBATIM by the folded prompt
+ *  and the structured-chat system text so the two paths cannot drift. */
+function turnInstructions(missing?: string, extractionFailed?: string[]): string {
   const promptBack =
     missing === undefined
       ? ''
@@ -43,14 +60,53 @@ export function buildInterviewerPrompt(
                 .join(', ')}. The app keeps unrepresentable parts in the design notes; they will not appear as catalog parts in the generated list. In your next message, address this honestly and state only what this note reports: tell the person which parts cannot be filed under a known part type and that they stay in the design notes, then continue the interview.`
             : 'The app could not determine which specific parts caused the failure. In your next message, address this honestly and state only what this note reports: tell the person the conversion failed and that the app could not pinpoint which parts caused it, then continue the interview.'
         } Never speculate about other causes, and never promise these parts will appear in the parts list.`;
-  return `${INTERVIEWER_SYSTEM_PROMPT}\n\nConversation so far:\n${body}${promptBack}${failureNote}\n\nWrite the assistant's next message:`;
+  return `${promptBack}${failureNote}`;
+}
+
+export function buildInterviewerPrompt(
+  transcript: Transcript,
+  missing?: string,
+  extractionFailed?: string[],
+  variant: InterviewerVariant = 'cli',
+): string {
+  const body = transcript.turns.map((turn) => `${turn.role}: ${turn.content}`).join('\n');
+  const base = variant === 'web' ? INTERVIEWER_SYSTEM_PROMPT_WEB : INTERVIEWER_SYSTEM_PROMPT;
+  return `${base}\n\nConversation so far:\n${body}${turnInstructions(missing, extractionFailed)}\n\nWrite the assistant's next message:`;
+}
+
+/**
+ * The SYSTEM text for the structured-chat path (the scaffolding fix): the full interviewer guidance
+ * plus the per-turn #39/#49 instructions — and NOTHING transcript-shaped. The transcript itself rides
+ * as structured messages, and there is no closing "Write the assistant's next message:" scaffold: the
+ * message structure elicits the next assistant turn by itself.
+ */
+export function buildInterviewerSystem(
+  variant: InterviewerVariant,
+  missing?: string,
+  extractionFailed?: string[],
+): string {
+  const base = variant === 'web' ? INTERVIEWER_SYSTEM_PROMPT_WEB : INTERVIEWER_SYSTEM_PROMPT;
+  return `${base}${turnInstructions(missing, extractionFailed)}`;
 }
 
 export class Interviewer {
-  constructor(private readonly llm: LlmClient) {}
+  constructor(
+    private readonly llm: LlmClient,
+    private readonly variant: InterviewerVariant = 'cli',
+  ) {}
 
-  /** The assistant's next message given the conversation so far (empty transcript => the opening turn). */
+  /**
+   * The assistant's next message given the conversation so far (empty transcript => the opening turn).
+   * Prefers the STRUCTURED chat path (system field + role-typed messages — no foldable scaffold);
+   * falls back to the legacy folded complete() for clients without the capability.
+   */
   async nextTurn(transcript: Transcript, missing?: string, extractionFailed?: string[]): Promise<string> {
-    return this.llm.complete(buildInterviewerPrompt(transcript, missing, extractionFailed));
+    if (this.llm.chat !== undefined) {
+      return this.llm.chat(
+        buildInterviewerSystem(this.variant, missing, extractionFailed),
+        transcript.turns.map((t) => ({ role: t.role, content: t.content })),
+      );
+    }
+    return this.llm.complete(buildInterviewerPrompt(transcript, missing, extractionFailed, this.variant));
   }
 }

@@ -64,6 +64,23 @@ describe('dependency-injection boundary (screens must be runtime-replaceable)', 
     'fixture-provider',
     'mock-llm-client',
     'anthropic-llm-client',
+    // The local runtime bridge widens the fence: a bounded area may not reach the SERVER, the CLI, the
+    // application seam, a provider SDK, or HTTP either. Those belong to the composition areas
+    // (main.tsx, demo/, server/) — a screen that could speak HTTP could also carry a credential.
+    '@anthropic-ai',
+    'api/server',
+    'api/serve',
+    'api/runtime-deps',
+    'api/handlers',
+    'node:http',
+    'node:child_process',
+    'node:process',
+    'src/cli/',
+    '../cli/',
+    'application/interview-session',
+    'supervisor',
+    'server/api-client',
+    'server/server-runtime',
   ];
   const BOUNDED_AREAS = ['app-state.ts', 'app-shell.tsx', 'screens', 'primitives'];
 
@@ -87,6 +104,78 @@ describe('dependency-injection boundary (screens must be runtime-replaceable)', 
     expect(depsSource).toContain('export interface WebAppDependencies');
     const shell = readFileSync(join(webDir, 'app-shell.tsx'), 'utf8');
     expect(shell).toContain('WebAppDependencies');
+  });
+});
+
+describe('credential isolation (no browser code may read, carry or send a provider secret)', () => {
+  // The rules are about CODE, not prose: operator-facing copy is allowed to TELL the operator to set
+  // ANTHROPIC_API_KEY (that instruction is the honest thing to show when no key is configured). What
+  // must not exist is any path by which the browser could READ, HOLD or SEND one.
+
+  it('no browser code reads a process environment — the bundle has no env to read a key from', () => {
+    const offenders = allWebSources().filter((f) => /process\s*\.\s*env/.test(readFileSync(f, 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+
+  it('no build-time env key is credential-shaped (Vite inlines those into the shipped bundle)', () => {
+    const offenders: string[] = [];
+    for (const file of [...allWebSources(), fileURLToPath(new URL('../src/web/vite-env.d.ts', import.meta.url))]) {
+      const text = readFileSync(file, 'utf8');
+      for (const match of text.matchAll(/VITE_[A-Z0-9_]+/g)) {
+        if (/KEY|TOKEN|SECRET|CREDENTIAL|PASSWORD/.test(match[0])) {
+          offenders.push(`${file} exposes ${match[0]} to the bundle`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('no browser code holds a credential-shaped identifier or literal', () => {
+    const offenders: string[] = [];
+    for (const file of allWebSources()) {
+      const text = readFileSync(file, 'utf8');
+      for (const pattern of [/\bapiKey\b/, /\bapi_key\b/, /sk-ant-[A-Za-z0-9]/, /Bearer\s+\$\{/]) {
+        if (pattern.test(text)) offenders.push(`${file} matches ${String(pattern)}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('NO web source imports a provider SDK or client — it cannot reach the bundle at all', () => {
+    const offenders: string[] = [];
+    for (const file of allWebSources()) {
+      const text = readFileSync(file, 'utf8');
+      for (const spec of [...text.matchAll(/from '([^']+)'/g)].map((m) => m[1])) {
+        if (/@anthropic-ai|anthropic-llm-client|\/api\/(server|serve|runtime-deps)|^node:/.test(spec)) {
+          offenders.push(`${file} imports ${spec}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('no browser code SETS an authorization-style request header', () => {
+    const offenders: string[] = [];
+    for (const file of allWebSources()) {
+      const text = readFileSync(file, 'utf8');
+      // An object key or a headers.set() call — the two ways a header actually gets attached.
+      if (/['"]?(authorization|x-api-key)['"]?\s*:/i.test(text) || /\.set\(\s*['"](authorization|x-api-key)/i.test(text)) {
+        offenders.push(file);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('only the server composition area speaks HTTP — screens and the shell never call fetch', () => {
+    const offenders: string[] = [];
+    for (const file of allWebSources()) {
+      if (file.includes(join(webDir, 'server')) || file.endsWith('main.tsx')) continue;
+      const text = readFileSync(file, 'utf8');
+      if (/\bfetch\s*\(/.test(text) || text.includes('XMLHttpRequest') || text.includes('WebSocket')) {
+        offenders.push(file);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });
 

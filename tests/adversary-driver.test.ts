@@ -14,7 +14,7 @@ import { buildDigest, writeRunReport, type RunReport } from '../src/adversary/re
 import { buildPersona } from '../src/adversary/personas';
 import { MockLlmClient } from '../src/shared/llm/mock-llm-client';
 import { BudgetExceededError } from '../src/shared/llm/usage-meter';
-import type { GenerateOutcome, InterviewSessionDeps } from '../src/cli/interview-session';
+import type { GenerateOutcome, InterviewSessionDeps } from '../src/application/interview-session';
 import type { LlmClient } from '../src/shared/llm/llm-client';
 import { applyRequirementsDefaults, type AdversaryVerdict, type CompletionJudgment } from '../src/shared/models';
 

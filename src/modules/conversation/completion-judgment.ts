@@ -27,6 +27,16 @@ ${body}`;
 export type CompletionAction = 'continue' | 'prompt-back' | 'terminate';
 
 /**
+ * The SERVER-AUTHORITATIVE completion handoff for the web (operator-review blocker 1): when the
+ * shared judgment terminates, the web's turn endpoint answers with THIS authored message — no
+ * interviewer call, no typed-command instruction — and flags the state readyForReview. The wording is
+ * deliberately neutral about mechanism: the interface offers "Review requirements" as an action; the
+ * assistant never teaches CLI commands to a browser.
+ */
+export const READY_FOR_REVIEW_MESSAGE =
+  'I have enough information to prepare the requirements review. Choose "Review requirements" whenever you are ready — you can also keep adding details first.';
+
+/**
  * The pure rule the CLI loop applies to a judgment — ONE prompt-back per interview: `missing` summarizes ALL
  * gaps at once, so a single prompt-back covers them collectively, and a REPEATED done signal after it is
  * respected unconditionally (no nag loop). Deterministic overrides (/done, exact "generate it") never reach

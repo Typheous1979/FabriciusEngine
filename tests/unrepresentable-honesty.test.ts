@@ -18,7 +18,7 @@ import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import { LlmConversationModule } from '../src/modules/conversation/conversation-module';
 import { MockLlmClient } from '../src/shared/llm/mock-llm-client';
-import { generateDesign } from '../src/cli/interview-session';
+import { generateDesign } from '../src/application/interview-session';
 import { applyRequirementsDefaults } from '../src/shared/models';
 import type { RecommendationResult } from '../src/modules/recommend/recommender';
 

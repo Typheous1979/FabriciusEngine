@@ -1,7 +1,12 @@
-// The interview session loop + the generation seam (#47) — factored OUT of interview.ts so the
-// recoverable-failure behavior is deterministically testable (interview.ts is top-level main() +
-// readline, outside the vitest glob; this module has no AnthropicLlmClient and no readline, so tests
-// drive it with stubs — CI stays hermetic).
+// The interview session loop + the generation seam (#47) — the NEUTRAL APPLICATION SEAM. It lived in
+// src/cli/ while the CLI was its only caller; the Phase 1 local runtime bridge moved it here UNCHANGED
+// (pure relocation — same relative depth, so every import inside is byte-identical) because the local
+// API server must reach this behavior WITHOUT importing from src/cli/. CLI, adversary, and the HTTP
+// server now all consume this one module: conversation, completion, extraction-recovery, generation and
+// honesty behavior exist exactly once.
+//
+// It has no AnthropicLlmClient, no readline, no node:http and no React — tests drive it with stubs and
+// CI stays hermetic.
 //
 // The #47 contract this module owns: a failed generation NEVER ends the session. The transcript is
 // preserved, the user gets a plain-language message (recoveryMessage — no stack trace), and the loop
@@ -12,7 +17,7 @@ import type { ConversationModule, Transcript } from '../modules/conversation/con
 import { ExtractionValidationError } from '../modules/conversation/conversation-module';
 import { resolveCompletionAction } from '../modules/conversation/completion-judgment';
 import type { CompletionJudgment, Requirements } from '../shared/models';
-import type { Recommender } from '../modules/recommend/recommender';
+import type { RecommendationResult, Recommender } from '../modules/recommend/recommender';
 import type { ComponentSearchProvider } from '../modules/search/component-search-provider';
 import { renderArtifactText } from '../presentation/render-text';
 import { BudgetExceededError } from '../shared/llm/usage-meter';
@@ -26,6 +31,22 @@ export interface GenerateDeps {
   conversation: ConversationModule;
   recommender: Recommender;
   provider: ComponentSearchProvider;
+}
+
+/**
+ * The SESSION-SEAM honesty enrichment (#56): the values a failed extraction rejected are CONVERSATION
+ * state, not Requirements, so recommend() cannot know them — they are attached here, at the seam, and
+ * render under the unrepresentable heading (deduped against coverage by the presentation model).
+ *
+ * Extracted as a named function so the local API server's two-step flow (extract, then an explicitly
+ * requested generate) applies the IDENTICAL enrichment the CLI's one-step /done applies. The empty case
+ * returns the result object UNTOUCHED — that is what keeps a no-recovery artifact byte-identical.
+ */
+export function enrichWithSessionHonesty(
+  result: RecommendationResult,
+  priorInvalidTags: string[],
+): RecommendationResult {
+  return priorInvalidTags.length > 0 ? { ...result, unrepresentable: [...priorInvalidTags] } : result;
 }
 
 /**
@@ -84,7 +105,7 @@ export async function generateDesign(
     // #56: the session seam enriches the result with CONVERSATION honesty state — the accumulated failed
     // extraction values are session knowledge (not Requirements), so they land here, never inside
     // recommend(). The render then shows them under the unrepresentable heading (deduped vs coverage).
-    const enriched = priorInvalidTags.length > 0 ? { ...result, unrepresentable: [...priorInvalidTags] } : result;
+    const enriched = enrichWithSessionHonesty(result, priorInvalidTags);
     const rendered = renderArtifactText(enriched);
     print(rendered);
     return { ok: true, requirements, rendered };

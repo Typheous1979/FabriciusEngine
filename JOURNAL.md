@@ -1,6 +1,154 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — PR #82 fifth pass: blocker ownership, honest premature review, dedup (block unweakened)
+- **The final operator review CONFIRMED the generation block** (four alkaline cells bounded, claim
+  displayed, ESP32-WROOM-32 has no modeled input path ⇒ blocked). This pass fixed only the review UX
+  around it — the blocker itself is untouched and test-locked.
+- **Ownership classification** (smallest additive shape, eligibility seam authoritative): the chain
+  assessor annotates every non-satisfied verdict with a stable `code` + `ownership`
+  (conversation-resolvable | catalog-resolvable | design-incompatible); the sync review rules carry
+  their own; `requirementsReviewModel.unresolvedItems` merges both with remediation attached
+  (`unresolved` strings derived from it, so every string-level consumer is untouched).
+- **Remediation wording** — conversation: "Return to the conversation and provide the missing
+  information."; catalog: "This part's power-input path is not yet verified in the catalog. Choose a
+  catalog-supported controller or power arrangement, or wait for catalog coverage to be added."
+  (asserted to NEVER mention conversation); design-incompatible: the arrangement must change. The
+  blanket "Settle these in the conversation before generating" footer is REMOVED — it was false for
+  catalog gaps.
+- **Premature review honesty:** SOURCE label for 'unspecified' is now "Power source not established"
+  — never "USB power" or any inferred default; the power section renders only captured facts; the
+  extraction guidance adds "Never guess or infer the power source … set supply.source to
+  'unspecified'".
+- **Dedup by stable reason code:** the source-range condition (sync rule + chain verdict, different
+  wording, one root cause) renders ONCE; `subject` keeps distinct conditions distinct (two unproven
+  rails = two lines). Affected fields stay internally via code+subject keys.
+- **Completed scenario locked:** four-AA/ESP32 — power facts visible, claim labeled unverified,
+  exactly ONE catalog-resolvable blocker with its remediation, Confirm and generate disabled, POST
+  /api/generate 409 generation-blocked with no design; Pico + bounded 3×AA + modeled VSYS stays
+  eligible with zero blockers.
+- **Red-first:** tests/web-review-ownership.test.tsx (10 tests; 9 failing pre-implementation).
+  Pending, timer, no-key, CLI, prompt-leak and offline-demo suites pass UNCHANGED. Backlog drafts
+  updated: review-eligibility dedup ADDRESSED; Design-Result required-action dedup remains a
+  separate backlog item; catalog gaps must offer an alternative verified path or a coverage
+  workflow (recorded in the catalog backlog §9b).
+- **Gate:** lint ✓ typecheck ✓ test **807 passed | 23 skipped (87 files)** · web:build ✓ · eval full
+  **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** · properties **4/4** seed
+  20260705 · locked surfaces clean. PR #82 open/unmerged; no paid model calls.
+
+## 2026-08-02 — PR #82 fourth pass: the generation-eligibility preflight (catalog-backed pre-generation gate)
+- **The finding:** extraction finally captured everything — alkaline×4, bounded ~4.5–6.0 V, ESP32,
+  the claimed onboard 3.3 V conversion — and Requirements Review showed ONLY "Battery power, 3.3 V
+  rail", enabled Confirm and generate, and let the operator walk into a Blocked Design Result. The
+  defence-in-depth worked; the pre-generation gate did not exist: claim verification lived solely
+  inside recommend(), and the review-time rules were requirements-only by design.
+- **ONE shared preflight** (`src/application/generation-eligibility.ts`): deterministic and
+  catalog-backed, constructs NO design — its only catalog access is the board lookup through the
+  recommender's own resolver, now EXPORTED as `resolveMcuPart` (single source: the gate can never
+  resolve a different board than selection would). It runs the same `assessPowerChain` and returns
+  `{eligible, blockers, catalogBlockers}`. Consumers: (1) handleExtract merges `catalogBlockers` into
+  the review model via the new `extraUnresolved` option — the review screen shows the exact verdict;
+  (2) the web Confirm-and-generate control disables off that same blocking model; (3) handleGenerate
+  recomputes eligibility server-side and refuses BEFORE any recommender work with the ONE new typed
+  code **`generation-blocked`** (409; added to the vocabulary, validators, SAFE_MESSAGES, and the web
+  headline map) — no Design Result state or route is created.
+- **Review now displays the captured power facts** (`RequirementsReviewModel.power`, pure): chemistry,
+  cell count, bounded range with its basis, and every claimed conversion labeled "claimed in
+  conversation — not yet verified against catalog data"; the exact blocker reads
+  "the claimed onboard conversion cannot be verified — ESP32-WROOM-32 has no modeled power-input path
+  in the catalog". Visibility is not failure-only: the passing Pico control shows the same section.
+- **Controls:** Pico + bounded 3×AA + modeled VSYS ⇒ eligible, review passes, generation succeeds;
+  requirements-only omissions still block; USB/legacy/demo/eval flows untouched (the demo runs the
+  SAME preflight over the fixture catalog); recommender fail-closed blocking remains defence in
+  depth; no ESP32/alkaline/transcript special case anywhere.
+- **Red-first:** tests/generation-eligibility.test.ts (11) + tests/web-eligibility.test.tsx (3 — the
+  browser half proves display, the disabled control with no route, and the walk-through control).
+  Intent-shifted, flagged: nine→ten error codes; three gate tests bad-request→generation-blocked.
+  Pending-turn, timer, no-key, offline-demo, CLI and prompt-leak suites pass UNCHANGED.
+- **Backlog drafts (scratchpad only, NOT filed):** `audit-operations-backlog.md` (per-run
+  deterministic audit + async judge, nightly/weekly cadence, report schema/retention/redaction,
+  alerts, deployment gates, queue evolution, acceptance criteria; the power-chain required-action
+  DEDUP is noted there as a separate post-merge presentation increment) and
+  `catalog-operations-backlog.md` (coverage telemetry, candidate intake with LLM-suggestions-as-
+  untrusted-stubs, provenance, quarantine/promotion with human approval, safety rules, versioning/
+  rollback, audit integration, metrics, the operator-observed gap list, acceptance criteria —
+  runtime catalog mutation prohibited structurally).
+- **Gate:** `npm ci` ✓ lint ✓ typecheck ✓ test **797 passed | 23 skipped (86 files)** · web:build ✓ ·
+  eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** · properties **4/4**
+  seed 20260705 · locked surfaces clean. PR #82 open/unmerged; no paid model calls.
+
+## 2026-08-02 — PR #82 third pass: completion handoff, scaffolding leak, power-extraction gate (operator-review blockers)
+- **Blocker 1 — "type exactly: generate it" rendered in the browser.** Structural fix, no string
+  replacement: `handleTurn` derives the completion from the SHARED `resolveCompletionAction`; a
+  terminating judgment answers with the authored `READY_FOR_REVIEW_MESSAGE` (no interviewer call — no
+  chance for the model to teach a command, and no extra provider spend), sets
+  `ContinuationState.readyForReview` (additive, validator-tolerant), and the web emphasizes Review
+  requirements as the next action (primary button). The WEB interviewer system prompt is derived by
+  exact-line substitution of ONLY the handoff line; the CLI constant is byte-identical and its typed
+  overrides untouched (locked).
+- **Blocker 2 — "user: same power supply Write the assistant's next message:" in a live reply.** Root
+  cause: the folded single-string prompt (system + role-labelled transcript + closing instruction) was
+  echoed by the model. Fix: `LlmClient.chat?(system, turns)` — AnthropicLlmClient sends system in the
+  SYSTEM field and every transcript turn as a structured role-typed message (empty/assistant-first
+  transcripts get a request-side-only opening cue, never committed); the Interviewer prefers chat and
+  falls back to the legacy fold for chat-less fixtures; the #39 prompt-back and #49 failure note ride
+  the system text VERBATIM (shared helper — the two paths cannot drift). Fail-closed guard:
+  `containsPromptScaffolding` (role-label line starts, the closing instruction) — a scaffolded reply is
+  `model-output-invalid`: pending turn failed/retryable, committed transcript and continuation state
+  untouched, never silently sanitized.
+- **Blocker 3 — "Battery power, 3.3 V rail" review passed on the four-AA ESP32 conversation.** The
+  chain gate engaged only on the NEW fields, so an extraction that DROPPED the discussed chemistry,
+  cell count and ~4.8–6.3 V range bypassed it. Now `powerChainReviewUnresolved` blocks any
+  battery-powered design with a downstream rail whose source is unbounded — extraction incompleteness
+  is a blocking condition, shown in review, disabling Confirm and generate, and refused by POST
+  /api/generate (server gate). The corrected extraction (chemistry+count+range and the intrinsic
+  transition claim) round-trips the schema and passes review. Extraction guidance now marks
+  sourceVolts REQUIRED for battery designs. CHECKS stay engagement-gated: evals byte-stable
+  (batt-golden untouched), USB/mains/demo reviews unchanged, zero ESP32/AA special-casing.
+- **Red-first:** tests/review-handoff.test.ts + tests/web-review-handoff.test.tsx — 17 failing
+  pre-fix, 23 green post. Intent-shifted (flagged): power-chain legacy-review tests updated to the
+  operator-ruled battery blocking; web-app-state projection gained `readyForReview`. Pending-turn,
+  timer, no-key and offline-demo suites pass UNCHANGED.
+- **Gate:** `npm ci` ✓ lint ✓ typecheck ✓ test **783 passed | 23 skipped (84 files)** · web:build ✓ ·
+  eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** · properties **4/4**
+  seed 20260705 · locked surfaces clean. PR #82 open/unmerged; no paid model call was made.
+
+## 2026-08-02 — PR #82 integration pass: main (power-chain blocker) merged in + pending-turn UX
+- **Merge:** `0c40c0a` (fix/power-chain-feasibility) merged into `feat/phase1-local-runtime-bridge` —
+  conflicts in PROGRESS/JOURNAL only, union-resolved; zero code conflicts. Nothing was weakened:
+  power-chain review blocking, recommender defence-in-depth, secret isolation, browser-carried state,
+  no-key behavior and offline-demo truthfulness all pass their existing suites unchanged post-merge.
+- **Power-chain × live runtime — inherited, then locked:** the server's `handleExtract` and
+  `handleGenerate` both consume `requirementsReviewModel`, so the blocker's review gating crossed the
+  bridge with no adaptation. New tests/web-power-chain-live.test.tsx drives the EXACT four-AA/Pico
+  scenario through shell → server runtime → real router → real handlers → real extraction validator →
+  real recommender: review explains the unresolved chain and disables generation; a direct
+  POST /api/generate is refused (bad-request naming the power problem); the raw recommender still
+  reports powerChain violated; "battery-feasible" appears nowhere.
+- **Pending-turn UX (local-live only).** The no-key correction's invariant holds: the committed
+  transcript updates ONLY from a runtime-returned state. The optimistic surface is a SEPARATE
+  `pending` entity in the pure reducer — `turn-submitted` (guarded against duplicates while one is in
+  flight), marked failed by `failed`, cleared by `continued`. On success the validated server
+  transcript carries the turn exactly once; on failure the text stays visible with the honest
+  composed error + Retry (fresh clock, same content — asserted non-duplicating); the failed bubble
+  OWNS its error line (the screen-level line is suppressed — the no-key one-statement lesson).
+- **Timer discipline:** "Fabricius is thinking…" is provider-neutral, role=status, announced once and
+  never mutated; elapsed seconds are client-side only, aria-hidden (no per-second live-region spam),
+  never a percent or estimate; prefers-reduced-motion coarsens ticks to 5 s; the interval is cleared
+  on success, failure, navigation and unmount (vi.getTimerCount()===0 asserted).
+- **No-key + demo:** known no-key never creates a pending turn (no request, draft kept in the input);
+  the STALE no-key case now preserves the text as the visible failed bubble (test updated
+  intent-preservingly — stronger: visible + retryable, not just sitting in the input); the offline
+  demo is untouched (no pending surface, clear-on-confirm behavior, pinned).
+- **Red-first:** tests/web-pending-turn.test.tsx captured 13 failures pre-implementation;
+  web-power-chain-live's review-side test passed immediately post-merge (the inheritance proof) and
+  the defence-in-depth test locked the server refusal.
+- **Gate:** `npm ci` ✓ lint ✓ typecheck ✓ test **759 passed | 23 skipped (82 files)** · web:build ✓
+  (289 modules) · eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** ·
+  properties **4/4** seed 20260705 · locked surfaces clean. PR #82 remains OPEN/unmerged; operator
+  live review (keyed multi-turn incl. the four-AA scenario re-run) is the next step — no paid
+  conversation was run.
+
 ## 2026-08-02 — fix/power-chain-feasibility: a declared rail is never its own evidence (consultant-ruled blocker; PR closes nothing)
 - **The live finding (keyed run, PR #82 branch):** Pico + "four AA batteries ≈ 6 V" + declared 6 V and
   3.3 V rails + notes claiming the onboard regulator converts 6→3.3 + a PAM8302 "on the 6 V rail" was
@@ -63,6 +211,101 @@ _Append-only. Newest entry on top. One entry per run/checkpoint._
   full gate, and the operator repeats the same keyed browser scenario — review must now block on the
   unestablished battery range, and resolving it must unblock. No live conversation was run this
   increment.
+
+## 2026-08-02 — No-key UX correction on PR #82 (operator no-key browser review, second pass)
+- **Operator's no-key review PASSED on identity** (local-live named correctly, offline-demo did not
+  activate) and **FAILED on affordances**: Send and Review requirements stayed enabled, a user message
+  landed in the transcript although no provider call ran, and the no-key explanation printed twice.
+- **The root defect was optimistic append.** `send()` dispatched `user-said` BEFORE calling the runtime,
+  so a refused turn left the operator's words in the record of a conversation that never happened. The
+  user turn is now appended ONLY from the state the runtime returns; a refused turn changes nothing —
+  no transcript entry, no interpretation, no continuation state, no screen move.
+- **Controls refuse work they cannot do.** `keyConfigured:false` (or a stale capability meeting a
+  server that answers `no-api-key`) disables Send, Review requirements and the guided choices, with the
+  concise reason rendered beside them inside the form: *"Live conversation unavailable until the server
+  has an API key."* No request is issued on either path.
+- **The draft is the operator's until it is delivered.** `onSend` now resolves TRUE only on delivery, and
+  the screen clears the input only then. Clearing first — the old behaviour — threw typed text away on
+  every failure, not just this one.
+- **One explanation, one place.** The BANNER owns the full notice (what is wrong and how to fix it); the
+  control-level line answers only "why can't I press this?"; and `no-api-key` is excluded from the
+  failure line entirely — it is a standing configuration fact, not an event. Three statements became one
+  plus one.
+- **Defence in depth kept:** server-side `no-api-key` still returns the envelope, and the browser's
+  handling of it is non-destructive (draft, transcript, screen all preserved).
+- **Red first:** `tests/web-no-key-ux.test.tsx` captured all four defects mechanically (Send enabled,
+  fetch fired, draft cleared, message appended) — 10 failing pre-fix, 15 green post. `web-local-live-flow`'s
+  keyless case updated intent-preservingly to the stricter assertion (disabled + no transcript + draft
+  kept). Offline-demo cases pinned unchanged.
+- **Gate (scoped as instructed):** lint ✓ typecheck ✓ test **712 passed | 23 skipped (79 files)** ·
+  web:build ✓ (287 modules). Evals, properties and adversary deliberately NOT re-run: no domain,
+  presentation, API-contract, secrets or application-seam behaviour changed — the diff is three files
+  under `src/web/` plus tests.
+
+## 2026-08-02 — Phase 1 LOCAL RUNTIME BRIDGE: the browser talks to the real local engine (PR closes nothing)
+- **Purpose met, credential fence held:** the web interface now runs the REAL conversation → extraction
+  → recommendation → presentation pipeline locally, and the provider key exists in exactly ONE process.
+  The browser has no key, asks for none, sends no Authorization header, and — proved by scanning the
+  built bundle — carries neither the Anthropic SDK nor a credential (the one `ANTHROPIC_API_KEY` string
+  in `dist/` is the operator instruction *"set ANTHROPIC_API_KEY in your environment"*, which is the
+  honest thing to show when no key is configured).
+- **Neutral application seam:** `src/cli/interview-session.ts` → `src/application/interview-session.ts`.
+  A pure `git mv` at the same directory depth, so every relative import inside is byte-unchanged; the
+  CLI, the adversary and the new server all import the ONE module, and `src/cli/` now holds only
+  `interview.ts`. Guard-tested: nothing imports the retired path, and no module under `src/api/`
+  imports from `src/cli/`. The #56 enrichment became `enrichWithSessionHonesty(result, priorInvalidTags)`
+  — extracted, not copied, so the HTTP two-step flow and the CLI's one-step `/done` cannot drift; the
+  empty case returns the SAME object reference (byte-identical artifacts, asserted).
+- **One shared contract** (`src/api/contract.ts`): types + pure narrowing validators + the closed
+  nine-code vocabulary + `SAFE_MESSAGES` + the three limits. Hand-written validators rather than ajv
+  DELIBERATELY — the domain models keep their ajv single source (the server re-validates `Requirements`
+  with THAT validator, never a copy), while the envelope validators run identically in Node and the
+  browser with zero bundle cost. Locked: the contract imports types only, names no schema, and the
+  limits/vocabulary are declared nowhere else in `src/`.
+- **The transport is deliberately boring:** `node:http`, ~180 lines, no Express/Fastify/WebSocket/RPC.
+  Loopback 127.0.0.1:5177, no CORS headers at all (Vite's `/api` proxy makes every call same-origin),
+  body read with a hard 64 KB ceiling that destroys the request instead of buffering, malformed JSON
+  answered as `bad-request` without touching the process, and OUTBOUND responses validated against the
+  same contract before they reach the wire.
+- **Browser-carried, server-validated state.** No session ids, no server-side map, no cookies, no
+  database, no persistence — `AppState` IS the carried state, projected once by `continuationOf`. A
+  server restart loses nothing the browser holds, and a failure is non-destructive by construction: the
+  reducer has no path from `failed` to `review` or `result`, so a failed extraction can never be
+  mistaken for a successful one. One subtlety worth recording: the interpretation is deliberately NOT
+  read back from the wire — a server response must never be able to clear a contradiction the operator
+  raised.
+- **Review-pass finding, fixed before the PR:** the contradiction and unresolved-power gates existed
+  only in the browser. A gate that lives in the UI is an assumption about the client, not a guarantee —
+  `/api/generate` now refuses both server-side (the fixture requirements in the handler suite had to
+  become genuinely resolved, which is itself the honest consequence).
+- **`npm run web:live`** — a repository-owned supervisor (`src/supervisor/`, zero new dependencies).
+  Policy lives in `supervisor-core.ts` behind an injected IO seam, so the environment split, sibling
+  termination, exit-code propagation, Ctrl-C and the occupied-port refusal are all proved over FAKE
+  children with no real port bound and no real key. The Vite child's environment has the key DELETED
+  (not blanked — an empty variable is still a variable Vite could inline), along with 8 other provider
+  secrets, and gains `VITE_FABRICIUS_RUNTIME=local-live`.
+- **Two modes, never substituted.** Runtime selection is explicit and one-way: `local-live` is chosen by
+  that env marker, and when the server is unreachable the page shows an honest startup failure with a
+  retry. It does NOT quietly mount the demonstration — showing a fixed GPS-tracker scenario to someone
+  who believes they are looking at their own project is the worst lie this interface could tell.
+- **Red-first, then green:** the relocation and the boundary change were captured as a failing typecheck
+  surface first (16 errors across `main.tsx` + 5 web suites), then closed. New deterministic suites:
+  `api-contract` (23), `api-handlers` (33), `web-server-runtime` (18), `supervisor-web-live` (15),
+  `web-local-live-flow` (7 — React shell → server runtime → ApiClient → injected fetch → the REAL router
+  → the REAL handlers → fake LLM + fixture catalog, no socket anywhere), `application-seam` (10);
+  `web-boundaries-guard` widened to forbid provider SDKs, server/CLI/application imports, `process.env`,
+  credential-shaped identifiers and authorization headers anywhere under `src/web`. Intent-preserving
+  updates flagged: `web-app-state` (rewritten for the carried-state reducer), `web-ux-truth` (two stubs
+  moved to the evolved boundary; the extraction-failure case now rejects with a CODED `RuntimeFailure`,
+  which is stricter — a foreign error's text no longer reaches the screen at all).
+- **Gate:** `npm ci` ✓ lint ✓ typecheck ✓ test **697 passed | 23 skipped (78 files)** · web:build ✓
+  (287 modules) · eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5, V=U=0) + smoke **7/7** ·
+  properties **4/4** seed 20260705 · `src/presentation/` untouched (CLI/render output unchanged; the
+  snapshot + power + unrepresentable locks green) · SPEC/ARCHITECTURE/ROADMAP/PROPERTIES/CLAUDE/
+  `.claude/settings.json`/`evals/`/`decisions/` all clean.
+- **NO live operator validation is claimed.** The four manual checks (keyless start, a real keyed
+  multi-turn conversation, explicit generation, and stopping the API server mid-conversation) are the
+  operator's — no metered conversation was run autonomously.
 
 ## 2026-08-02 — chore/persist-claude-tooling: persist the Claude Code tooling config (prerequisite, PR closes nothing)
 - **Scope:** tooling configuration ONLY. No runtime bridge, no product code, no eval/adversary/web

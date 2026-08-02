@@ -1,7 +1,7 @@
 // MockLlmClient — deterministic fixture for tests. No network. Returns canned responses so the
 // conversation/recommender contracts can be exercised without a live model (ADR-0005).
 
-import type { LlmClient } from './llm-client';
+import type { ChatTurn, LlmClient } from './llm-client';
 
 export interface MockLlmConfig {
   complete?: string;
@@ -14,6 +14,8 @@ export interface MockLlmConfig {
 export class MockLlmClient implements LlmClient {
   /** #47: every extractStructured prompt in call order — asserts corrective-guidance threading. */
   readonly extractPrompts: string[] = [];
+  /** Structured-chat capture (the scaffolding fix): every chat() call's system + turns. */
+  readonly chatCalls: { system: string; turns: ChatTurn[] }[] = [];
   private readonly queue: unknown[];
 
   constructor(private readonly config: MockLlmConfig = {}) {
@@ -21,6 +23,12 @@ export class MockLlmClient implements LlmClient {
   }
 
   complete(_prompt: string): Promise<string> {
+    return Promise.resolve(this.config.complete ?? '');
+  }
+
+  /** Mirrors the real client's structured-chat path; answers with the same canned completion. */
+  chat(system: string, turns: ChatTurn[]): Promise<string> {
+    this.chatCalls.push({ system, turns: turns.map((t) => ({ ...t })) });
     return Promise.resolve(this.config.complete ?? '');
   }
 

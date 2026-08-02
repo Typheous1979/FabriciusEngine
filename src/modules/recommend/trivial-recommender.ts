@@ -137,22 +137,34 @@ async function firstInCategory(
   return null;
 }
 
+/**
+ * The board/MCU resolution — EXPORTED as the single source shared with the generation-eligibility
+ * preflight (src/application/generation-eligibility.ts), so the gate can never resolve a different
+ * board than the recommender would select. Named part first (exact mpn), else the family's
+ * MCU_QUERIES lookup; 'none' resolves nothing.
+ */
+export async function resolveMcuPart(
+  req: Requirements,
+  provider: ComponentSearchProvider,
+): Promise<Part | null> {
+  if (req.mcu.part) {
+    const exact = await provider.getByMpn(req.mcu.part);
+    if (exact) return exact;
+  }
+  if (req.mcu.family !== 'none') {
+    const q = MCU_QUERIES[req.mcu.family];
+    if (q) return first(provider, q);
+  }
+  return null;
+}
+
 /** Step 1 — the decision: deterministically resolve real parts from the catalog. */
 async function select(req: Requirements, provider: ComponentSearchProvider): Promise<Selection> {
   const ref = refAllocator();
   const seen = new Set<string>(); // mpns of functional parts, to avoid double-adding (e.g. temp + humidity -> DHT22)
 
   let mcu: Selected | null = null;
-  let mcuPart: Part | null = null;
-  if (req.mcu.part) {
-    mcuPart = await provider.getByMpn(req.mcu.part);
-  }
-  if (!mcuPart && req.mcu.family !== 'none') {
-    const q = MCU_QUERIES[req.mcu.family];
-    if (q) {
-      mcuPart = await first(provider, q);
-    }
-  }
+  const mcuPart: Part | null = await resolveMcuPart(req, provider);
   if (mcuPart) {
     mcu = { ref: ref('U'), kind: 'mcu', part: mcuPart, role: 'microcontroller', pins: MCU_PINS };
     seen.add(mcuPart.mpn);

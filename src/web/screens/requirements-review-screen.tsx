@@ -41,15 +41,19 @@ export function RequirementsReviewScreen({
         Requirements review
       </SectionHeading>
 
-      {/* BLOCKING unresolved items come BEFORE the confirmed requirements. */}
-      {model.unresolved.length > 0 && (
+      {/* BLOCKING unresolved items come BEFORE the confirmed requirements. Each carries its OWN
+          ownership-matched remediation — a catalog gap must never be presented as something more
+          conversation can fix, so there is no blanket "settle these in conversation" line. */}
+      {model.unresolvedItems.length > 0 && (
         <Panel heading="Needs clarification" tone="attention">
           <ul className="fx-plain-list" aria-label="unresolved items">
-            {model.unresolved.map((u) => (
-              <li key={u}>{u}</li>
+            {model.unresolvedItems.map((item) => (
+              <li key={`${item.code}:${item.message}`} data-ownership={item.ownership}>
+                {item.message}
+                <p className="fx-note">{item.remediation}</p>
+              </li>
             ))}
           </ul>
-          <p className="fx-note">Settle these in the conversation before generating a design.</p>
         </Panel>
       )}
 
@@ -71,6 +75,45 @@ export function RequirementsReviewScreen({
               ` · also: ${model.supply.rails.map((r) => `${r.volts} V${r.name ? ` (${r.name})` : ''}`).join(', ')}`}
           </dd>
         </dl>
+
+        {/* The captured power facts (operator finding: chemistry/count/range/claim were invisible).
+            The catalog VERDICT lives in Needs clarification above; this section shows what was
+            CAPTURED, with every conversion carrying its standing unverified note. */}
+        {model.power !== undefined && (
+          <section aria-label="power details">
+            <SectionHeading level={3}>Power details</SectionHeading>
+            <dl className="fx-kv">
+              <dt>Source</dt>
+              <dd>
+                {[
+                  model.power.source.cellCount !== undefined && model.power.source.chemistry !== undefined
+                    ? `${model.power.source.cellCount} × ${model.power.source.chemistry} cells`
+                    : model.power.source.chemistry,
+                  model.power.source.range !== undefined
+                    ? `${model.power.source.range.minVolts}–${model.power.source.range.maxVolts} V (${model.power.source.range.basis})`
+                    : model.power.source.nominalVolts !== undefined
+                      ? `about ${model.power.source.nominalVolts} V (nominal only — no bounded range)`
+                      : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'not described'}
+              </dd>
+              {model.power.transitions.map((t, i) => (
+                <span key={i} style={{ display: 'contents' }}>
+                  <dt>Claimed conversion</dt>
+                  <dd>
+                    {t.fromVolts !== undefined ? `${t.fromVolts} V → ` : ''}
+                    {t.toVolts} V via {t.mechanism}
+                    {t.part !== undefined && ` (“${t.part}”)`}
+                    {t.inputPath !== undefined && ` through ${t.inputPath}`}
+                    {' — '}
+                    <em>{t.note}</em>
+                  </dd>
+                </span>
+              ))}
+            </dl>
+          </section>
+        )}
 
         <SectionHeading level={3}>Requested functions</SectionHeading>
         {model.functions.length === 0 ? (

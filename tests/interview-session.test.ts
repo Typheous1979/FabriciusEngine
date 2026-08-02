@@ -13,7 +13,7 @@
 // generation (the pre-seed that makes the message's notes promise mechanically honest).
 
 import { describe, it, expect } from 'vitest';
-import { runInterviewSession, type GenerateOutcome } from '../src/cli/interview-session';
+import { runInterviewSession, type GenerateOutcome } from '../src/application/interview-session';
 import { applyRequirementsDefaults, type CompletionJudgment } from '../src/shared/models';
 import type { Transcript } from '../src/modules/conversation/conversation-module';
 import { BudgetExceededError } from '../src/shared/llm/usage-meter';
