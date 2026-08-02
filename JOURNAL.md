@@ -1,6 +1,28 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — chore/persist-claude-tooling: persist the Claude Code tooling config (prerequisite, PR closes nothing)
+- **Scope:** tooling configuration ONLY. No runtime bridge, no product code, no eval/adversary/web
+  surfaces touched. Prerequisite branch off main `c9e7b39`.
+- **`.claude/settings.json` (per-instance operator authorization, lift-glob protocol):** reconstructed
+  from HEAD and given ONE addition — the `enabledPlugins` block for the four plugins the operator
+  installed (security-guidance, frontend-design, typescript-lsp, code-review, all
+  `@claude-plugins-official`). The `permissions` object is **byte-identical to HEAD** (sha256
+  62e8f112… pre == post, verified); the harness's incidental one-entry-per-line reformatting was
+  discarded, so the diff is purely additive. 16 allow / 32 deny / 2 ask rules unchanged.
+- **`.devcontainer/devcontainer-lock.json` committed:** it locks exactly the one feature
+  devcontainer.json declares (`devcontainers/features/python:1` → 1.8.0 @ sha256:fbcad695…), carries
+  no secrets and no machine-specific paths, and makes container rebuilds reproducible. Node is NOT a
+  feature here — it stays pinned by `FROM node:24-bookworm-slim` + `.nvmrc` + `engines`, which the
+  new test asserts so the lock is never mistaken for Node's determinism guarantee.
+- **Red-first coverage** (tests/claude-tooling-config.test.ts, 11 tests, offline/source-level in the
+  style of web-config.test.ts): exactly the four approved plugins enabled; allow/deny/ask/defaultMode
+  pinned literally so any future widening of the fence fails the gate; every CLAUDE.md governance
+  surface still denied; lock ↔ declared-feature correspondence, digest pinning, secret/path scan.
+- **Gate (scoped as instructed):** config tests 23/23 (new + web-config), lint ✓, typecheck ✓.
+  Evals, adversary, properties and web UX tests deliberately NOT run — this increment changes no
+  semantic behavior. PROGRESS.md untouched: the Phase 1 milestone state did not move.
+
 ## 2026-08-02 — Phase 1 UX repair: truthful demo, generation blocking, hierarchy, instrumentation theme (PR #79, second pass)
 - **Operator UX review FAILED the first pass** (7 findings): the scripted demo answered a Warhammer
   clock with the GPS script (masquerade); synthesized notes labeled "Your original wording";
