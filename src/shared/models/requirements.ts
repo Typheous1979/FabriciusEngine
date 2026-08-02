@@ -29,6 +29,46 @@ export interface Rail {
   name?: string;
 }
 
+/**
+ * The power SOURCE's voltage description (power-chain feasibility — the Pico/four-AA live finding).
+ * ADDITIVE and OPTIONAL. `nominalVolts` records what was said ("about 6 V"); it may prove a violation
+ * (nominal above an accepted maximum) but NEVER proves satisfaction — four fresh alkaline cells exceed
+ * their 6 V nominal. Satisfaction needs `minVolts`+`maxVolts` explicitly, or a deterministic range
+ * derived from a SUPPORTED `chemistry` + `cellCount` (shared/models/battery-chemistry.ts).
+ * Insufficient bounds are `unknown`, never a guess.
+ */
+export interface SourceVolts {
+  nominalVolts?: number;
+  minVolts?: number;
+  maxVolts?: number;
+  chemistry?: string;
+  cellCount?: number;
+}
+
+export const POWER_TRANSITION_MECHANISMS = ['part', 'board-intrinsic'] as const;
+export type PowerTransitionMechanism = (typeof POWER_TRANSITION_MECHANISMS)[number];
+
+/**
+ * A DESCRIBED source→rail conversion step. This is a CLAIM, not proof — deliberately so: there is no
+ * `verified` flag here and extraction can never mint one. Verification happens exclusively in
+ * checks/power-chain.ts against catalog capability data (a converter part, or a board's pin/path-
+ * specific intrinsic capability). An unverifiable claim assesses `unknown`; a claim contradicting the
+ * proven accepted range assesses `violated`; a declared rail with no claim is `unknown` — a rail is
+ * never its own evidence.
+ */
+export interface PowerTransition {
+  /** The source voltage domain or upstream rail being converted FROM, when stated. */
+  fromVolts?: number;
+  /** The destination rail this step claims to produce. */
+  toVolts: number;
+  /** The claimed mechanism: a discrete converter part, or the board's own regulator. */
+  via: PowerTransitionMechanism;
+  /** The claimed part or board, verbatim where stated (display/audit only — never used as proof). */
+  part?: string;
+  /** The claimed input pin / named power path (e.g. "VSYS"), where stated. */
+  inputPath?: string;
+}
+
 export const FUNCTION_TAGS = [
   'temperature', 'humidity', 'soil-moisture', 'motion-pir', 'distance', 'light',
   'display-oled', 'display-lcd', 'display-led', 'addressable-led-strip', 'button', 'relay',
@@ -61,7 +101,16 @@ export type Constraint =
 export interface Requirements {
   projectType: ProjectType;
   mcu: { family: McuFamily; part?: string };
-  supply: { railVolts: number; source: SupplySource; rails?: Rail[] };
+  supply: {
+    railVolts: number;
+    source: SupplySource;
+    rails?: Rail[];
+    /** Power-chain feasibility (additive): the source's voltage description. Presence ENGAGES the
+     *  deterministic chain assessment; absence keeps legacy behavior byte-identical. */
+    sourceVolts?: SourceVolts;
+    /** Power-chain feasibility (additive): described source→rail conversion CLAIMS (never proof). */
+    transitions?: PowerTransition[];
+  };
   io: IoCounts;
   functions: FunctionTag[];
   /**
@@ -134,6 +183,34 @@ export const requirementsSchema = {
             properties: {
               volts: { type: 'number', minimum: 0 },
               name: { type: 'string' },
+            },
+          },
+        },
+        // Power-chain feasibility — both ADDITIVE and OPTIONAL; the legacy shape stays valid. No
+        // `verified` property exists on a transition BY DESIGN: extraction records claims, never proof.
+        sourceVolts: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            nominalVolts: { type: 'number', minimum: 0 },
+            minVolts: { type: 'number', minimum: 0 },
+            maxVolts: { type: 'number', minimum: 0 },
+            chemistry: { type: 'string' },
+            cellCount: { type: 'integer', minimum: 1 },
+          },
+        },
+        transitions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['toVolts', 'via'],
+            properties: {
+              fromVolts: { type: 'number', minimum: 0 },
+              toVolts: { type: 'number', minimum: 0 },
+              via: { enum: [...POWER_TRANSITION_MECHANISMS] },
+              part: { type: 'string' },
+              inputPath: { type: 'string' },
             },
           },
         },

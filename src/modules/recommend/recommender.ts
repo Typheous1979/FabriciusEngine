@@ -85,6 +85,19 @@ export interface RecommendationResult {
    * not just in the conversation.
    */
   designNotes?: string;
+  /**
+   * The source→rail power-chain verdict (power-chain feasibility; single-sourced in
+   * checks/power-chain.ts). Present ONLY when the Requirements carried engaging power-chain data
+   * (sourceVolts/transitions) — OMITTED on legacy shapes so their artifacts serialize byte-identically.
+   * A non-'satisfied' status means the design's power chain is UNPROVEN OR IMPOSSIBLE: the recommender
+   * withholds every direct power tie (defence in depth) and the presentation reports Blocked, never
+   * Ready.
+   */
+  powerChain?: {
+    status: 'satisfied' | 'violated' | 'unknown';
+    /** Novice-readable unresolved lines (empty when satisfied). */
+    unresolved: string[];
+  };
 }
 
 export interface Recommender {

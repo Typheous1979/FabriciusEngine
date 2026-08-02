@@ -31,6 +31,7 @@ import {
 import { MCU_QUERIES } from '../../shared/models/mcu-queries';
 import { numericAttr } from '../../checks/attr/attribute-access';
 import { candidateRails, assessPowerCompat } from '../../checks/power-compat';
+import { assessPowerChain } from '../../checks/power-chain';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 import type { Recommender, RecommendationResult, UnmetRequest, WithheldPowerConnection } from './recommender';
 import { validateArtifact } from './validate';
@@ -518,6 +519,40 @@ function serialize(
     });
   }
 
+  // Power-CHAIN feasibility (the Pico/four-AA live finding) — one level up from the per-part pass
+  // above: is the RAIL ITSELF proven to exist? The DECISION is single-sourced in
+  // checks/power-chain.ts (assessPowerChain) — a described conversion is a claim, a declared rail is
+  // not evidence, a nominal voltage never satisfies. Engaged only by the new sourceVolts/transitions
+  // data (legacy shapes byte-identical). When the chain is violated or unknown, EVERY remaining
+  // direct power tie is withheld — no part may be tied to a rail whose existence is unproven — and
+  // the verdict rides out on the result for the Blocked presentation. No board, battery, or part is
+  // special-cased here: everything flows from schema + catalog capability data + the shared assessor.
+  const chain = assessPowerChain(req, sel.mcu?.part);
+  if (chain.engaged && chain.status !== 'satisfied') {
+    const chainStatus: 'violated' | 'unknown' = chain.status === 'violated' ? 'violated' : 'unknown';
+    const chainReason =
+      chain.unresolved.length > 0
+        ? `the power chain is ${chainStatus === 'violated' ? 'violated' : 'unproven'}: ${chain.unresolved.join('; ')}`
+        : `the source-to-rail power chain is ${chainStatus === 'violated' ? 'violated' : 'unproven'}`;
+    // EVERY tie to the unproven rail is withheld — powered parts AND passive pull-up tops alike: the
+    // rail's existence is the thing in question, so nothing may be connected to it. (On an I²C design
+    // this can also fail pullup-present — honest: the pull-ups genuinely are not tied to VCC — but the
+    // design is already Blocked by the chain verdict, which is the leading surface.)
+    for (const tie of [...vcc]) {
+      const at = vcc.findIndex((c) => c.component === tie.component && c.pin === tie.pin);
+      vcc.splice(at, 1);
+      withheldPower.push({
+        source: railLabel,
+        sourceVoltage: rails,
+        destComponent: tie.component,
+        destPin: tie.pin,
+        status: chainStatus,
+        reason: chainReason,
+        resolutionKind: chainStatus === 'violated' ? 'compatible-rail-required' : 'voltage-data-required',
+      });
+    }
+  }
+
   if (vcc.length > 0) {
     nets.unshift({ name: 'VCC', connections: vcc });
   }
@@ -525,13 +560,20 @@ function serialize(
     nets.push({ name: 'GND', connections: gnd });
   }
 
-  return { bom, netlist: { components, nets }, withheldPower };
+  // The verdict rides out ONLY when engaged — a legacy artifact carries no powerChain key at all.
+  const powerChain = chain.engaged ? { status: chain.status, unresolved: chain.unresolved } : undefined;
+  return { bom, netlist: { components, nets }, withheldPower, powerChain };
 }
 
 export class TrivialRecommender implements Recommender {
   async recommend(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationResult> {
-    const { bom, netlist, claims, coverage, unaccountedIo, withheldPower } = await this.plan(req, provider);
+    const { bom, netlist, claims, coverage, unaccountedIo, withheldPower, powerChain } = await this.plan(req, provider);
     let base: RecommendationResult = { bom, netlist, claims, coverage, unaccountedIo };
+    // Power-chain feasibility: the verdict rides out ONLY when the Requirements engaged the chain
+    // assessment — a legacy artifact carries no powerChain key and serializes byte-identically.
+    if (powerChain !== undefined) {
+      base = { ...base, powerChain };
+    }
     // #22: OMIT withheldPower when empty so an artifact with no withheld tie serializes byte-identically
     // to the pre-#22 output (minimizes serialized-artifact drift).
     if (withheldPower && withheldPower.length > 0) {
@@ -547,7 +589,7 @@ export class TrivialRecommender implements Recommender {
   async plan(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationPlan> {
     const sel = await select(req, provider);
     const rationale = reason(req, sel);
-    const { bom, netlist, withheldPower } = serialize(req, sel);
+    const { bom, netlist, withheldPower, powerChain } = serialize(req, sel);
     // #22: the withheld pins let netlist-graph skip an intentionally-unpowered pin (validate.ts).
     const withheldPins = (withheldPower ?? []).map((w) => ({ component: w.destComponent, pin: w.destPin }));
     const claims = await validateArtifact(req, bom, netlist, provider, withheldPins);
@@ -559,6 +601,7 @@ export class TrivialRecommender implements Recommender {
       unaccountedIo: sel.unaccountedIo,
       rationale,
       withheldPower,
+      powerChain,
     };
   }
 }

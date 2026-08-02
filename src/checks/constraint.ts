@@ -8,6 +8,7 @@ import type { Constraint, Requirements } from '../shared/models/requirements';
 import type { Part } from '../shared/models/part';
 import { numericAttr, stringAttr } from './attr/attribute-access';
 import { candidateRails, assessPowerCompat } from './power-compat';
+import { assessPowerChain, powerChainEngaged } from './power-chain';
 import { mk } from './result';
 import type { Check, CheckContext, CheckResult } from './types';
 
@@ -120,7 +121,18 @@ export const constraintMaxCurrent: Check = (ctx): CheckResult => {
     : mk(CHECK_CONSTRAINT_MAX_CURRENT, 'violated', `Σ ${totalMa}mA > ${c.value}mA`);
 };
 
-/** Battery feasibility. Violated on a contradictory wall source; satisfied with a defined rail. */
+/**
+ * Battery feasibility. Violated on a contradictory wall source; and then:
+ *
+ * ENGAGED (power-chain data present — the Pico/four-AA live finding): the verdict comes from the
+ * shared chain assessor, never from the mere existence of a declared rail. The corrected wording
+ * carries the proven range or the failure reason; the misleading "battery-feasible" blessing NEVER
+ * appears on an engaged chain, because a defined rail number is not feasibility evidence.
+ *
+ * LEGACY (no power-chain data): byte-identical to the pre-fix wording — the compat contract that
+ * keeps the frozen eval JSONs and their expectations untouched. The legacy blind spot is the
+ * documented #37 single-rail boundary, closed only when the new data is present.
+ */
 export const constraintBattery: Check = (ctx): CheckResult => {
   const c = findConstraint(ctx.requirements, 'battery-powered');
   if (!c || c.value !== true) {
@@ -130,10 +142,34 @@ export const constraintBattery: Check = (ctx): CheckResult => {
   if (source === 'usb' || source === 'mains-adapter') {
     return mk(CHECK_CONSTRAINT_BATTERY, 'violated', `battery-powered but source is ${source}`);
   }
+  if (powerChainEngaged(ctx.requirements.supply)) {
+    const board = boardPartOf(ctx);
+    const chain = assessPowerChain(ctx.requirements, board);
+    if (chain.status === 'satisfied') {
+      const src = chain.source;
+      return mk(
+        CHECK_CONSTRAINT_BATTERY,
+        'satisfied',
+        `battery source ${src.minVolts}–${src.maxVolts}V proven to supply every declared rail`,
+      );
+    }
+    return mk(
+      CHECK_CONSTRAINT_BATTERY,
+      chain.status,
+      `power chain ${chain.status === 'violated' ? 'violated' : 'unproven'}: ${chain.unresolved[0] ?? 'the source-to-rail path is not established'}`,
+    );
+  }
   return railVolts > 0
     ? mk(CHECK_CONSTRAINT_BATTERY, 'satisfied', `defined ${railVolts}V rail is battery-feasible`)
     : mk(CHECK_CONSTRAINT_BATTERY, 'unknown', 'rail unspecified — battery feasibility undecidable');
 };
+
+/** The design's board (the selected microcontroller part) — the only board an intrinsic claim can be
+ *  about. Resolved from the BOM's microcontroller line via the context's part map. */
+function boardPartOf(ctx: CheckContext): Part | undefined {
+  const line = ctx.bom.lines.find((l) => l.role === 'microcontroller');
+  return line === undefined ? undefined : ctx.resolve(line.mpn);
+}
 
 /** Form-factor is a free-form string: not mechanically decidable in v1. Honest `unknown`. */
 export const constraintFormFactor: Check = (ctx): CheckResult => {

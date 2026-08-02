@@ -1,6 +1,51 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**POWER-CHAIN FEASIBILITY BLOCKER (branch `fix/power-chain-feasibility`, off main `de8eafc` = PR #81
+merge). PR OPEN, closes nothing — the consultant-ruled blocker for the live Pico/four-AA finding; PR
+#82 stays open and unmerged, merges main + reruns its gate + repeats the keyed browser scenario AFTER
+this lands.** The live keyed run accepted: Pico + "four AA ≈ 6 V" + declared 6 V/3.3 V rails + a
+notes-claimed onboard 6→3.3 conversion + PAM8302 on the 6 V source — 0 withheld, "battery-feasible:
+met". Root cause: declared rails were AXIOMS, an LLM-described regulator was proof, and no part
+carried an accepted-INPUT range (Pico VSYS max 5.5 V invisible; 4 fresh alkaline AAs reach 6.6 V).
+**Additive schema:** `supply.sourceVolts {nominalVolts?, minVolts?, maxVolts?, chemistry?, cellCount?}`
++ `supply.transitions [{fromVolts?, toVolts, via 'part'|'board-intrinsic', part?, inputPath?}]` — NO
+`verified` flag exists BY DESIGN (extraction records claims, never proof). **Deterministic range:**
+bounded = explicit min+max OR supported chemistry × cellCount (`shared/models/battery-chemistry.ts` —
+fresh-cell maxima; alkaline 1.65 V/cell); nominal alone may prove VIOLATED, never satisfied;
+insufficient bounds = unknown. **Pin/path-specific catalog capability:** five part attributes
+(`power_input_path/min/max`, `power_output_rail`, `power_path_evidence` — ALL required incl.
+evidence) on the Pico fixture (VSYS 1.8–5.5 → 3.3, datasheet-cited); one path's range is NEVER
+borrowed by another (a VBUS claim can't ride VSYS data); no modeled path ⇒ unknown, never an
+approximation. **Shared assessor** `checks/power-chain.ts` (single-sourced like assessPowerCompat,
+consumed by recommender + constraint-battery + review gate): three-valued per rail — direct bounded
+supply within tolerance ⇒ satisfied; proven transition ⇒ satisfied; impossible claim ⇒ violated; a
+DECLARED RAIL IS NEVER ITS OWN EVIDENCE (no path ⇒ unknown); chain verdict = WORST engaged verdict.
+**Enforcement layered:** requirementsReviewModel blocks on the requirements-decidable critical
+unknowns (unestablished source range; rail with no described path) — inherited by the old web shell
+and, post-merge, PR #82's server gate; recommend() is defence in depth — engaged-unproven chain
+withholds EVERY rail tie (pull-up tops included) with structured reasons, attaches
+`result.powerChain` (OMITTED on legacy shapes), and designPresentationModel maps it to the
+previously-unused **Blocked** overall state with a leading required action; constraint-battery on an
+engaged chain reports the chain verdict — "battery-feasible" NEVER appears engaged. **Interviewer:**
+never assert regulator acceptance or current sufficiency; elicit chemistry/cell count or an explicit
+range; conversions phrased as needing verification. **Extraction guidance:** populate
+sourceVolts/transitions as claims; never invent a range. **Zero special cases** — Pico/PAM8302/AA
+behavior all flows from schema + catalog attributes + the assessor. **Engagement = new fields only:**
+legacy shapes (incl. #36 rails[]) byte-identical — legacy claim wording locked by test, no powerChain
+key, evals untouched. Red-first: 31-test suite (exact live scenario ⇒ violated/Blocked/no VCC net/no
+"battery-feasible"; nominal-only ⇒ unknown; bounded 3×AA intrinsic + USB 5 V direct + bounded 3.3 V
+direct ⇒ satisfied controls; wrong-path borrow; PAM8302-style claim unknown; legacy byte-identity) —
+red probe on main confirmed 0 withheld + "battery-feasible: met" pre-fix. Gate green in-container:
+lint ✓ typecheck ✓ test **609 | 23 skipped (73 files)** · eval **9/9 suiteMean 1.000**
+(S 5/6/5/7/7/8/6/5/5, V=U=0) + smoke **7/7** · properties **4/4** seed 20260705 · web:build ✓ ·
+locked surfaces clean (evals/PROPERTIES/decisions/SPEC/ARCH/ROADMAP/CLAUDE/settings all untouched).
+**#22 + #68 REMAIN OPEN** (this is their deterministic backstop, not closure). P5 property candidate
++ ADR candidate DRAFTED IN SCRATCHPAD ONLY (Justin ratifies/places; nothing landed). **Post-merge
+live validation required:** rerun the keyed Pico/four-AA conversation — review must block on the
+unestablished range; resolving (chemistry+count or a converter) must unblock; then PR #82 merges
+main, reruns its full gate, and repeats the same keyed browser scenario.
+
 **Phase 1 Web Interface — Increment 1: shell + tokens + three product states (branch
 `feat/phase1-web-shell`, off main `200761c` = PR #78 merge). PR OPEN, closes nothing.**
 Per-instance operator authorization executed under the lift-glob protocol: SPEC.md §4 minimally
