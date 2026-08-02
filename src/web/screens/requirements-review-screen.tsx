@@ -41,15 +41,19 @@ export function RequirementsReviewScreen({
         Requirements review
       </SectionHeading>
 
-      {/* BLOCKING unresolved items come BEFORE the confirmed requirements. */}
-      {model.unresolved.length > 0 && (
+      {/* BLOCKING unresolved items come BEFORE the confirmed requirements. Each carries its OWN
+          ownership-matched remediation — a catalog gap must never be presented as something more
+          conversation can fix, so there is no blanket "settle these in conversation" line. */}
+      {model.unresolvedItems.length > 0 && (
         <Panel heading="Needs clarification" tone="attention">
           <ul className="fx-plain-list" aria-label="unresolved items">
-            {model.unresolved.map((u) => (
-              <li key={u}>{u}</li>
+            {model.unresolvedItems.map((item) => (
+              <li key={`${item.code}:${item.message}`} data-ownership={item.ownership}>
+                {item.message}
+                <p className="fx-note">{item.remediation}</p>
+              </li>
             ))}
           </ul>
-          <p className="fx-note">Settle these in the conversation before generating a design.</p>
         </Panel>
       )}
 

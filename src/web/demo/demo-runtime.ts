@@ -70,7 +70,7 @@ export function buildDemoWebAppDependencies(): WebAppDependencies {
           requirements,
           review: requirementsReviewModel(requirements, {
             yourWords: state.transcript.turns.filter((t) => t.role === 'user').map((t) => t.content),
-            extraUnresolved: eligibility.catalogBlockers,
+            extraUnresolvedItems: eligibility.catalogBlockers,
           }),
           state: { ...state, extractionFailed: false },
         };

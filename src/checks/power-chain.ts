@@ -149,6 +149,26 @@ export function boardPowerPath(part: Part): BoardPowerPath | undefined {
 
 // ---- the assessment --------------------------------------------------------------------------------
 
+/**
+ * WHO can resolve a blocker (final operator review — remediation must never point at the wrong
+ * party): the CONVERSATION (missing user facts), the CATALOG (evidence absent/incomplete — more
+ * conversation can never verify catalog data), or the DESIGN itself (evidence PROVES the arrangement
+ * invalid — it must change).
+ */
+export type BlockerOwnership = 'conversation-resolvable' | 'catalog-resolvable' | 'design-incompatible';
+
+/** A structured unresolved condition: `code` is the STABLE reason identity used for deduplication
+ *  (one root cause renders once); `subject` keeps DISTINCT conditions distinct (two unproven rails
+ *  never collapse just because their wording overlaps). */
+export interface PowerBlocker {
+  code: string;
+  ownership: BlockerOwnership;
+  message: string;
+  subject?: string;
+}
+
+export const blockerKey = (b: PowerBlocker): string => `${b.code}|${b.subject ?? ''}`;
+
 export interface TransitionVerdict {
   /** The rail this verdict is about. */
   toVolts: number;
@@ -156,6 +176,10 @@ export interface TransitionVerdict {
   via: 'direct' | 'part' | 'board-intrinsic';
   status: CheckStatus;
   reason: string;
+  /** Stable reason code + ownership for the non-satisfied classes (set by the assessor, which is the
+   *  only place that knows WHY). Absent on satisfied verdicts. */
+  code?: string;
+  ownership?: BlockerOwnership;
 }
 
 export interface PowerChainAssessment {
@@ -232,6 +256,8 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
         via: 'direct',
         status: 'unknown',
         reason: `no described or proven path supplies the declared ${rail}V rail — a declared rail is not evidence that it exists`,
+        code: 'rail-path-undescribed',
+        ownership: 'conversation-resolvable',
       });
       continue;
     }
@@ -245,6 +271,8 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
           via: 'part',
           status: 'unknown',
           reason: `the described converter${claim.part !== undefined ? ` "${claim.part}"` : ''} is a claim, not a catalog-proven part — power hardware is not yet representable (#68)`,
+          code: 'converter-part-unproven',
+          ownership: 'catalog-resolvable',
         });
         continue;
       }
@@ -260,6 +288,8 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
             boardPart === undefined
               ? 'the claimed onboard conversion cannot be verified — no board was selected'
               : `the claimed onboard conversion cannot be verified — ${boardPart.mpn} has no modeled power-input path in the catalog`,
+          code: 'board-power-path-unmodeled',
+          ownership: 'catalog-resolvable',
         });
         continue;
       }
@@ -269,6 +299,8 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
           via: 'board-intrinsic',
           status: 'unknown',
           reason: `${boardPart?.mpn ?? 'the board'}'s modeled ${capability.path} path produces ${capability.outputRailVolts}V, not the claimed ${rail}V rail`,
+          code: 'board-power-path-output-mismatch',
+          ownership: 'catalog-resolvable',
         });
         continue;
       }
@@ -278,6 +310,8 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
           via: 'board-intrinsic',
           status: 'unknown',
           reason: `the claim names input path "${claim.inputPath}" but only "${capability.path}" is modeled — one path's capability is never applied to another`,
+          code: 'board-power-path-borrowed',
+          ownership: 'catalog-resolvable',
         });
         continue;
       }
@@ -288,6 +322,8 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
           via: 'board-intrinsic',
           status: 'violated',
           reason: `the source can reach ${upper}V but ${boardPart?.mpn ?? 'the board'} ${capability.path} accepts at most ${capability.acceptedMaxVolts}V (${capability.evidence})`,
+          code: 'transition-range-violated',
+          ownership: 'design-incompatible',
         });
         continue;
       }
@@ -297,6 +333,8 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
           via: 'board-intrinsic',
           status: 'unknown',
           reason: `the source voltage range is not established (${source.detail}) — a nominal voltage alone never proves a conversion`,
+          code: 'source-range-unbounded',
+          ownership: 'conversation-resolvable',
         });
         continue;
       }
@@ -306,6 +344,8 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
           via: 'board-intrinsic',
           status: 'violated',
           reason: `the source can fall to ${source.minVolts}V, below the ${capability.acceptedMinVolts}V minimum ${capability.path} accepts (${capability.evidence})`,
+          code: 'transition-range-violated',
+          ownership: 'design-incompatible',
         });
         continue;
       }
@@ -330,29 +370,25 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
  * unverified claim deliberately does NOT block review (verification needs the catalog and happens at
  * generation, where the recommender is defence in depth).
  */
-export function powerChainReviewUnresolved(supply: Requirements['supply']): string[] {
-  // Blocker 3 (the ESP32/four-AA live finding, second face): a battery-powered design WITH a
-  // downstream rail requires a bounded source range EVEN WHEN extraction omitted the new fields
-  // entirely — an extraction that drops the discussed chemistry/cell-count/range is INCOMPLETE, and
-  // review must block rather than silently proceed. Engagement still gates everything else, so
-  // non-battery legacy shapes (USB/mains, the demo, every frozen eval input) are untouched.
+/** Structured version of the review-time rules — same conditions, now carrying code + ownership. */
+export function powerChainReviewBlockers(supply: Requirements['supply']): PowerBlocker[] {
   const batteryWithRail = supply.source === 'battery' && candidateRails(supply).length > 0;
   if (!powerChainEngaged(supply) && !batteryWithRail) {
     return [];
   }
   const source = resolveSourceRange(supply.sourceVolts);
   const transitions = supply.transitions ?? [];
-  const lines: string[] = [];
+  const out: PowerBlocker[] = [];
   if (!source.bounded) {
-    lines.push(
-      supply.source === 'battery'
-        ? `battery voltage range not established (${source.detail}) — state the chemistry and cell count, or a measured minimum–maximum range`
-        : `source voltage range not established (${source.detail}) — state a minimum–maximum range`,
-    );
+    out.push({
+      code: 'source-range-unbounded',
+      ownership: 'conversation-resolvable',
+      message:
+        supply.source === 'battery'
+          ? `battery voltage range not established (${source.detail}) — state the chemistry and cell count, or a measured minimum–maximum range`
+          : `source voltage range not established (${source.detail}) — state a minimum–maximum range`,
+    });
   }
-  // Per-rail coverage is judged only when the chain data is ENGAGED — for an omitted-extraction
-  // battery shape the range line above is the honest, sufficient block (the rails cannot be judged
-  // against a source nobody captured).
   if (powerChainEngaged(supply)) {
     for (const rail of candidateRails(supply)) {
       const covered =
@@ -363,11 +399,45 @@ export function powerChainReviewUnresolved(supply: Requirements['supply']): stri
           source.minVolts >= rail - SUPPLY_TOLERANCE_V &&
           source.maxVolts <= rail + SUPPLY_TOLERANCE_V);
       if (!covered) {
-        lines.push(`no described path supplies the declared ${rail}V rail — how does the source become ${rail}V?`);
+        out.push({
+          code: 'rail-path-undescribed',
+          ownership: 'conversation-resolvable',
+          subject: `${rail}V rail`,
+          message: `no described path supplies the declared ${rail}V rail — how does the source become ${rail}V?`,
+        });
       }
     }
   }
-  return lines;
+  return out;
+}
+
+/** The CATALOG-verified layer as structured blockers: every non-satisfied chain verdict, keyed for
+ *  deduplication against the review-time lines (one root cause renders once; distinct rails stay
+ *  distinct via `subject`). */
+export function chainVerdictBlockers(chain: PowerChainAssessment): PowerBlocker[] {
+  if (!chain.engaged || chain.status === 'satisfied') {
+    return [];
+  }
+  const out: PowerBlocker[] = [];
+  for (const v of chain.verdicts) {
+    if (v.status === 'satisfied') continue;
+    const blocker: PowerBlocker = {
+      code: v.code ?? 'power-chain-unproven',
+      ownership: v.ownership ?? 'catalog-resolvable',
+      message: v.reason,
+      subject: `${v.toVolts}V rail`,
+    };
+    // The source-range condition is rail-independent — one root cause, no per-rail subject.
+    if (blocker.code === 'source-range-unbounded') delete blocker.subject;
+    if (!out.some((b) => blockerKey(b) === blockerKey(blocker))) {
+      out.push(blocker);
+    }
+  }
+  return out;
+}
+
+export function powerChainReviewUnresolved(supply: Requirements['supply']): string[] {
+  return powerChainReviewBlockers(supply).map((b) => b.message);
 }
 
 function buildUnresolved(

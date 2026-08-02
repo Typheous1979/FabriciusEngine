@@ -1,6 +1,41 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — PR #82 fifth pass: blocker ownership, honest premature review, dedup (block unweakened)
+- **The final operator review CONFIRMED the generation block** (four alkaline cells bounded, claim
+  displayed, ESP32-WROOM-32 has no modeled input path ⇒ blocked). This pass fixed only the review UX
+  around it — the blocker itself is untouched and test-locked.
+- **Ownership classification** (smallest additive shape, eligibility seam authoritative): the chain
+  assessor annotates every non-satisfied verdict with a stable `code` + `ownership`
+  (conversation-resolvable | catalog-resolvable | design-incompatible); the sync review rules carry
+  their own; `requirementsReviewModel.unresolvedItems` merges both with remediation attached
+  (`unresolved` strings derived from it, so every string-level consumer is untouched).
+- **Remediation wording** — conversation: "Return to the conversation and provide the missing
+  information."; catalog: "This part's power-input path is not yet verified in the catalog. Choose a
+  catalog-supported controller or power arrangement, or wait for catalog coverage to be added."
+  (asserted to NEVER mention conversation); design-incompatible: the arrangement must change. The
+  blanket "Settle these in the conversation before generating" footer is REMOVED — it was false for
+  catalog gaps.
+- **Premature review honesty:** SOURCE label for 'unspecified' is now "Power source not established"
+  — never "USB power" or any inferred default; the power section renders only captured facts; the
+  extraction guidance adds "Never guess or infer the power source … set supply.source to
+  'unspecified'".
+- **Dedup by stable reason code:** the source-range condition (sync rule + chain verdict, different
+  wording, one root cause) renders ONCE; `subject` keeps distinct conditions distinct (two unproven
+  rails = two lines). Affected fields stay internally via code+subject keys.
+- **Completed scenario locked:** four-AA/ESP32 — power facts visible, claim labeled unverified,
+  exactly ONE catalog-resolvable blocker with its remediation, Confirm and generate disabled, POST
+  /api/generate 409 generation-blocked with no design; Pico + bounded 3×AA + modeled VSYS stays
+  eligible with zero blockers.
+- **Red-first:** tests/web-review-ownership.test.tsx (10 tests; 9 failing pre-implementation).
+  Pending, timer, no-key, CLI, prompt-leak and offline-demo suites pass UNCHANGED. Backlog drafts
+  updated: review-eligibility dedup ADDRESSED; Design-Result required-action dedup remains a
+  separate backlog item; catalog gaps must offer an alternative verified path or a coverage
+  workflow (recorded in the catalog backlog §9b).
+- **Gate:** lint ✓ typecheck ✓ test **807 passed | 23 skipped (87 files)** · web:build ✓ · eval full
+  **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** · properties **4/4** seed
+  20260705 · locked surfaces clean. PR #82 open/unmerged; no paid model calls.
+
 ## 2026-08-02 — PR #82 fourth pass: the generation-eligibility preflight (catalog-backed pre-generation gate)
 - **The finding:** extraction finally captured everything — alkaline×4, bounded ~4.5–6.0 V, ESP32,
   the claimed onboard 3.3 V conversion — and Requirements Review showed ONLY "Battery power, 3.3 V

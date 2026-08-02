@@ -1,6 +1,25 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**Review-UX ownership pass (THIS RUN, final operator review — the BLOCK was ruled CORRECT and is
+unweakened).** Every unresolved review condition is now a structured blocker {code, ownership,
+message} — ownership ∈ conversation-resolvable | catalog-resolvable | design-incompatible — assigned
+at the source (the chain assessor annotates each verdict; the sync review rules carry their own),
+with the eligibility seam still authoritative and dedup by STABLE REASON CODE (+subject): the
+double-rendered source-range condition is one line; two unproven rails stay two. Remediation is
+ownership-matched and exact: conversation ⇒ "Return to the conversation and provide the missing
+information."; catalog ⇒ the catalog-coverage wording that NEVER claims conversation can verify
+catalog evidence; design-incompatible ⇒ the arrangement must change. The blanket "Settle these in
+the conversation" footer is GONE (it lied for catalog gaps). Premature review honesty:
+source 'unspecified' displays "Power source not established" (never an inferred default) and
+extraction guidance forbids guessing the source. Completed four-AA/ESP32: power facts + labeled
+claim visible, exactly ONE catalog-resolvable blocker, generate disabled, POST /api/generate 409,
+no Design Result; Pico control stays eligible. Red-first: tests/web-review-ownership.test.tsx (10;
+9 failing pre-fix). Backlog drafts updated (review dedup ADDRESSED; Design-Result dedup remains
+backlog; catalog gaps must offer an alternative verified path or a coverage workflow). Gate: lint ✓
+typecheck ✓ test **807 | 23 skipped (87 files)** · web:build ✓ · eval **9/9 1.000** + smoke **7/7**
+· properties **4/4** seed 20260705 · locked surfaces clean.
+
 **Generation-eligibility preflight (THIS RUN, fourth operator finding): the correctly-captured
 battery sailed through review.** The live run captured alkaline×4, bounded ~4.5–6.0 V, ESP32, and the
 intrinsic-conversion claim — but review displayed none of it and enabled Confirm and generate; only

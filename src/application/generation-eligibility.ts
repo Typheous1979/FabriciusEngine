@@ -21,45 +21,63 @@
 import type { Requirements } from '../shared/models/requirements';
 import type { ComponentSearchProvider } from '../modules/search/component-search-provider';
 import { resolveMcuPart } from '../modules/recommend/trivial-recommender';
-import { assessPowerChain, powerChainEngaged } from '../checks/power-chain';
+import {
+  assessPowerChain,
+  blockerKey,
+  chainVerdictBlockers,
+  powerChainEngaged,
+  type PowerBlocker,
+} from '../checks/power-chain';
 import { requirementsReviewModel } from '../presentation/presentation-model';
 
 export interface GenerationEligibility {
   eligible: boolean;
-  /** Every blocker, novice-readable — requirements-level and catalog-verified alike. */
-  blockers: string[];
+  /** Every blocker, structured and deduplicated — requirements-level and catalog-verified alike.
+   *  `ownership` says WHO can resolve it: the conversation, the catalog, or the design itself. */
+  blockers: PowerBlocker[];
   /** ONLY the catalog-verified additions (absent from the sync review model) — the server merges
-   *  these into the review model's unresolved list without duplicating its own lines. */
-  catalogBlockers: string[];
+   *  these into the review model without duplicating its own conditions (dedup by stable code). */
+  catalogBlockers: PowerBlocker[];
 }
 
 export async function assessGenerationEligibility(
   req: Requirements,
   provider: ComponentSearchProvider,
 ): Promise<GenerationEligibility> {
-  // The requirements-decidable blockers — the same lines the review model already shows.
-  const syncBlockers = requirementsReviewModel(req).unresolved;
+  // The requirements-decidable blockers — the same structured conditions the review model shows.
+  const syncItems = requirementsReviewModel(req).unresolvedItems;
+  // Dedup identity for the sync layer is the CODE alone: the review model emits every distinct
+  // subject itself (e.g. one line per uncovered rail), so a chain verdict sharing a sync code is
+  // always the same root cause restated, never a new condition.
+  const syncKeys = new Set(syncItems.map((i) => i.code));
 
   // The catalog-verified layer: when the chain data is engaged, resolve the board and verify the
   // claims against its modeled capability. An unresolved board or an unmodeled path is a CRITICAL
   // unknown — the claim cannot be verified, so generation is not eligible.
-  const catalogBlockers: string[] = [];
+  const catalogBlockers: PowerBlocker[] = [];
   if (powerChainEngaged(req.supply)) {
     const board = await resolveMcuPart(req, provider);
     const chain = assessPowerChain(req, board ?? undefined);
-    if (chain.status !== 'satisfied') {
-      for (const line of chain.unresolved) {
-        if (!syncBlockers.includes(line) && !catalogBlockers.includes(line)) {
-          catalogBlockers.push(line);
-        }
+    for (const blocker of chainVerdictBlockers(chain)) {
+      // Dedup by stable reason code against the sync conditions (the source-range condition is the
+      // known overlap); a code the review already carries is one root cause, not a second line.
+      if (!syncKeys.has(blocker.code) && !catalogBlockers.some((b) => blockerKey(b) === blockerKey(blocker))) {
+        catalogBlockers.push(blocker);
       }
-      if (catalogBlockers.length === 0 && syncBlockers.length === 0) {
-        // Fail closed even if no individual line survived deduplication.
-        catalogBlockers.push('the source-to-rail power chain could not be verified against the catalog');
-      }
+    }
+    if (chain.status !== 'satisfied' && catalogBlockers.length === 0 && syncItems.length === 0) {
+      // Fail closed even if no individual condition survived deduplication.
+      catalogBlockers.push({
+        code: 'power-chain-unproven',
+        ownership: 'catalog-resolvable',
+        message: 'the source-to-rail power chain could not be verified against the catalog',
+      });
     }
   }
 
-  const blockers = [...syncBlockers, ...catalogBlockers];
+  const blockers: PowerBlocker[] = [
+    ...syncItems.map((i) => ({ code: i.code, ownership: i.ownership, message: i.message })),
+    ...catalogBlockers,
+  ];
   return { eligible: blockers.length === 0, blockers, catalogBlockers };
 }

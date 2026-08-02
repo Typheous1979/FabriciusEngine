@@ -74,7 +74,7 @@ describe('assessGenerationEligibility — deterministic, catalog-backed, designs
   it('EXACT SCENARIO: bounded four-AA source + claimed ESP32 conversion => critically unknown, blocked', async () => {
     const elig = await assessGenerationEligibility(espFourAa(), provider);
     expect(elig.eligible).toBe(false);
-    const joined = elig.blockers.join(' ');
+    const joined = elig.blockers.map((b) => b.message).join(' ');
     expect(joined).toMatch(/cannot be verified/i);
     expect(joined).toContain('ESP32-WROOM-32'); // the resolved board, named — no modeled input path
     expect(joined).toMatch(/no modeled power-input path/i);
@@ -95,7 +95,7 @@ describe('assessGenerationEligibility — deterministic, catalog-backed, designs
     });
     const elig = await assessGenerationEligibility(omitted, provider);
     expect(elig.eligible).toBe(false);
-    expect(elig.blockers.join(' ')).toMatch(/battery voltage range not established/i);
+    expect(elig.blockers.map((b) => b.message).join(' ')).toMatch(/battery voltage range not established/i);
   });
 
   it('a legacy non-engaged, non-battery shape is eligible (USB demo/eval flows untouched)', async () => {

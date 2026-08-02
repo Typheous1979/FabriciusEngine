@@ -16,6 +16,7 @@ import type { Transcript } from '../modules/conversation/conversation-module';
 import { ExtractionValidationError } from '../modules/conversation/conversation-module';
 import { READY_FOR_REVIEW_MESSAGE, resolveCompletionAction } from '../modules/conversation/completion-judgment';
 import { containsPromptScaffolding } from '../modules/conversation/interviewer';
+import type { GenerationEligibility } from '../application/generation-eligibility';
 import type { CompletionJudgment, Requirements } from '../shared/models';
 import { validateRequirements } from '../shared/models';
 import type { RecommendationResult } from '../modules/recommend/recommender';
@@ -49,11 +50,7 @@ export interface ApiSessionDeps {
   /** The generation-eligibility preflight (application/generation-eligibility): deterministic,
    *  catalog-backed, designs NOTHING. Consumed at extract time (review display) and generate time
    *  (the refusal gate). */
-  eligibility(requirements: Requirements): Promise<{
-    eligible: boolean;
-    blockers: string[];
-    catalogBlockers: string[];
-  }>;
+  eligibility(requirements: Requirements): Promise<GenerationEligibility>;
 }
 
 export interface ApiDeps {
@@ -241,9 +238,9 @@ export async function handleExtract(deps: ApiDeps, rawBody: unknown): Promise<Ha
   // The generation-eligibility preflight (catalog-backed, designs nothing): its catalog-verified
   // blockers ride INTO the review model, so the review screen shows the exact verdict — an
   // unverifiable conversion claim blocks HERE, visibly, not silently at generation time.
-  let catalogBlockers: string[];
+  let eligibility: GenerationEligibility;
   try {
-    catalogBlockers = (await deps.session.eligibility(requirements)).catalogBlockers;
+    eligibility = await deps.session.eligibility(requirements);
   } catch (err) {
     return errorResult(classifyProviderError(err));
   }
@@ -255,7 +252,7 @@ export async function handleExtract(deps: ApiDeps, rawBody: unknown): Promise<Ha
     review: requirementsReviewModel(requirements, {
       // Verbatim user input ONLY — the provenance rule the review model depends on.
       yourWords: transcript.turns.filter((t) => t.role === 'user').map((t) => t.content),
-      extraUnresolved: catalogBlockers,
+      extraUnresolvedItems: eligibility.catalogBlockers,
     }),
     state: next,
   };
@@ -297,7 +294,7 @@ export async function handleGenerate(deps: ApiDeps, rawBody: unknown): Promise<H
   // The SAME shared preflight the review consumed — recomputed, never trusted from the client. An
   // ineligible state is refused with the typed code BEFORE any recommender work: no design artifact
   // is constructed, none is returned.
-  let eligibility: { eligible: boolean; blockers: string[] };
+  let eligibility: GenerationEligibility;
   try {
     eligibility = await deps.session.eligibility(requirements);
   } catch (err) {
@@ -306,7 +303,7 @@ export async function handleGenerate(deps: ApiDeps, rawBody: unknown): Promise<H
   if (!eligibility.eligible) {
     return errorResult(
       'generation-blocked',
-      `No design was generated: ${eligibility.blockers.join('; ')}.`,
+      `No design was generated: ${eligibility.blockers.map((b) => b.message).join('; ')}.`,
     );
   }
 
