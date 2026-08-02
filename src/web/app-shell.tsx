@@ -1,14 +1,25 @@
-// App shell (Phase 1 UX Foundation): skip link, banner, progress stepper, main landmark, and the async
+// App shell (Phase 1 UX repair): skip link, banner, progress stepper, main landmark, and the async
 // orchestration over the injected WebAppDependencies boundary — screens stay presentational and
-// runtime-replaceable. Keyboard focus moves to each screen's heading on a state transition (visible,
-// managed focus). Consumes the canonical presentation models; derives nothing itself.
+// runtime-replaceable. The shell renders the runtime's TRUTH: the capability metadata drives the
+// offline-demo banner, the guided choices, and the free-form rejection text; the interpretation state
+// and the review model's blocking gaps drive the generation block (reason rendered beside the action).
+// Keyboard focus moves to each screen's heading on a state transition. Consumes the canonical
+// presentation models; derives nothing itself.
 
 import { useEffect, useReducer, useRef } from 'react';
 import type { WebAppDependencies } from './app-dependencies';
 import { appReducer, initialAppState, type Screen } from './app-state';
 import { requirementsReviewModel, designPresentationModel } from '../presentation/presentation-model';
 import type { Transcript } from '../modules/conversation/conversation-module';
-import { ConversationScreen } from './screens/conversation-screen';
+import {
+  OFFLINE_DEMO_BANNER_PREFIX,
+  OFFLINE_DEMO_EXPLANATION,
+  offlineDemoRejection,
+  BLOCK_REASON_CONTRADICTED,
+  BLOCK_REASON_UNRESOLVED_PREFIX,
+  BLOCK_REASON_RUNTIME_FAILURE_PREFIX,
+} from './ui-copy';
+import { ConversationScreen, type DemoBanner } from './screens/conversation-screen';
 import { RequirementsReviewScreen } from './screens/requirements-review-screen';
 import { DesignResultScreen } from './screens/design-result-screen';
 
@@ -39,6 +50,17 @@ export function AppShell({ deps }: AppShellProps) {
   };
 
   const transcript = (): Transcript => ({ turns: state.turns });
+  const caps = deps.capabilities;
+  const scenario = caps.scenarioName ?? 'demonstration';
+
+  const demoBanner: DemoBanner | undefined =
+    caps.mode === 'offline-demo'
+      ? {
+          title: `${OFFLINE_DEMO_BANNER_PREFIX}${scenario}`,
+          description: caps.scenarioDescription ?? '',
+          explanation: OFFLINE_DEMO_EXPLANATION,
+        }
+      : undefined;
 
   async function send(content: string) {
     dispatch({ type: 'user-said', content });
@@ -75,6 +97,22 @@ export function AppShell({ deps }: AppShellProps) {
     }
   }
 
+  // The review model + the generation block reason (rendered beside the action, never a tooltip).
+  const reviewModel =
+    state.requirements !== undefined
+      ? requirementsReviewModel(state.requirements, {
+          yourWords: state.turns.filter((t) => t.role === 'user').map((t) => t.content),
+        })
+      : undefined;
+  const blockReason =
+    state.interpretation === 'contradicted'
+      ? BLOCK_REASON_CONTRADICTED
+      : reviewModel !== undefined && reviewModel.blocking
+        ? `${BLOCK_REASON_UNRESOLVED_PREFIX}${reviewModel.unresolved.join('; ')}.`
+        : state.error !== undefined
+          ? `${BLOCK_REASON_RUNTIME_FAILURE_PREFIX}${state.error}`
+          : undefined;
+
   return (
     <div className="fx-shell">
       <a className="fx-skip-link" href="#main">
@@ -99,18 +137,25 @@ export function AppShell({ deps }: AppShellProps) {
             turns={state.turns}
             busy={state.busy}
             error={state.error}
+            demoBanner={demoBanner}
+            guidedReplies={caps.guidedReplies?.(transcript()) ?? []}
+            freeFormSupported={caps.supportsFreeForm}
+            rejectionText={offlineDemoRejection(scenario)}
+            interpretationContradicted={state.interpretation === 'contradicted'}
             headingRef={headingRef}
             onSend={(content) => void send(content)}
             onReview={() => void review()}
           />
         )}
-        {state.screen === 'review' && state.requirements !== undefined && (
+        {state.screen === 'review' && reviewModel !== undefined && (
           <RequirementsReviewScreen
-            model={requirementsReviewModel(state.requirements)}
+            model={reviewModel}
             busy={state.busy}
             error={state.error}
+            blockReason={blockReason}
             headingRef={headingRef}
             onBack={() => dispatch({ type: 'back-to-conversation' })}
+            onNotMyProject={() => dispatch({ type: 'not-my-project' })}
             onGenerate={() => void generate()}
           />
         )}

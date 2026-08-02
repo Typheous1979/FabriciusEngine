@@ -1,6 +1,44 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — Phase 1 UX repair: truthful demo, generation blocking, hierarchy, instrumentation theme (PR #79, second pass)
+- **Operator UX review FAILED the first pass** (7 findings): the scripted demo answered a Warhammer
+  clock with the GPS script (masquerade); synthesized notes labeled "Your original wording";
+  generation available despite contradiction/unresolved info; withheld power buried among equal
+  panels; generic dark-admin look; indistinct user/assistant messages; internals dominating.
+- **Truth:** WebAppDependencies gained RuntimeCapabilities (mode, scenario name/description,
+  supportsFreeForm, guidedReplies). The demo declares offline-demo; the shell renders "Offline
+  demonstration — Bike GPS Tracker" + explanation; unsupported free-form input is REJECTED with the
+  exact operator-specified message, typed text preserved, no fabricated reply. Guided choices drive
+  the scenario; typing a guided choice verbatim is accepted. Demo power is now explicit (USB power
+  bank, 5 V rail) so the flow reaches the result while the REAL NEO-6M/5V withheld path still fires.
+- **Blocking:** explicit interpretation state (confirmed | contradicted | unresolved) in the reducer;
+  "This is not my project" → conversation + contradicted (generation blocked; a fresh extraction
+  resolves); blocking unresolved power/controller info and runtime failures disable Confirm-and-
+  generate with the reason rendered BESIDE the action (no tooltip).
+- **Provenance:** "Your words" = verbatim user transcript/session values ONLY; synthesized notes =
+  "Design notes". Never mixed (model-level split: yourWords / designNotes).
+- **Review redesign:** Needs clarification (blocking, FIRST) → What Fabricius understood
+  (novice-first labels; enums as secondary .fx-tech detail) → Your words → Design notes → Confirm
+  and generate.
+- **Result hierarchy:** status summary strip (Ready for review | Requires attention + 4 counts) →
+  Required actions (what/why/next, derived in the model from withheld + omitted) → parts →
+  connections (count; pin-level list moved to Advanced) → withheld (part-named; raw endpoints in
+  Advanced) → omitted → not-representable → checks → not-checked → Advanced technical details
+  (U2.VCC-style endpoints, providers, full nets — progressive disclosure).
+- **Theme:** cyberpunk rebuilt as layered-graphite industrial instrumentation (3 strata + sunken
+  inputs, sans body / mono reserved for branding+labels+technical, restrained cyan, AMBER unresolved,
+  MAGENTA-RED blocked/violated, glow only on focus/primary, optional --grid-line marking consumed
+  with fallbacks so the NEUTRAL theme keeps working untouched). Messages distinct by
+  alignment/label/glyph/shape, not colour.
+- **Red-first:** tests/web-ux-truth.test.tsx captured failing pre-implementation; model/e2e/claims
+  tests evolved. render-text BYTE-IDENTICAL (snapshot + power + unrepresentable locks: 24/24
+  unchanged — the model grew additively; the text surface did not move).
+- **Gate:** lint ✓ typecheck ✓ test **564 | 23 skipped (71 files)** · web:build ✓ · eval full
+  **9/9 suiteMean 1.000** (S 5/6/5/7/7/8/6/5/5, V=U=0) + smoke **7/7** · properties **4/4** seed
+  20260705 · evals/PROPERTIES/decisions clean. No operator UX approval is claimed — second review
+  is the operator's.
+
 ## 2026-08-02 — Phase 1 Web Interface, Increment 1: shell + tokens + three product states (PR closes nothing)
 - **Governance first (per-instance authorization, lift-glob protocol):** SPEC.md §4's UI fence
   minimally amended — a functional, accessible, themeable LOCAL chat + requirements-review + artifact

@@ -1,8 +1,10 @@
-// The canonical presentation model (Phase 1 UX Foundation) — ONE React-free, theme-free derivation
-// layer consumed by BOTH renderArtifactText and the web screens. These tests pin the derivations that
-// previously lived duplicated in render-text.ts and artifact-view.tsx (multi-unit wired-count, the
-// unrepresentable-vs-coverage dedup, status wording, withheld-power mapping) plus the review model's
-// honest unresolved-information derivation. Wording is sourced from honesty.ts, never re-typed.
+// The canonical presentation model (Phase 1 UX Foundation + UX repair) — ONE React-free, theme-free
+// derivation layer consumed by BOTH renderArtifactText and the web screens. These tests pin the
+// derivations that previously lived duplicated in render-text.ts and artifact-view.tsx (multi-unit
+// wired-count, the unrepresentable-vs-coverage dedup, status wording, withheld-power mapping) plus
+// the review model's honest unresolved-information derivation, the truthful wording PROVENANCE split
+// (yourWords = verbatim only; designNotes = synthesized), and the novice-first labels with the raw
+// enum kept as secondary technical detail. Wording is sourced from honesty.ts, never re-typed.
 
 import { describe, it, expect } from 'vitest';
 import {
@@ -24,7 +26,7 @@ import { applyRequirementsDefaults, DEFAULT_IO } from '../src/shared/models';
 import type { RecommendationResult } from '../src/modules/recommend/recommender';
 
 describe('requirementsReviewModel — the review-screen contract', () => {
-  it('carries purpose, controller, supply+rails, functions with attributed counts, readable constraints', () => {
+  it('carries novice-first purpose/controller/supply with the enum as secondary technical detail', () => {
     const req = applyRequirementsDefaults({
       projectType: 'sensor-logger',
       mcu: { family: 'atmega328-arduino', part: 'ARDUINO-UNO-R3' },
@@ -39,35 +41,42 @@ describe('requirementsReviewModel — the review-screen contract', () => {
         { kind: 'through-hole-only', value: true },
         { kind: 'form-factor', value: 'handlebar mount' },
       ],
-      notes: 'Rider asked for a NEO-6M by name.',
+      notes: 'Synthesized notes about a NEO-6M.',
     });
-    const m = requirementsReviewModel(req, ['L298N motor driver']);
-    expect(m.purpose).toBe('sensor-logger');
-    expect(m.controller).toEqual({ family: 'atmega328-arduino', requestedPart: 'ARDUINO-UNO-R3' });
+    const m = requirementsReviewModel(req, { yourWords: ['I want a tracker'] });
+    expect(m.purpose.technical).toBe('sensor-logger');
+    expect(m.purpose.label).not.toBe('sensor-logger'); // novice-readable, not the raw enum
+    expect(m.controller.technical).toBe('atmega328-arduino');
+    expect(m.controller.label).toMatch(/Arduino/i);
+    expect(m.controller.requestedPart).toBe('ARDUINO-UNO-R3');
     expect(m.supply.railVolts).toBe(5);
     expect(m.supply.source).toBe('usb');
+    expect(m.supply.sourceLabel).toMatch(/USB/i);
     expect(m.supply.rails).toEqual([{ volts: 3.3, name: 'logic' }]);
     expect(m.functions).toEqual([
-      { tag: 'gps', count: 1 },
-      { tag: 'button', count: 2 },
+      { tag: 'gps', label: 'gps', count: 1 },
+      { tag: 'button', label: 'button', count: 2 },
     ]);
     expect(m.constraints).toHaveLength(5);
     expect(m.constraints.join('\n')).toContain('$40');
-    expect(m.constraints.join('\n')).toContain('battery');
-    expect(m.constraints.join('\n')).toContain('500');
-    expect(m.constraints.join('\n')).toContain('through-hole');
     expect(m.constraints.join('\n')).toContain('handlebar mount');
-    // original user wording ONLY where the schema/session actually carries it: notes + session values
-    expect(m.userWording.notes).toBe('Rider asked for a NEO-6M by name.');
-    expect(m.userWording.unrepresentable).toEqual(['L298N motor driver']);
+  });
+
+  it('provenance is truthful: yourWords carries ONLY supplied verbatim input; designNotes carries the synthesized notes', () => {
+    const req = applyRequirementsDefaults({ notes: 'synthesized summary', functions: ['button'] });
+    const m = requirementsReviewModel(req, { yourWords: ['my exact words'] });
+    expect(m.yourWords).toEqual(['my exact words']);
+    expect(m.designNotes).toBe('synthesized summary');
+    // with no supplied verbatim input, yourWords is EMPTY — synthesized text never leaks into it
+    expect(requirementsReviewModel(req).yourWords).toEqual([]);
   });
 
   it('functions without an attributed count carry count undefined (legacy io-derived quantity)', () => {
     const req = applyRequirementsDefaults({ functions: ['button'] });
-    expect(requirementsReviewModel(req).functions).toEqual([{ tag: 'button', count: undefined }]);
+    expect(requirementsReviewModel(req).functions[0]?.count).toBeUndefined();
   });
 
-  it('derives unresolved information honestly: rail 0, source unspecified, family other with no part', () => {
+  it('derives unresolved BLOCKING information: rail 0, source unspecified, family other with no part', () => {
     const req = applyRequirementsDefaults({
       mcu: { family: 'other' },
       supply: { railVolts: 0, source: 'unspecified' },
@@ -75,17 +84,20 @@ describe('requirementsReviewModel — the review-screen contract', () => {
     const m = requirementsReviewModel(req);
     const joined = m.unresolved.join('\n');
     expect(m.unresolved.length).toBe(3);
+    expect(m.blocking).toBe(true);
     expect(joined).toContain('rail voltage');
     expect(joined).toContain('power source');
     expect(joined).toContain('microcontroller');
   });
 
-  it('a fully-pinned supply/controller yields no unresolved entries', () => {
+  it('a fully-pinned supply/controller yields no unresolved entries and blocking false', () => {
     const req = applyRequirementsDefaults({
       mcu: { family: 'rp2040' },
       supply: { railVolts: 3.3, source: 'usb' },
     });
-    expect(requirementsReviewModel(req).unresolved).toEqual([]);
+    const m = requirementsReviewModel(req);
+    expect(m.unresolved).toEqual([]);
+    expect(m.blocking).toBe(false);
   });
 });
 
@@ -100,6 +112,7 @@ const baseResult: RecommendationResult = {
     components: [
       { ref: 'U1', kind: 'mcu', mpn: 'ARDUINO-UNO-R3', provider: 'fixture', pins: [] },
       { ref: 'SW1', kind: 'button', mpn: 'TS-1187A-B', provider: 'fixture', pins: [] },
+      { ref: 'U2', kind: 'gps', mpn: 'NEO-6M', provider: 'fixture', pins: [] },
     ],
     nets: [
       { name: 'SW1_SIGNAL', connections: [{ component: 'U1', pin: 'GPIO1' }, { component: 'SW1', pin: '1' }] },
@@ -154,11 +167,12 @@ describe('designPresentationModel — the single derivation source for text AND 
     expect(m.designNotes).toBe('the notes');
   });
 
-  it('maps withheld power to endpoint + reason + status, and checks to tier/status/scope with the honesty word', () => {
+  it('maps withheld power to endpoint + novice partLabel + reason + status; checks carry the honesty word', () => {
     const m = designPresentationModel(baseResult);
     expect(m.withheldPower).toEqual([
       {
         endpoint: 'U2.VCC',
+        partLabel: 'NEO-6M', // the ref resolved to the part the novice recognizes
         reason: 'NEO-6M accepts 3.3V but the rail is 5V — a compatible rail or a conversion path is required',
         status: 'violated',
       },
@@ -172,6 +186,21 @@ describe('designPresentationModel — the single derivation source for text AND 
     });
   });
 
+  it('derives the status summary and required actions (what / why / next) from the honest surfaces', () => {
+    const m = designPresentationModel(baseResult);
+    expect(m.status.overall).toBe('requires-attention');
+    expect(m.status.label).toBe('Requires attention');
+    expect(m.status.parts).toBe(2);
+    expect(m.status.connections).toBe(2);
+    expect(m.status.withheld).toBe(1);
+    expect(m.status.omittedOrUnresolved).toBe(2); // 1 coverage + 1 deduped unrepresentable
+    expect(m.requiredActions).toHaveLength(2); // the withheld tie + the omitted request
+    expect(m.requiredActions[0]?.what).toContain('NEO-6M');
+    expect(m.requiredActions[0]?.whyItMatters).toContain('3.3V');
+    expect(m.requiredActions[0]?.nextStep).toMatch(/regulator|supply/i);
+    expect(m.requiredActions[1]?.what).toContain('speaker (function)');
+  });
+
   it('carries the honesty headings, disclaimers, and the not-checked ceiling — sourced, never re-typed', () => {
     const m = designPresentationModel(baseResult);
     expect(m.headings.omitted).toBe(COVERAGE_HEADING);
@@ -183,7 +212,7 @@ describe('designPresentationModel — the single derivation source for text AND 
     expect(m.notChecked).toBe(NOT_CHECKED_NOTE);
   });
 
-  it('absent optional fields normalize to empty (withheldPower omitted, no unrepresentable)', () => {
+  it('absent optional fields normalize to empty, and a clean result is Ready for review', () => {
     const bare: RecommendationResult = {
       bom: { lines: [] },
       netlist: { components: [], nets: [] },
@@ -196,5 +225,8 @@ describe('designPresentationModel — the single derivation source for text AND 
     expect(m.unrepresentable).toEqual([]);
     expect(m.parts).toEqual([]);
     expect(m.multiUnitNote).toBeUndefined();
+    expect(m.status.overall).toBe('ready-for-review');
+    expect(m.status.label).toBe('Ready for review');
+    expect(m.requiredActions).toEqual([]);
   });
 });

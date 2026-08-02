@@ -1,44 +1,48 @@
-/* CYBERPUNK — the default theme (Phase 1 UX Foundation). Restrained dark industrial: high-contrast
-   accents on deep neutral surfaces, LIMITED glow (one subtle elevation shadow — no bloom stacking),
-   readable system typography (no illegible display faces), and no decorative animation. Every value
-   here satisfies the token contract (token-contract.ts); principal text/surface and status-on-surface
-   pairings target WCAG AA. This directory is the ONLY place cyberpunk values exist. */
+/* CYBERPUNK — the default theme (Phase 1 UX repair). Restrained INDUSTRIAL INSTRUMENTATION, not a
+   generic dark admin panel: layered graphite surfaces (three visible strata over a blue-graphite
+   base, never flat black), readable sans body type with display/mono reserved for branding, labels,
+   and technical data, restrained cyan for navigation/primary actions, AMBER for unresolved,
+   MAGENTA-RED for blocked/violated, glow limited to active focus/primary state, and a subtle
+   technical grid marking (via the optional --grid-line token) on the header and status strip.
+   Every value satisfies the token contract (token-contract.ts); principal text/surface and
+   status-on-surface pairings target WCAG AA. This directory is the ONLY place cyberpunk values exist. */
 
 html[data-theme='cyberpunk'] {
-  /* backgrounds and surfaces — deep blue-black industrial neutrals */
-  --color-bg: hsl(228, 25%, 7%);
-  --color-surface: hsl(228, 22%, 10%);
-  --color-surface-raised: hsl(228, 20%, 14%);
+  /* layered graphite — base, two strata up, one down (inputs) */
+  --color-bg: hsl(216, 20%, 9%);
+  --color-surface: hsl(216, 17%, 12.5%);
+  --color-surface-raised: hsl(215, 15%, 16.5%);
+  --color-surface-sunken: hsl(217, 22%, 7%);
 
-  /* text hierarchy — near-white on the dark field (AA at body sizes) */
-  --color-text: hsl(210, 30%, 92%);
-  --color-text-muted: hsl(215, 15%, 68%);
+  /* text hierarchy — near-white on graphite (AA at body sizes) */
+  --color-text: hsl(210, 28%, 91%);
+  --color-text-muted: hsl(214, 12%, 66%);
 
-  /* accents — electric cyan, restrained magenta for emphasis only */
-  --color-accent: hsl(185, 90%, 55%);
-  --color-accent-strong: hsl(185, 95%, 68%);
+  /* accents — restrained cyan for navigation and primary actions only */
+  --color-accent: hsl(187, 82%, 52%);
+  --color-accent-strong: hsl(187, 90%, 66%);
 
   /* borders */
-  --color-border: hsl(225, 18%, 26%);
+  --color-border: hsl(217, 14%, 24%);
 
   /* claim statuses — colour reinforces; the text/glyph carries the meaning */
-  --color-status-met: hsl(150, 65%, 62%);
-  --color-status-not-met: hsl(345, 90%, 70%);
-  --color-status-unknown: hsl(45, 90%, 62%);
+  --color-status-met: hsl(150, 55%, 60%);
+  --color-status-not-met: hsl(340, 88%, 68%);
+  --color-status-unknown: hsl(40, 92%, 60%);
 
-  /* feedback */
-  --color-warn: hsl(45, 90%, 62%);
-  --color-error: hsl(345, 90%, 70%);
-  --color-success: hsl(150, 65%, 62%);
+  /* feedback — AMBER = unresolved/attention, MAGENTA-RED = blocked/violated */
+  --color-warn: hsl(40, 92%, 60%);
+  --color-error: hsl(340, 88%, 68%);
+  --color-success: hsl(150, 55%, 60%);
 
-  /* spacing scale */
-  --space-1: 0.375rem;
-  --space-2: 0.75rem;
-  --space-3: 1.25rem;
-  --space-4: 2rem;
+  /* spacing rhythm — slightly airier than default for surface depth to read */
+  --space-1: 0.4rem;
+  --space-2: 0.8rem;
+  --space-3: 1.35rem;
+  --space-4: 2.2rem;
 
-  /* typography — readable mono-forward industrial stack; body stays a legible sans */
-  --font-body: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* typography — readable sans body; mono display for branding/labels/technical data only */
+  --font-body: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
   --font-heading: 'Cascadia Code', 'JetBrains Mono', ui-monospace, monospace;
   --font-size-body: 1rem;
   --font-size-small: 0.85rem;
@@ -46,11 +50,21 @@ html[data-theme='cyberpunk'] {
   /* radius */
   --radius: 4px;
 
-  /* elevation/glow — ONE subtle cyan lift; the theme's entire glow budget */
-  --shadow-elev: 0 0 0.5rem hsla(185, 90%, 55%, 0.25);
+  /* elevation/glow — reserved for active focus / primary state (the entire glow budget) */
+  --shadow-elev: 0 0 0.6rem hsla(187, 82%, 52%, 0.35);
+  --shadow-elev-passive: 0 1px 0 hsla(0, 0%, 0%, 0.35);
+
+  /* subtle technical marking — a faint engineering grid (header + status strip consume it) */
+  --grid-line: repeating-linear-gradient(
+      90deg,
+      hsla(210, 30%, 80%, 0.025) 0,
+      hsla(210, 30%, 80%, 0.025) 1px,
+      transparent 1px,
+      transparent 24px
+    );
 
   /* focus visibility — solid, unmistakable, not glow-dependent */
-  --focus-ring: 2px solid hsl(185, 95%, 68%);
+  --focus-ring: 2px solid hsl(187, 90%, 66%);
 
   /* motion — brief and functional only */
   --motion-fast: 120ms;

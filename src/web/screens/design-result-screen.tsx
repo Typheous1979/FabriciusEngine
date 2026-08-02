@@ -1,10 +1,10 @@
-// Design Result screen (Phase 1 UX Foundation) — the seven visibly-separated sections of the canonical
-// DesignPresentationModel, in the same order as the text surface: selected parts, generated connections
-// (with the standing unverified disclaimer), power connections not generated, requested items omitted,
-// discussed-but-not-representable, structural checks, and what was NOT checked. Every heading and every
-// wording arrives THROUGH the model (sourced from honesty.ts) — nothing is re-typed here, enforced by
-// the boundaries guard test. Empty sections stay visible with an explicit empty state: "checked, none"
-// reads differently from silence.
+// Design Result screen (Phase 1 UX repair) — leads with the design STATUS summary (the signature
+// instrument-cluster strip), then REQUIRED ACTIONS (what / why / next) whenever anything was withheld
+// or omitted, then the content in novice-first order: Selected parts, Generated connections, Requested
+// items omitted, Discussed-but-not-representable, Structural checks, What was not checked, and finally
+// Advanced technical details (raw identifiers, full net list, providers — progressive disclosure).
+// Every heading and honesty wording arrives THROUGH the model (sourced from honesty.ts); nothing is
+// re-typed here, enforced by the boundaries guard test.
 
 import type { DesignPresentationModel } from '../../presentation/presentation-model';
 import { Button } from '../primitives/button';
@@ -20,13 +20,55 @@ export interface DesignResultScreenProps {
 }
 
 export function DesignResultScreen({ model, headingRef, onBackToReview }: DesignResultScreenProps) {
+  const attention = model.status.overall !== 'ready-for-review';
   return (
     <section aria-label="Design result">
       <SectionHeading level={2} focusable headingRef={headingRef}>
         Design result
       </SectionHeading>
 
-      {/* 1. Selected parts */}
+      {/* The design-status summary — overall state + the four counts, before everything. */}
+      <section
+        className="fx-status-strip"
+        data-overall={model.status.overall}
+        aria-label="design status summary"
+      >
+        <p className="fx-status-label">{model.status.label}</p>
+        <dl className="fx-status-counts">
+          <div>
+            <dt>Selected parts</dt>
+            <dd>{model.status.parts}</dd>
+          </div>
+          <div>
+            <dt>Connections generated</dt>
+            <dd>{model.status.connections}</dd>
+          </div>
+          <div>
+            <dt>{model.headings.withheldPower}</dt>
+            <dd>{model.status.withheld}</dd>
+          </div>
+          <div>
+            <dt>Unresolved or omitted requests</dt>
+            <dd>{model.status.omittedOrUnresolved}</dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* Required actions — immediately after the summary, BEFORE the BOM, whenever anything needs it. */}
+      {attention && model.requiredActions.length > 0 && (
+        <Panel heading="Required actions" tone="attention">
+          <ol className="fx-actions" aria-label="required actions">
+            {model.requiredActions.map((a) => (
+              <li key={a.what}>
+                <p className="fx-action-what">{a.what}</p>
+                <p className="fx-note">{a.whyItMatters}</p>
+                <p className="fx-action-next">Next: {a.nextStep}</p>
+              </li>
+            ))}
+          </ol>
+        </Panel>
+      )}
+
       <Panel heading="Selected parts">
         {model.parts.length === 0 ? (
           <EmptyState />
@@ -35,8 +77,7 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
             <table className="fx-table">
               <thead>
                 <tr>
-                  <th>MPN</th>
-                  <th>Provider</th>
+                  <th>Part</th>
                   <th>Qty</th>
                   <th>Role</th>
                 </tr>
@@ -44,8 +85,7 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
               <tbody>
                 {model.parts.map((line) => (
                   <tr key={`${line.mpn}:${line.provider}:${line.role}`}>
-                    <td>{line.mpn}</td>
-                    <td>{line.provider}</td>
+                    <td className="fx-tech">{line.mpn}</td>
                     <td>{line.quantity}</td>
                     <td>{line.role}</td>
                   </tr>
@@ -57,7 +97,6 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
         )}
       </Panel>
 
-      {/* 2. Generated connections — always accompanied by the standing unverified-suggestion line */}
       <Panel heading="Generated connections">
         <p className="fx-note">
           <em>{model.disclaimers.unverified}</em>
@@ -65,18 +104,15 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
         {model.connections.length === 0 ? (
           <EmptyState />
         ) : (
-          <ul className="fx-plain-list" aria-label="nets">
-            {model.connections.map((net) => (
-              <li key={net.name}>
-                <strong>{net.name}</strong>: {net.pins}
-              </li>
-            ))}
-          </ul>
+          <p>
+            {model.status.connections} connection{model.status.connections === 1 ? '' : 's'} generated. The
+            full wiring list, pin by pin, is under Advanced technical details below.
+          </p>
         )}
       </Panel>
 
-      {/* 3. Withheld power ties (#22 fail-closed) — heading arrives via the model */}
-      <Panel heading={model.headings.withheldPower}>
+      {/* Withheld power ties — plainly named; part first, raw endpoint in the advanced section. */}
+      <Panel heading={model.headings.withheldPower} tone={model.withheldPower.length > 0 ? 'attention' : undefined}>
         {model.withheldPower.length === 0 ? (
           <EmptyState />
         ) : (
@@ -84,15 +120,14 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
             {model.withheldPower.map((w) => (
               <li key={w.endpoint}>
                 <StatusBadge status={w.status} word={w.status === 'violated' ? 'not met' : 'not determined'} />{' '}
-                <strong>{w.endpoint}</strong>: {w.reason}
+                <strong>{w.partLabel}</strong>: {w.reason}
               </li>
             ))}
           </ul>
         )}
       </Panel>
 
-      {/* 4. Requested items omitted (coverage) */}
-      <Panel heading={model.headings.omitted}>
+      <Panel heading={model.headings.omitted} tone={model.omitted.length > 0 ? 'attention' : undefined}>
         {model.omitted.length === 0 ? (
           <EmptyState />
         ) : (
@@ -118,8 +153,7 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
         )}
       </Panel>
 
-      {/* 5. Discussed but not representable (+ verbatim design notes) */}
-      <Panel heading={model.headings.unrepresentable}>
+      <Panel heading={model.headings.unrepresentable} variant="quiet">
         {model.unrepresentable.length === 0 && model.designNotes === undefined ? (
           <EmptyState />
         ) : (
@@ -144,8 +178,7 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
         )}
       </Panel>
 
-      {/* 6. Structural checks — tier-labeled, wording from the model */}
-      <Panel heading={model.headings.checks}>
+      <Panel heading={model.headings.checks} variant="quiet">
         <p className="fx-note">{model.disclaimers.checks}</p>
         {model.checks.length === 0 ? (
           <EmptyState />
@@ -160,10 +193,42 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
         )}
       </Panel>
 
-      {/* 7. What was not checked — the honest ceiling */}
-      <Panel heading={model.headings.notChecked}>
+      <Panel heading={model.headings.notChecked} variant="quiet">
         <p>{model.notChecked}</p>
       </Panel>
+
+      {/* Progressive disclosure: raw identifiers, pin-level nets, providers, withheld endpoints. */}
+      <details className="fx-advanced">
+        <summary>Advanced technical details</summary>
+        <SectionHeading level={3}>Wiring, pin by pin</SectionHeading>
+        <ul className="fx-plain-list fx-tech" aria-label="nets">
+          {model.connections.map((net) => (
+            <li key={net.name}>
+              <strong>{net.name}</strong>: {net.pins}
+            </li>
+          ))}
+        </ul>
+        {model.withheldPower.length > 0 && (
+          <>
+            <SectionHeading level={3}>Withheld endpoints</SectionHeading>
+            <ul className="fx-plain-list fx-tech" aria-label="withheld endpoints">
+              {model.withheldPower.map((w) => (
+                <li key={w.endpoint}>
+                  {w.endpoint} — {w.partLabel}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <SectionHeading level={3}>Part sources</SectionHeading>
+        <ul className="fx-plain-list fx-tech" aria-label="part sources">
+          {model.parts.map((line) => (
+            <li key={`${line.mpn}:${line.provider}`}>
+              {line.mpn} — provider: {line.provider}
+            </li>
+          ))}
+        </ul>
+      </details>
 
       <p>
         <Button onClick={onBackToReview} variant="quiet">

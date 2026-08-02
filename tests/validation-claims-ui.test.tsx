@@ -131,8 +131,10 @@ describe('DesignResultScreen — withheld power connections render with endpoint
     };
     renderResult(withWithheld);
     const section = screen.getByRole('region', { name: POWER_WITHHELD_HEADING });
-    expect(section.textContent).toContain('U2.VCC');
+    // primary section names the part plainly; the raw endpoint is progressive-disclosure detail
     expect(section.textContent).toContain('NEO-6M accepts 3.3V but the rail is 5V');
+    expect(section.textContent).not.toContain('U2.VCC');
+    expect(document.querySelector('.fx-advanced')?.textContent).toContain('U2.VCC');
 
     cleanup();
     renderResult(result);

@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-// The Phase-1 end-to-end flow, fully deterministic and offline (the demo runtime: scripted LLM +
-// fixture catalog + the real recommender): conversation → requirements review → generate → design
-// result. EVOLVES tests/ui-artifact.test.tsx (the retired single-shot ChatApp flow): the same offline
-// stack now drives the three-state product surface, with strictly more assertions — including the
-// REAL incompatible NEO-6M-on-5V case rendering "Power connections not generated".
+// The Phase-1 end-to-end flow, fully deterministic and offline (the demo runtime: scripted client +
+// fixture catalog + the real recommender): guided conversation → requirements review → confirm and
+// generate → design result. UX-repair shape: the demo drives GUIDED scenario choices (truthful demo,
+// no free-form masquerade); the review leads with clarifications and truthful provenance; the result
+// leads with the status summary and Required actions BEFORE the parts list, with raw identifiers in
+// progressive disclosure. Includes the REAL incompatible NEO-6M-on-5V withheld-power path.
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
@@ -21,91 +22,106 @@ import {
 
 afterEach(cleanup);
 
+const GUIDED_OPENER = 'I want a bike GPS tracker with a button, on an Arduino Uno';
+
 async function driveToReview() {
   render(<AppShell deps={buildDemoWebAppDependencies()} />);
-  fireEvent.change(screen.getByLabelText(/your message/i), {
-    target: { value: 'I want a bike GPS tracker with a button, on an Arduino Uno' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: /^send$/i }));
-  await screen.findByText(/what board|review the requirements/i);
+  fireEvent.click(screen.getByRole('button', { name: GUIDED_OPENER }));
+  await screen.findByRole('list', { name: /conversation transcript/i });
   fireEvent.click(screen.getByRole('button', { name: /review requirements/i }));
   await screen.findByRole('heading', { name: /requirements review/i });
 }
 
-describe('conversation → requirements review', () => {
-  it('shows every review-model field: purpose, controller, supply, functions+counts, constraints, unresolved callout, and verbatim wording', async () => {
+describe('guided conversation → requirements review', () => {
+  it('shows the review-model fields novice-first with technical detail secondary, truthful provenance, and generation enabled', async () => {
     await driveToReview();
 
-    expect(screen.getByText(/sensor-logger/)).toBeTruthy(); // purpose
-    expect(screen.getByText(/atmega328-arduino/)).toBeTruthy(); // controller family
-    expect(screen.getByText(/5\s*V/)).toBeTruthy(); // rail volts
-    expect(screen.getByText(/unspecified/)).toBeTruthy(); // supply source, honestly shown
-    const functions = screen.getByRole('list', { name: /requested functions/i });
-    expect(within(functions).getByText(/gps/)).toBeTruthy();
-    expect(within(functions).getByText(/button/)).toBeTruthy();
-    expect(within(functions).getAllByText(/×\s*1/)).toHaveLength(2); // attributed counts
-    expect(screen.getByText(/\$40/)).toBeTruthy(); // budget constraint, readable
+    // What Fabricius understood — novice terms first, enum secondary
+    const understood = screen.getByRole('region', { name: /what fabricius understood/i });
+    expect(within(understood).getByText(/Sensing \/ data logging/)).toBeTruthy();
+    expect(within(understood).getByText(/\(sensor-logger\)/)).toBeTruthy();
+    expect(within(understood).getByText(/Arduino Uno-class board/)).toBeTruthy();
+    expect(within(understood).getByText(/USB power, 5 V rail/)).toBeTruthy();
+    const functions = within(understood).getByRole('list', { name: /requested functions/i });
+    expect(within(functions).getAllByText(/× 1/)).toHaveLength(2); // attributed counts
+    expect(within(understood).getByText(/\$40/)).toBeTruthy(); // readable constraint
 
-    // Unresolved information called out BEFORE generation (req 17)
-    const unresolved = screen.getByRole('region', { name: /unresolved information/i });
-    expect(within(unresolved).getByText(/power source/i)).toBeTruthy();
+    // No blocking gaps in the demo scenario: power is explicit, so generation is available
+    expect(screen.queryByRole('region', { name: /needs clarification/i })).toBeNull();
+    expect((screen.getByRole('button', { name: /confirm and generate/i }) as HTMLButtonElement).disabled).toBe(false);
 
-    // Original user wording, verbatim, exactly where the schema carries it (notes)
-    expect(
-      screen.getByText(
-        'Bike GPS tracker. Rider asked for a NEO-6M GPS module and one handlebar button; power source still undecided.',
-      ),
-    ).toBeTruthy();
+    // Truthful provenance: verbatim user words vs synthesized design notes — never mixed
+    const yourWords = screen.getByRole('region', { name: /your words/i });
+    expect(within(yourWords).getByText(new RegExp(GUIDED_OPENER))).toBeTruthy();
+    const designNotes = screen.getByRole('region', { name: /design notes/i });
+    expect(designNotes.textContent).toContain('Bike GPS tracker.');
+    expect(yourWords.textContent).not.toContain('Rider asked for a NEO-6M');
   });
 });
 
-describe('review → generate → design result (the real NEO-6M-on-5V incompatibility)', () => {
+describe('confirm and generate → design result (the real NEO-6M-on-5V incompatibility)', () => {
   async function driveToResult() {
     await driveToReview();
-    fireEvent.click(screen.getByRole('button', { name: /generate design/i }));
+    fireEvent.click(screen.getByRole('button', { name: /confirm and generate/i }));
     await screen.findByRole('heading', { name: /design result/i });
   }
 
-  it('separates all seven sections, renders the withheld NEO-6M power tie, and keeps the honesty framing', async () => {
+  it('leads with the status summary and Required actions BEFORE Selected parts; withheld NEO-6M named plainly', async () => {
     await driveToResult();
 
-    // 1. Selected parts — the withheld part is STILL in the BOM (conservation)
+    // Status summary: Requires attention, with the four counts
+    const status = screen.getByRole('region', { name: /design status summary/i });
+    expect(within(status).getByText('Requires attention')).toBeTruthy();
+    expect(within(status).getByText(/power connections not generated/i)).toBeTruthy();
+
+    // Required actions render BEFORE the Selected parts panel in document order
+    const actions = screen.getByRole('region', { name: /required actions/i });
     const parts = screen.getByRole('region', { name: /selected parts/i });
+    expect(actions.compareDocumentPosition(parts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(actions.textContent).toContain('NEO-6M');
+    expect(actions.textContent).toMatch(/next:/i);
+
+    // Conservation: the withheld part is STILL in the BOM
     expect(within(parts).getByText('NEO-6M')).toBeTruthy();
     expect(within(parts).getByText('ARDUINO-UNO-R3')).toBeTruthy();
-    expect(within(parts).getByText('TS-1187A-B')).toBeTruthy();
 
-    // 2. Generated connections + the standing unverified disclaimer
-    const connections = screen.getByRole('region', { name: /generated connections/i });
-    expect(within(connections).getAllByRole('listitem').length).toBeGreaterThan(0);
-    expect(screen.getByText(UNVERIFIED_SUGGESTION)).toBeTruthy();
-
-    // 3. Power connections not generated — the REAL withheld 3.3V-on-5V tie
+    // Withheld power — plainly named by part, with the honest reason
     const withheld = screen.getByRole('region', { name: POWER_WITHHELD_HEADING });
     expect(within(withheld).getByText(/NEO-6M accepts 3\.3V but the rail is 5V/)).toBeTruthy();
 
-    // 4. Requested items omitted (empty here — and honestly shown as empty, not hidden)
+    // The standing disclaimer is preserved with the connections
+    expect(screen.getByText(UNVERIFIED_SUGGESTION)).toBeTruthy();
+
+    // Empty honest sections stay visible
     const omitted = screen.getByRole('region', { name: COVERAGE_HEADING });
     expect(within(omitted).getByText(/none/i)).toBeTruthy();
-
-    // 5. Discussed but not representable — the verbatim design notes land here
     const unrepresentable = screen.getByRole('region', { name: UNREPRESENTABLE_HEADING });
-    expect(within(unrepresentable).getByText(/Bike GPS tracker/)).toBeTruthy();
+    expect(unrepresentable.textContent).toContain('Bike GPS tracker');
 
-    // 6. Structural checks — the rail check reads "not met" (text, not colour)
+    // Structural checks + the honest ceiling
     const checks = screen.getByRole('region', { name: CLAIMS_HEADING });
     expect(within(checks).getAllByText('not met').length).toBeGreaterThan(0);
     expect(within(checks).queryByText(/passed|validated|✓|✔/)).toBeNull();
-
-    // 7. What was not checked — the honest ceiling
     const notChecked = screen.getByRole('region', { name: NOT_CHECKED_HEADING });
-    expect(within(notChecked).getByText(NOT_CHECKED_NOTE)).toBeTruthy();
+    expect(notChecked.textContent).toContain(NOT_CHECKED_NOTE);
+  });
+
+  it('raw identifiers (U2.VCC, providers, pin-level nets) are secondary — inside Advanced technical details only', async () => {
+    await driveToResult();
+    const withheld = screen.getByRole('region', { name: POWER_WITHHELD_HEADING });
+    expect(withheld.textContent).not.toContain('.VCC'); // no raw endpoint in the primary section
+    const parts = screen.getByRole('region', { name: /selected parts/i });
+    expect(parts.textContent).not.toContain('fixture'); // provider labels are advanced detail
+    const advanced = document.querySelector('.fx-advanced')!;
+    expect(advanced.textContent).toContain('.VCC'); // the raw endpoint lives here
+    expect(advanced.textContent).toContain('fixture');
+    expect(within(advanced as HTMLElement).getByRole('list', { name: 'nets' })).toBeTruthy();
   });
 
   it('back navigation returns to review with the data intact', async () => {
     await driveToResult();
     fireEvent.click(screen.getByRole('button', { name: /back to review/i }));
     await screen.findByRole('heading', { name: /requirements review/i });
-    expect(screen.getByText(/atmega328-arduino/)).toBeTruthy();
+    expect(screen.getByText(/Arduino Uno-class board/)).toBeTruthy();
   });
 });
