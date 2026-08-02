@@ -11,6 +11,7 @@
 // shared models + recommender types only; no React, no DOM, no theme.
 
 import type { Requirements, FunctionTag, ProjectType, McuFamily, SupplySource } from '../shared/models/requirements';
+import { powerChainReviewUnresolved } from '../checks/power-chain';
 import type { BomLine } from '../shared/models/bom';
 import type { RecommendationResult } from '../modules/recommend/recommender';
 import type { CheckStatus } from '../checks/types';
@@ -124,6 +125,11 @@ export function requirementsReviewModel(
   if (req.mcu.family === 'other' && req.mcu.part === undefined) {
     unresolved.push('microcontroller not pinned (family "other" with no named part)');
   }
+  // Power-chain feasibility (the Pico/four-AA live finding): the requirements-decidable critical
+  // unknowns BLOCK generation at review — an unestablished source range, and a declared rail with no
+  // described path. Single-sourced in checks/power-chain.ts (never re-derived here); empty on legacy
+  // shapes, so existing reviews are untouched.
+  unresolved.push(...powerChainReviewUnresolved(req.supply));
   return {
     purpose: { label: PURPOSE_LABELS[req.projectType], technical: req.projectType },
     controller: {
@@ -257,7 +263,22 @@ export function designPresentationModel(result: RecommendationResult): DesignPre
   }));
 
   // Required actions — what happened / why it matters / next step, derived from the honest surfaces.
+  // A non-satisfied power chain leads: the design has no proven way to power itself, which outranks
+  // any per-part detail below it.
+  const chainUnproven = result.powerChain !== undefined && result.powerChain.status !== 'satisfied';
   const requiredActions: RequiredAction[] = [
+    ...(chainUnproven
+      ? [
+          {
+            what: 'A usable power chain is not established, so power connections were not generated.',
+            whyItMatters:
+              result.powerChain?.unresolved.join(' ') ??
+              'The path from the power source to the declared rails is unproven.',
+            nextStep:
+              'Establish the source voltage range (chemistry and cell count, or a measured minimum–maximum) and a verified conversion path in conversation, then generate again.',
+          },
+        ]
+      : []),
     ...withheldPower.map((w) => ({
       what: `A power connection for ${w.partLabel} was not generated.`,
       whyItMatters: w.reason,
@@ -276,7 +297,14 @@ export function designPresentationModel(result: RecommendationResult): DesignPre
   const omittedOrUnresolved = coverage.length + unaccountedIo.length + unrepresentable.length;
   const requiresAttention =
     withheldPower.length > 0 || omittedOrUnresolved > 0 || claims.some((c) => c.status === 'violated');
-  const overall: DesignOverallState = requiresAttention ? 'requires-attention' : 'ready-for-review';
+  // An unproven power chain is BLOCKED, never merely attention-worthy: the design cannot claim a
+  // usable power path (defence in depth behind the review gate — condition holds even if review was
+  // bypassed). Legacy results carry no powerChain and can never reach 'blocked' from here.
+  const overall: DesignOverallState = chainUnproven
+    ? 'blocked'
+    : requiresAttention
+      ? 'requires-attention'
+      : 'ready-for-review';
 
   return {
     status: {

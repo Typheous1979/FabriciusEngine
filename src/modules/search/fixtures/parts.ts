@@ -189,6 +189,20 @@ export const FIXTURE_PARTS: RawPart[] = [
     attributes: [
       { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
       { key: 'package', label: 'Package / Case', rawValue: 'Board' },
+      // Pin/path-specific intrinsic power capability (power-chain feasibility; convention documented
+      // in checks/power-chain.ts). ALL FIVE attributes are required for the capability to exist —
+      // including the evidence citation — and the range belongs to the NAMED path only: a claim
+      // against VBUS or the 3V3 pin never borrows this VSYS data. Values per the Raspberry Pi Pico
+      // datasheet ("Powering Pico"): VSYS input 1.8–5.5 V, onboard SMPS produces the 3.3 V rail.
+      { key: 'power_input_path', label: 'Power Input Path', rawValue: 'VSYS' },
+      { key: 'power_input_min', label: 'VSYS Input Minimum', rawValue: '1.8 V' },
+      { key: 'power_input_max', label: 'VSYS Input Maximum', rawValue: '5.5 V' },
+      { key: 'power_output_rail', label: 'Onboard Regulator Output', rawValue: '3.3 V' },
+      {
+        key: 'power_path_evidence',
+        label: 'Power Path Evidence',
+        rawValue: 'Raspberry Pi Pico datasheet, "Powering Pico": VSYS accepts 1.8-5.5 V; onboard buck-boost SMPS generates the 3.3 V rail',
+      },
     ],
   },
   {
