@@ -234,6 +234,7 @@ export function AppShell({ deps }: AppShellProps) {
             controlsDisabled={noKey}
             controlsDisabledReason={noKey ? LIVE_NO_KEY_CONTROL_REASON : undefined}
             optimistic={live}
+            reviewEmphasized={state.readyForReview}
             pending={pendingView}
             headingRef={headingRef}
             onSend={send}

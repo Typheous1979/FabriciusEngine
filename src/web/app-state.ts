@@ -64,6 +64,8 @@ export interface AppState {
   extractionFailed: boolean;
   /** #39: one sufficiency prompt-back per interview. */
   promptedBack: boolean;
+  /** Server-authoritative completion handoff (blocker 1): emphasize Review requirements when true. */
+  readyForReview: boolean;
   requirements?: Requirements;
   review?: RequirementsReviewModel;
   design?: DesignPresentationModel;
@@ -91,6 +93,7 @@ export const initialAppState: AppState = {
   invalidTags: [],
   extractionFailed: false,
   promptedBack: false,
+  readyForReview: false,
 };
 
 /** Project the store onto the wire shape. The single place the carried state is assembled. */
@@ -101,6 +104,7 @@ export function continuationOf(state: AppState): ContinuationState {
     extractionFailed: state.extractionFailed,
     promptedBack: state.promptedBack,
     interpretation: state.interpretation,
+    readyForReview: state.readyForReview,
   };
   if (state.missing !== undefined) carried.missing = state.missing;
   return carried;
@@ -119,6 +123,7 @@ function applyContinuation(state: AppState, carried: ContinuationState): AppStat
     missing: carried.missing,
     extractionFailed: carried.extractionFailed,
     promptedBack: carried.promptedBack,
+    readyForReview: carried.readyForReview,
   };
 }
 

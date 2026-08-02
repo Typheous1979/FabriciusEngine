@@ -14,7 +14,8 @@
 
 import type { Transcript } from '../modules/conversation/conversation-module';
 import { ExtractionValidationError } from '../modules/conversation/conversation-module';
-import { resolveCompletionAction } from '../modules/conversation/completion-judgment';
+import { READY_FOR_REVIEW_MESSAGE, resolveCompletionAction } from '../modules/conversation/completion-judgment';
+import { containsPromptScaffolding } from '../modules/conversation/interviewer';
 import type { CompletionJudgment, Requirements } from '../shared/models';
 import { validateRequirements } from '../shared/models';
 import type { RecommendationResult } from '../modules/recommend/recommender';
@@ -134,6 +135,25 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
     return errorResult(classifyProviderError(err));
   }
   const action = resolveCompletionAction(judgment, state.promptedBack);
+
+  // BLOCKER 1 — the structured completion handoff. When the SHARED judgment terminates, the answer is
+  // the authored neutral message and readyForReview:true: no interviewer call (so the model never gets
+  // a chance to teach "generate it" here), no typed command, and the operator's next step is the
+  // Review requirements ACTION. Generation stays exactly where it was: behind Requirements Review.
+  if (action === 'terminate') {
+    const ready: ContinuationState = {
+      ...state,
+      transcript: {
+        turns: [...transcript.turns, { role: 'assistant', content: READY_FOR_REVIEW_MESSAGE }],
+      },
+      extractionFailed: false,
+      readyForReview: true,
+    };
+    delete ready.missing;
+    const body: TurnResponse = { ok: true, reply: READY_FOR_REVIEW_MESSAGE, state: ready };
+    return { status: 200, body };
+  }
+
   const promptBack = action === 'prompt-back';
 
   let reply: string;
@@ -147,12 +167,22 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
     return errorResult(classifyProviderError(err));
   }
 
+  // BLOCKER 2 — fail-closed scaffolding guard: a reply carrying recognizable internal scaffolding
+  // (role labels, the folded prompt's closing instruction) is CORRUPTED MODEL OUTPUT. It is rejected
+  // honestly — never sanitized-and-accepted, never committed, never rendered. The browser keeps the
+  // pending message as failed/retryable and the committed transcript does not move.
+  if (containsPromptScaffolding(reply)) {
+    return errorResult('model-output-invalid');
+  }
+
   const next: ContinuationState = {
     ...state,
     transcript: { turns: [...transcript.turns, { role: 'assistant', content: reply }] },
     promptedBack: state.promptedBack || promptBack,
     // The #49 grounded note is a ONE-TURN affordance: it has now been delivered, so it does not repeat.
     extractionFailed: false,
+    // A non-terminating turn is by definition not ready; the judgment re-decides every turn.
+    readyForReview: false,
   };
   if (promptBack && judgment.missing !== undefined) {
     next.missing = judgment.missing;

@@ -1,6 +1,42 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-02 — PR #82 third pass: completion handoff, scaffolding leak, power-extraction gate (operator-review blockers)
+- **Blocker 1 — "type exactly: generate it" rendered in the browser.** Structural fix, no string
+  replacement: `handleTurn` derives the completion from the SHARED `resolveCompletionAction`; a
+  terminating judgment answers with the authored `READY_FOR_REVIEW_MESSAGE` (no interviewer call — no
+  chance for the model to teach a command, and no extra provider spend), sets
+  `ContinuationState.readyForReview` (additive, validator-tolerant), and the web emphasizes Review
+  requirements as the next action (primary button). The WEB interviewer system prompt is derived by
+  exact-line substitution of ONLY the handoff line; the CLI constant is byte-identical and its typed
+  overrides untouched (locked).
+- **Blocker 2 — "user: same power supply Write the assistant's next message:" in a live reply.** Root
+  cause: the folded single-string prompt (system + role-labelled transcript + closing instruction) was
+  echoed by the model. Fix: `LlmClient.chat?(system, turns)` — AnthropicLlmClient sends system in the
+  SYSTEM field and every transcript turn as a structured role-typed message (empty/assistant-first
+  transcripts get a request-side-only opening cue, never committed); the Interviewer prefers chat and
+  falls back to the legacy fold for chat-less fixtures; the #39 prompt-back and #49 failure note ride
+  the system text VERBATIM (shared helper — the two paths cannot drift). Fail-closed guard:
+  `containsPromptScaffolding` (role-label line starts, the closing instruction) — a scaffolded reply is
+  `model-output-invalid`: pending turn failed/retryable, committed transcript and continuation state
+  untouched, never silently sanitized.
+- **Blocker 3 — "Battery power, 3.3 V rail" review passed on the four-AA ESP32 conversation.** The
+  chain gate engaged only on the NEW fields, so an extraction that DROPPED the discussed chemistry,
+  cell count and ~4.8–6.3 V range bypassed it. Now `powerChainReviewUnresolved` blocks any
+  battery-powered design with a downstream rail whose source is unbounded — extraction incompleteness
+  is a blocking condition, shown in review, disabling Confirm and generate, and refused by POST
+  /api/generate (server gate). The corrected extraction (chemistry+count+range and the intrinsic
+  transition claim) round-trips the schema and passes review. Extraction guidance now marks
+  sourceVolts REQUIRED for battery designs. CHECKS stay engagement-gated: evals byte-stable
+  (batt-golden untouched), USB/mains/demo reviews unchanged, zero ESP32/AA special-casing.
+- **Red-first:** tests/review-handoff.test.ts + tests/web-review-handoff.test.tsx — 17 failing
+  pre-fix, 23 green post. Intent-shifted (flagged): power-chain legacy-review tests updated to the
+  operator-ruled battery blocking; web-app-state projection gained `readyForReview`. Pending-turn,
+  timer, no-key and offline-demo suites pass UNCHANGED.
+- **Gate:** `npm ci` ✓ lint ✓ typecheck ✓ test **783 passed | 23 skipped (84 files)** · web:build ✓ ·
+  eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** · properties **4/4**
+  seed 20260705 · locked surfaces clean. PR #82 open/unmerged; no paid model call was made.
+
 ## 2026-08-02 — PR #82 integration pass: main (power-chain blocker) merged in + pending-turn UX
 - **Merge:** `0c40c0a` (fix/power-chain-feasibility) merged into `feat/phase1-local-runtime-bridge` —
   conflicts in PROGRESS/JOURNAL only, union-resolved; zero code conflicts. Nothing was weakened:

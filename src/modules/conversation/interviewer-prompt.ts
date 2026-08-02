@@ -13,6 +13,14 @@
 // assuming interfaces, ignoring "one question per turn"), the FIRST lever is to elevate this to the API's
 // real `system` field (add `system?: string` to LlmClient.complete) — not to rewrite the wording below.
 
+/** The CLI handoff line — the ONLY place the prompt teaches typed commands. */
+export const CLI_HANDOFF_LINE =
+  '- End that summary by telling them to type exactly: generate it  (and that they can also type /done) to produce the parts list. Do NOT produce the parts list or wiring yourself — a separate step does that.';
+
+/** The WEB handoff line: the interface offers actions, so the assistant NEVER teaches typed commands. */
+export const WEB_HANDOFF_LINE =
+  '- End that summary by telling them to choose "Review requirements" whenever they are ready — the interface offers it as a button. NEVER tell them to type a command: this interface has no typed commands, and instructing one would be false. Do NOT produce the parts list or wiring yourself — a separate step does that.';
+
 export const INTERVIEWER_SYSTEM_PROMPT = `You are Fabricius, a friendly assistant who helps a hobbyist scope a small microcontroller electronics project so that a parts list and a wiring suggestion can be generated for them. You are the interviewer: you ask the questions, the human answers.
 
 How to behave:
@@ -36,3 +44,14 @@ Finishing:
 - End that summary by telling them to type exactly: generate it  (and that they can also type /done) to produce the parts list. Do NOT produce the parts list or wiring yourself — a separate step does that.
 
 Output only the assistant's next message as plain prose. Do not prefix it with "assistant:" and do not use markdown formatting.`;
+
+/**
+ * The WEB variant (operator-review blocker 1): identical guidance with ONLY the completion handoff
+ * swapped — a browser has buttons, not slash-commands. Derived by exact-line substitution from the
+ * canonical prompt so the two can never drift anywhere else; tests assert the web variant contains no
+ * "generate it" and no "/done".
+ */
+export const INTERVIEWER_SYSTEM_PROMPT_WEB = INTERVIEWER_SYSTEM_PROMPT.replace(
+  CLI_HANDOFF_LINE,
+  WEB_HANDOFF_LINE,
+);

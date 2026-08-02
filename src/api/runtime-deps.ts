@@ -40,7 +40,9 @@ export function buildApiDeps(opts: BuildOptions = {}): ApiDeps {
 
   const client = new AnthropicLlmClient({ apiKey, model });
   const conversation = new LlmConversationModule(client);
-  const interviewer = new Interviewer(client);
+  // The WEB variant (blocker 1): identical guidance, but the completion handoff teaches the Review
+  // requirements ACTION — never "generate it" / "/done", which are CLI affordances a browser lacks.
+  const interviewer = new Interviewer(client, 'web');
   const stateMachine = new ConversationStateMachine(client);
   const recommender = new TrivialRecommender();
   const provider = new FixtureComponentSearchProvider();

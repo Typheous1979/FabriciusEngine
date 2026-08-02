@@ -147,6 +147,10 @@ export interface ContinuationState {
   promptedBack: boolean;
   /** Interpretation state: 'contradicted' blocks generation in the browser and is carried for audit. */
   interpretation: Interpretation;
+  /** SERVER-AUTHORITATIVE completion handoff (blocker 1): true when the shared judgment terminated —
+   *  the web emphasizes Review requirements; no typed command, no extra provider call. Recomputed on
+   *  every turn. */
+  readyForReview: boolean;
 }
 
 export const initialContinuationState = (): ContinuationState => ({
@@ -155,6 +159,7 @@ export const initialContinuationState = (): ContinuationState => ({
   extractionFailed: false,
   promptedBack: false,
   interpretation: 'unresolved',
+  readyForReview: false,
 });
 
 // ---- requests / responses --------------------------------------------------------------------------
@@ -260,12 +265,17 @@ export function validateContinuationState(v: unknown): Validated<ContinuationSta
   if (v.interpretation !== 'unresolved' && v.interpretation !== 'confirmed' && v.interpretation !== 'contradicted') {
     return fail('bad-request', 'state.interpretation must be unresolved | confirmed | contradicted.');
   }
+  if (v.readyForReview !== undefined && typeof v.readyForReview !== 'boolean') {
+    return fail('bad-request', 'state.readyForReview must be a boolean when present.');
+  }
   const state: ContinuationState = {
     transcript: { turns: turns.value },
     invalidTags: [...v.invalidTags],
     extractionFailed: v.extractionFailed,
     promptedBack: v.promptedBack,
     interpretation: v.interpretation,
+    // Absent on states minted before this field existed — defaults to the safe false.
+    readyForReview: v.readyForReview === true,
   };
   if (typeof v.missing === 'string') state.missing = v.missing;
   return { ok: true, value: state };

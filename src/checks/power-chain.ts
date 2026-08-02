@@ -331,7 +331,13 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
  * generation, where the recommender is defence in depth).
  */
 export function powerChainReviewUnresolved(supply: Requirements['supply']): string[] {
-  if (!powerChainEngaged(supply)) {
+  // Blocker 3 (the ESP32/four-AA live finding, second face): a battery-powered design WITH a
+  // downstream rail requires a bounded source range EVEN WHEN extraction omitted the new fields
+  // entirely — an extraction that drops the discussed chemistry/cell-count/range is INCOMPLETE, and
+  // review must block rather than silently proceed. Engagement still gates everything else, so
+  // non-battery legacy shapes (USB/mains, the demo, every frozen eval input) are untouched.
+  const batteryWithRail = supply.source === 'battery' && candidateRails(supply).length > 0;
+  if (!powerChainEngaged(supply) && !batteryWithRail) {
     return [];
   }
   const source = resolveSourceRange(supply.sourceVolts);
@@ -344,16 +350,21 @@ export function powerChainReviewUnresolved(supply: Requirements['supply']): stri
         : `source voltage range not established (${source.detail}) — state a minimum–maximum range`,
     );
   }
-  for (const rail of candidateRails(supply)) {
-    const covered =
-      transitions.some((t) => near(t.toVolts, rail)) ||
-      (source.bounded &&
-        source.minVolts !== undefined &&
-        source.maxVolts !== undefined &&
-        source.minVolts >= rail - SUPPLY_TOLERANCE_V &&
-        source.maxVolts <= rail + SUPPLY_TOLERANCE_V);
-    if (!covered) {
-      lines.push(`no described path supplies the declared ${rail}V rail — how does the source become ${rail}V?`);
+  // Per-rail coverage is judged only when the chain data is ENGAGED — for an omitted-extraction
+  // battery shape the range line above is the honest, sufficient block (the rails cannot be judged
+  // against a source nobody captured).
+  if (powerChainEngaged(supply)) {
+    for (const rail of candidateRails(supply)) {
+      const covered =
+        transitions.some((t) => near(t.toVolts, rail)) ||
+        (source.bounded &&
+          source.minVolts !== undefined &&
+          source.maxVolts !== undefined &&
+          source.minVolts >= rail - SUPPLY_TOLERANCE_V &&
+          source.maxVolts <= rail + SUPPLY_TOLERANCE_V);
+      if (!covered) {
+        lines.push(`no described path supplies the declared ${rail}V rail — how does the source become ${rail}V?`);
+      }
     }
   }
   return lines;

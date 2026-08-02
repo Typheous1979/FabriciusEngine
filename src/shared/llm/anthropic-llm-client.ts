@@ -16,7 +16,7 @@
 // so the same code runs unchanged on the default Haiku 4.5 and on Opus 4.8 via the ANTHROPIC_MODEL env.
 
 import Anthropic from '@anthropic-ai/sdk';
-import type { LlmClient } from './llm-client';
+import type { ChatTurn, LlmClient } from './llm-client';
 import type { UsageMeter } from './usage-meter';
 import { requirementsSchema, completionJudgmentSchema, adversaryVerdictSchema, triageVerdictSchema } from '../models';
 
@@ -81,6 +81,35 @@ export class AnthropicLlmClient implements LlmClient {
       }
       this.client = new Anthropic({ apiKey });
     }
+  }
+
+  /**
+   * Structured conversation (the prompt-scaffolding fix): `system` rides the API's system field and
+   * every transcript turn is its own role-typed message — no folded role labels, no trailing
+   * "Write the assistant's next message:" scaffold anywhere in the request. The API requires the
+   * first message to be a USER turn; when the transcript is empty or opens with the assistant (our
+   * interviews do — the assistant greets first), a neutral request-side cue is prepended. That cue
+   * exists ONLY in the request: it is never committed to a transcript and never rendered.
+   */
+  async chat(system: string, turns: ChatTurn[]): Promise<string> {
+    const messages: Anthropic.MessageParam[] = turns.map((t) => ({ role: t.role, content: t.content }));
+    if (messages.length === 0 || messages[0].role !== 'user') {
+      messages.unshift({ role: 'user', content: '(The interview is just beginning — write your opening message.)' });
+    }
+    const message = await this.client.messages.create({
+      model: this.model,
+      max_tokens: this.maxTokens,
+      system,
+      messages,
+    });
+    this.book(message);
+    if (message.stop_reason === 'refusal') {
+      throw new Error('AnthropicLlmClient.chat: the model declined (stop_reason "refusal").');
+    }
+    return message.content
+      .filter((block): block is Anthropic.TextBlock => block.type === 'text')
+      .map((block) => block.text)
+      .join('');
   }
 
   /** Free-form completion — the reasoning medium (used by Inc 3's interviewer). */

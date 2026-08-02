@@ -1,6 +1,27 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**Operator-review blockers (THIS RUN): completion handoff, scaffolding leak, power extraction gate.**
+(1) The web assistant NEVER teaches typed commands: the server derives a structured `readyForReview`
+from the SHARED completion judgment (resolveCompletionAction) — a terminating turn answers with the
+authored neutral message (no interviewer call, no extra provider turn), the state carries
+`readyForReview`, and the web emphasizes Review requirements (primary variant); the WEB interviewer
+system prompt swaps ONLY the handoff line (exact-line substitution from the canonical prompt — CLI
+byte-identical, still teaches `generate it`/`/done`). (2) The "user: … Write the assistant's next
+message:" leak: the Anthropic request now uses a structured `chat(system, turns)` path — system
+instructions in the SYSTEM field, each transcript turn a role-typed message, NO folded scaffold to
+echo (chat-less clients fall back to the legacy fold); plus a fail-closed `containsPromptScaffolding`
+guard in handleTurn: a scaffolded reply is `model-output-invalid` — pending kept failed/retryable,
+transcript untouched, never sanitized. (3) The ESP32/four-alkaline-AA gate bypass (extraction dropped
+the discussed chemistry/count/range ⇒ chain never engaged ⇒ review allowed): a battery-powered design
+WITH a downstream rail now requires a bounded source at review EVEN when extraction omitted the new
+fields — incomplete extraction blocks with the reason, Confirm and generate disabled, POST
+/api/generate refuses; extraction guidance marks sourceVolts REQUIRED for battery designs; checks
+stay engagement-gated (evals byte-stable, USB/mains/demo untouched, no ESP32/AA special case).
+Red-first: 23 new tests (review-handoff 17 + web-review-handoff 6... exact: 17 failing pre-fix), 3
+intent-shifted updates flagged. Gate: `npm ci` ✓ lint ✓ typecheck ✓ test **783 | 23 skipped (84
+files)** · web:build ✓ · eval **9/9 1.000** + smoke **7/7** · properties **4/4** seed 20260705.
+
 **Integration pass (THIS RUN): main merged (`0c40c0a` power-chain blocker) + optimistic pending-turn
 UX.** Merge had NO code conflicts (union-resolved PROGRESS/JOURNAL only); the server's generate gate and
 the review screen inherited power-chain blocking through requirementsReviewModel with ZERO adaptation —

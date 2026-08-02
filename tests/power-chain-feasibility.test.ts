@@ -282,8 +282,17 @@ describe('Requirements Review blocks the engaged, unproven chain', () => {
     expect(model.blocking).toBe(false);
   });
 
-  it('powerChainReviewUnresolved is requirements-only and silent when not engaged', () => {
-    expect(powerChainReviewUnresolved({ railVolts: 3.3, source: 'battery' })).toEqual([]);
+  it('powerChainReviewUnresolved is silent for non-battery legacy shapes', () => {
+    expect(powerChainReviewUnresolved({ railVolts: 5, source: 'usb' })).toEqual([]);
+    expect(powerChainReviewUnresolved({ railVolts: 3.3, source: 'unspecified' })).toEqual([]);
+  });
+
+  it('a battery-powered design with a downstream rail requires a bounded source EVEN when extraction omitted the fields', () => {
+    // Blocker 3 (ESP32/four-AA second face): an extraction that drops the discussed battery facts is
+    // INCOMPLETE — review blocks instead of silently proceeding on "battery, 3.3 V".
+    const lines = powerChainReviewUnresolved({ railVolts: 3.3, source: 'battery' });
+    expect(lines.join(' ')).toMatch(/battery voltage range not established/i);
+    expect(lines.join(' ')).toMatch(/chemistry and cell count/i);
   });
 });
 
@@ -355,9 +364,20 @@ describe('legacy behaviour is byte-identical when no power-chain data is present
     expect(designPresentationModel(result).status.overall).not.toBe('blocked');
   });
 
-  it('legacy review gains no power-chain unresolved lines', () => {
-    const model = requirementsReviewModel(legacyBattery());
-    expect(model.unresolved.join(' ')).not.toMatch(/chemistry|conversion|power chain/i);
+  it('legacy NON-battery review gains no power-chain unresolved lines; legacy BATTERY review now blocks', () => {
+    // Operator ruling (the ESP32/four-AA finding): a battery+rail review without a bounded source is
+    // an incomplete extraction — it blocks. Non-battery legacy reviews stay untouched, and the
+    // recommender/eval path is unaffected either way (checks stay engagement-gated).
+    const usb = applyRequirementsDefaults({
+      mcu: { family: 'esp32' },
+      supply: { railVolts: 3.3, source: 'usb' },
+      io: { ...DEFAULT_IO, digitalIn: 1 },
+      functions: ['button'],
+    });
+    expect(requirementsReviewModel(usb).unresolved.join(' ')).not.toMatch(/chemistry|conversion|power chain|battery/i);
+    const batteryModel = requirementsReviewModel(legacyBattery());
+    expect(batteryModel.blocking).toBe(true);
+    expect(batteryModel.unresolved.join(' ')).toMatch(/battery voltage range/i);
   });
 });
 

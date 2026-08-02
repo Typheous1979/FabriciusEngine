@@ -154,6 +154,7 @@ describe('browser-carried state', () => {
       extractionFailed: true,
       promptedBack: true,
       interpretation: 'contradicted',
+      readyForReview: false,
     });
     expect(JSON.stringify(projected)).not.toMatch(/sessionId|session_id|cookie|token/i);
   });
