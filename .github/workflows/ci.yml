@@ -1,10 +1,13 @@
 # CI — the hermetic keyless canonical gate (issue #86, first Operator Acceptance Automation slice).
 #
-# Runs the COMPLETE canonical gate (CLAUDE.md order) on every PR targeting main and every push to
-# main. HERMETIC BY CONSTRUCTION: no repository secrets are referenced, an early guard FAILS the run
-# if any provider credential is somehow present in the environment, and every live/provider-call
-# surface in this repository is env-gated on those same credentials — absent credentials, the
-# env-gated integration tests self-skip and no code path can contact Anthropic or any other provider.
+# The gate SEQUENCE lives in ONE place — `npm run ci:canonical` (scripts/ci-canonical.mjs) — executed
+# identically on a developer machine, in the devcontainer (the gate of record, CLAUDE.md), and here.
+# This workflow adds only hosting concerns: triggers, the credential guard, caching, log capture.
+#
+# HERMETIC BY CONSTRUCTION: no repository secrets are referenced, an early guard FAILS the run if any
+# provider credential is somehow present in the environment, and every live/provider-call surface in
+# this repository is env-gated on those same credentials — absent credentials, the env-gated
+# integration tests self-skip and no code path can contact Anthropic or any other provider.
 #
 # NOTE (CLAUDE.md): GitHub Actions is a REDUNDANT check — the gate of record runs inside the
 # devcontainer. This workflow mirrors that gate exactly; it never replaces it.
@@ -69,68 +72,33 @@ jobs:
           node-version-file: '.nvmrc'
           cache: npm
 
-      - name: Install (npm ci)
-        id: install
+      - name: Canonical gate (shared runner)
+        id: gate
+        # The SHARED command — the same one a developer and the devcontainer run. Its first stage is
+        # `npm ci`; the runner fails fast and propagates the failing stage's exit code.
         run: |
           mkdir -p ci-reports
-          npm ci 2>&1 | tee ci-reports/install.log
-
-      - name: Lint
-        id: lint
-        run: npm run lint 2>&1 | tee ci-reports/lint.log
-
-      - name: Typecheck
-        id: typecheck
-        run: npm run typecheck 2>&1 | tee ci-reports/typecheck.log
-
-      - name: Unit tests
-        id: test
-        run: npm test 2>&1 | tee ci-reports/test.log
-
-      - name: Web build
-        id: build
-        run: npm run web:build 2>&1 | tee ci-reports/web-build.log
-
-      - name: Eval (full)
-        id: eval
-        run: npm run eval 2>&1 | tee ci-reports/eval.log
-
-      - name: Eval (smoke)
-        id: smoke
-        run: npm run eval:smoke 2>&1 | tee ci-reports/eval-smoke.log
-
-      - name: Properties
-        id: properties
-        # The committed deterministic seed (20260705) lives in the property suite itself; nothing here
-        # overrides it, and the frozen eval inputs above run byte-identical to the local gate.
-        run: npx vitest run tests/properties/ 2>&1 | tee ci-reports/properties.log
+          npm run ci:canonical 2>&1 | tee ci-reports/canonical-gate.log
 
       - name: Job summary
         if: always()
         run: |
           {
-            echo "## Canonical gate"
+            echo "## Canonical gate (shared runner: npm run ci:canonical)"
             echo ""
-            echo "| Gate | Result |"
-            echo "| --- | --- |"
-            echo "| npm ci | ${{ steps.install.outcome }} |"
-            echo "| lint | ${{ steps.lint.outcome }} |"
-            echo "| typecheck | ${{ steps.typecheck.outcome }} |"
-            echo "| unit tests | ${{ steps.test.outcome }} |"
-            echo "| web:build | ${{ steps.build.outcome }} |"
-            echo "| eval (full) | ${{ steps.eval.outcome }} |"
-            echo "| eval:smoke | ${{ steps.smoke.outcome }} |"
-            echo "| properties | ${{ steps.properties.outcome }} |"
+            echo '```'
+            tail -n 24 ci-reports/canonical-gate.log 2>/dev/null || echo "no gate log captured"
+            echo '```'
             echo ""
-            echo "**Final: ${{ job.status }}**"
+            echo "**Step outcome: ${{ steps.gate.outcome }}**"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload gate reports (failure only)
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          # ONLY the deterministic command logs captured above — never the working directory, never
-          # scratchpad content, never environment dumps, never anything user-derived.
+          # ONLY the deterministic gate log captured above — never the working directory, never
+          # user-derived content, never environment contents.
           name: canonical-gate-reports
           path: ci-reports/
           retention-days: 5

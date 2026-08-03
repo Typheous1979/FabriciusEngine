@@ -17,6 +17,7 @@
     "eval:smoke": "vite-node src/evals/runner/cli.ts smoke",
     "eval": "vite-node src/evals/runner/cli.ts full",
     "eval:calibrate": "vite-node src/evals/runner/cli.ts calibrate",
+    "ci:canonical": "node scripts/ci-canonical.mjs",
     "serve": "vite-node src/api/serve.ts",
     "web": "vite",
     "web:live": "vite-node src/supervisor/web-live.ts",

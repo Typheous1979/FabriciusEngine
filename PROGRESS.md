@@ -22,9 +22,19 @@ commands/no-seed-overrides. Gate green in-container: test **821 | 23 skipped (88
 **9/9 1.000** + smoke **7/7** · properties **4/4** seed 20260705 · locked surfaces clean.
 **BLOCKER (operator action):** GitHub Actions is disabled for the Typheous1979 ACCOUNT (dispatch →
 HTTP 422 "Actions has been disabled for this user"; repo-level Actions reads enabled; total
-historical runs = 0, so the M5-era per-push check never ran either). PR #88 cannot show a green
-"CI / Canonical gate" until the account restriction is lifted (GitHub account verification/billing);
-then dispatch or re-push, confirm green on the PR and on main post-merge.
+historical runs = 0, so the M5-era per-push check never ran either; operator filed a GitHub Support
+ticket 2026-08-02). **TEMPORARY HOSTED-CI EXCEPTION (documented, tracked by the
+restore-Actions blocker issue):** development continues; the gate SEQUENCE is now single-sourced as
+**`npm run ci:canonical`** (scripts/ci-canonical.mjs — dependency-free, fail-fast,
+exit-code-propagating; the workflow invokes THIS command, never a duplicate step list); EVERY PR
+requires a green local `ci:canonical` run + a receipt tied to the audited commit
+(scratchpad/ci-receipts/, uncommitted per convention) + explicit operator approval before merge;
+no PR may claim hosted CI passed while Actions is unavailable; attended paid/adversary validation
+stays a separate, explicitly-authorized risk-based tier (never in ci:canonical, never in Actions,
+never per-PR by default); hosted "CI / Canonical gate" as a REQUIRED check replaces this exception
+once Actions is restored (green main run → required-check config → enforcement proven on a test PR).
+ci:canonical measured on PR #88's head: **PASS 12.8s** — test **826 | 23 skipped (88 files)**, eval
+**9/9 1.000**, smoke **7/7**, properties **4/4** seed 20260705.
 
 **Review-UX ownership pass (THIS RUN, final operator review — the BLOCK was ruled CORRECT and is
 unweakened).** Every unresolved review condition is now a structured blocker {code, ownership,

@@ -1,12 +1,14 @@
-// The keyless canonical-gate workflow (issue #86, slice 1) — deterministic source-level checks in the
-// tests/web-config.test.ts style. The contract under lock:
-//   - the stable check name "CI / Canonical gate" (branch protection will reference it post-merge);
-//   - triggers: pull_request → main, push → main, workflow_dispatch;
-//   - least privilege (contents: read only) and superseded-run cancellation;
-//   - HERMETIC: no repository secrets referenced, the provider-credential guard covers the runtime
-//     bridge's COMPLETE secret list (imported — lockstep, not a copy), and no paid/live command runs;
-//   - the canonical commands in CLAUDE.md order;
-//   - every action pinned to a full immutable commit SHA with a version comment.
+// The keyless canonical gate (issue #86, slice 1) — deterministic source-level checks in the
+// tests/web-config.test.ts style, over BOTH halves of the shared design:
+//   - scripts/ci-canonical.mjs — the ONE definition of the gate sequence (`npm run ci:canonical`),
+//     identical locally, in the devcontainer, and in CI: every canonical stage in CLAUDE.md order,
+//     fail-fast, exit-code-propagating, no paid/live/adversary command, no credential reference,
+//     no seed or model override, no environment printing;
+//   - .github/workflows/ci.yml — the hosting shell: it INVOKES the shared command (never a duplicate
+//     step list), keeps the stable check name "CI / Canonical gate", read-only permissions, the
+//     required triggers, superseded-run cancellation, SHA-pinned official actions, and the
+//     provider-credential guard covering the runtime bridge's COMPLETE secret list (imported —
+//     lockstep, not a copy).
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -17,6 +19,11 @@ const workflow = readFileSync(
   fileURLToPath(new URL('../.github/workflows/ci.yml', import.meta.url)),
   'utf8',
 );
+const runner = readFileSync(
+  fileURLToPath(new URL('../scripts/ci-canonical.mjs', import.meta.url)),
+  'utf8',
+);
+const packageJson = readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8');
 
 describe('.github/workflows/ci.yml — triggers, identity, privilege', () => {
   it('runs on pull_request → main, push → main, and workflow_dispatch', () => {
@@ -93,25 +100,62 @@ describe('.github/workflows/ci.yml — secret and network safety', () => {
   });
 });
 
-describe('.github/workflows/ci.yml — the canonical command sequence', () => {
+describe('scripts/ci-canonical.mjs — the ONE shared canonical sequence', () => {
   const CANONICAL_ORDER = [
-    'npm ci',
-    'npm run lint',
-    'npm run typecheck',
-    'npm test',
-    'npm run web:build',
-    'npm run eval 2',
-    'npm run eval:smoke',
-    'npx vitest run tests/properties/',
+    "['ci']",
+    "['run', 'lint']",
+    "['run', 'typecheck']",
+    "['test']",
+    "['run', 'web:build']",
+    "['run', 'eval']",
+    "['run', 'eval:smoke']",
+    "['vitest', 'run', 'tests/properties/']",
   ];
 
-  it('contains every canonical command in the required order', () => {
+  it('contains every canonical stage in the required order', () => {
     let cursor = -1;
-    for (const command of CANONICAL_ORDER) {
-      const at = workflow.indexOf(command);
-      expect(at, `${command} must be present`).toBeGreaterThan(-1);
-      expect(at, `${command} must come after the previous gate`).toBeGreaterThan(cursor);
+    for (const stage of CANONICAL_ORDER) {
+      const at = runner.indexOf(stage);
+      expect(at, `${stage} must be present`).toBeGreaterThan(-1);
+      expect(at, `${stage} must come after the previous stage`).toBeGreaterThan(cursor);
       cursor = at;
+    }
+  });
+
+  it('fails fast and propagates the actual stage exit code', () => {
+    expect(runner).toContain('process.exit(code)');
+    expect(runner).toMatch(/if \(code !== 0\)/);
+  });
+
+  it('runs no paid, live-provider, or adversary command and references no credential', () => {
+    for (const forbidden of ['adversary', 'digest', "'cli'", 'web:live', "'serve'", 'anthropic']) {
+      expect(runner.toLowerCase(), `runner must not contain ${forbidden}`).not.toContain(forbidden.toLowerCase());
+    }
+    for (const name of PROVIDER_SECRET_ENV_VARS) {
+      expect(runner).not.toContain(name);
+    }
+  });
+
+  it('never prints the environment and overrides no seed or model', () => {
+    expect(runner).not.toMatch(/console\.[a-z]+\([^)]*process\.env/);
+    expect(runner).not.toContain('PROPERTY_RUNS');
+    expect(runner).not.toMatch(/--seed/);
+    expect(runner).not.toContain('ANTHROPIC_MODEL');
+  });
+
+  it('is wired as npm run ci:canonical via a dependency-free node invocation', () => {
+    expect(packageJson).toContain('"ci:canonical": "node scripts/ci-canonical.mjs"');
+    expect(runner).toContain("from 'node:child_process'");
+    expect(runner).not.toMatch(/from '(?!node:)[a-z@]/); // node: builtins only — no packages
+  });
+});
+
+describe('.github/workflows/ci.yml — invokes the shared command (no duplicate sequence)', () => {
+  it('runs npm run ci:canonical and does NOT maintain its own stage list', () => {
+    expect(workflow).toContain('npm run ci:canonical');
+    // the workflow must not re-list the gate stages itself (the runner owns them)
+    for (const duplicated of ['npm run lint', 'npm run typecheck', 'npm test', 'npm run web:build', 'npm run eval', 'npx vitest run tests/properties/']) {
+      expect(workflow, `workflow must not duplicate: ${duplicated}`).not.toContain(duplicated);
     }
   });
 
