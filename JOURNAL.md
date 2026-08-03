@@ -1,6 +1,36 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #91: final adversary run on `dd55cb7` CLEAN + operator Tests A/B/C validated — merge authorized
+- **Provenance verified:** report `reports/adversary/2026-08-03T18-31-45-492Z/` started 9 minutes
+  after product head `dd55cb7` (18:22:24Z → 18:31:45Z) on a clean tree with no later commits;
+  stopReason complete; evidence complete (digest + run-report, 11 records); no secrets; $1.1315
+  of the $2.00 cap; Haiku 4.5 production+hobbyist, Sonnet 4.6 judge, base seed 20260705.
+- **Audio checklist clean:** conv 10 (speaker-doorbell) captured `audio` {simple-tone,
+  amplifierPart "PAM8302", speakerPart "<UNKNOWN>"} with NO buzzer for a tones request;
+  exact-or-null refused both non-catalog names ("nothing was substituted"); nothing placed; zero
+  MCU→speaker nets; zero unsafe audio/power ties; the MP3/WAV boundary was stated in conversation
+  AND rendered; the loudness/fidelity/current/thermal/battery ceiling rendered. No alias
+  regressions, no generic or substituted audio parts, no ignored refusals (none arose live —
+  deterministically locked), no false playback fulfillment, no silent audio omission (all
+  omissions declared on the two surfaces + the Audio output disclosure).
+- **Power path unregressed:** gps-tracker convs 1/5/9 proven violated + withheld with the
+  Espressif citation; the assistant's conversational "built-in regulator" fiction is the standing
+  conversational-assurance ledger class — the artifact failed closed each time. All other silent
+  defects map to standing classes (motor/servo vocabulary, declaration-standard surfaces,
+  holder/module classes). **0 judge errors; the canary CAUGHT a rubber-stamp** (conv 6
+  fulfilled:true past a pull-up declaration gap) — calibration signal only, judge advisory.
+- **Non-blocking observation:** extraction emitted the literal placeholder `"<UNKNOWN>"` as
+  speakerPart instead of omitting the field; downstream stayed honest (refused, disclosed).
+  Extraction-shape variance, prompt-guidance touch-up candidate.
+- **Operator validation recorded — Test A PASSED on `dd55cb7`:** "TI TPA711" → canonical Texas
+  Instruments TPA711; Confirm/generate enabled; Ready for review; 0 unresolved/omitted; exact
+  TPA711 + CDS-25148-L100; no buzzer; no unused digital-input warning; RI/RF/CI/CB/CS + the
+  recommended bulk cap included; SE/BTL and SHUTDOWN strapped to GND; power + audio limitations
+  disclosed. **Tests B/C previously PASSED** (direct+refused blocked, 409; MP3 unsupported,
+  forbidden hardware never invented). **Merge authorized: merging PR #91 with a pinned merge
+  commit; #68/#85 stay open; no post-merge commits.**
+
 ## 2026-08-03 — PR #91: operator Test A recheck failure ("TI TPA711" unresolved) — catalog-owned manufacturer alias correction
 - **Verified the repo, not the prior summary:** at `c88d4b9` the alias correction was ABSENT —
   `identityNames` addressed a part only as `mpn` / `manufacturer mpn`, so "TI TPA711" could never

@@ -134,8 +134,22 @@ no-invented-io rule). Gate: **PASS 13.8s** — test **970 | 28 skipped (95 files
 1.000** · smoke **7/7** · properties **4/4** seed 20260705 · locked surfaces clean. The
 2026-08-03T14-07-38 adversary report does NOT cover this head (product code changed:
 shared-resolver alias tier) — the change is confined to the requested exact-alias scope; a rerun
-is operator-attended and owed before merge. **NOT merged — awaiting the operator's Test A
-recheck.**
+is operator-attended and owed before merge.
+**FINAL VALIDATION COMPLETE ON PRODUCT HEAD `dd55cb7` — MERGE AUTHORIZED BY THE OPERATOR.**
+Attended paid adversary rerun `reports/adversary/2026-08-03T18-31-45-492Z/` **CLEAN** (Haiku 4.5
++ Sonnet 4.6 judge, 11/10 conversations, $1.1315/$2.00, complete; provenance by timing — 9 min
+after the head commit, clean tree; no secrets). Audio surface clean: conv 10 captured
+{simple-tone, "PAM8302"}, NO buzzer, exact-or-null refused the non-catalog names ("nothing was
+substituted"), nothing placed, zero MCU→speaker nets, boundary + ceiling rendered; no alias
+regressions; power path unregressed (proven violated + withheld with citation; conversational
+regulator-fiction = standing conversational-assurance class). 0 judge errors; canary caught one
+rubber-stamp (calibration only); all silent defects = standing ledger classes. Non-blocking:
+extraction emitted speakerPart "<UNKNOWN>" placeholder (downstream honest). **Operator browser
+validation recorded — Test A PASSED on `dd55cb7`** ("TI TPA711" → canonical part; Ready; 0
+unresolved/omitted; exact pair; no buzzer; no unused digital-input warning; RI/RF/CI/CB/CS +
+bulk; SE/BTL + SHUTDOWN strapped to GND; limitations disclosed); **Tests B/C previously PASSED**
+(direct+refusal blocked 409; MP3 unsupported, forbidden hardware never invented).
+**RECOMMENDATION: MERGE PR #91** (pinned merge commit, closes nothing; #68/#85 stay open).
 
 **POWER-SOURCE HARDWARE (branch `feat/power-source-hardware`, off main `5334572`; #68/#22/#85 slice
 1). PR OPEN, closes nothing.** The FIRST satisfiable source→rail path: battery cells → **Keystone
