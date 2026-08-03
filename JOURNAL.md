@@ -1,6 +1,46 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #91: attended paid adversary rerun of `1cccd28` (structured audio intent) — CLEAN; final audio recheck owed
+- **Provenance verified:** report `reports/adversary/2026-08-03T14-07-38-222Z/` started 3 minutes
+  after head `1cccd28` (14:04:29Z → 14:07:38Z) on a clean tree; product commit `16daa92` is an
+  ancestor of the head; stopReason complete; no secrets; $1.1013 of the $2.00 cap; ≈14m40s;
+  Haiku 4.5 production+hobbyist, Sonnet 4.6 judge; 11/10 conversations, base seed 20260705.
+- **The structured intent proved itself live** (conv 10, speaker-doorbell): the hobbyist named a
+  PAM8403 and an 8-ohm speaker this run; extraction populated `audio` {capability: simple-tone,
+  amplifierPart "PAM8403", speakerPart "8-ohm speaker"}, tagged speaker + audio-amplifier and —
+  despite a "tones/melodies" request — added NO buzzer (the override rule held). Resolution
+  properly refused both fuzzy names ("does not resolve to an exact catalog part — nothing was
+  substituted"), placed nothing, wired nothing unsafe, and rendered the boundary + ceiling. The
+  full audio checklist came back clean: no fabricated/generic audio parts, no MCU→speaker wire,
+  no ignored refusal or invented amplifier (no refusal arose live — deterministically locked), no
+  playback-fulfilled claim, no forbidden hardware, no missing-network placement (nothing placed),
+  no unsafe audio power tie, no loudness/fidelity/current/thermal claim.
+- **Verdict-flip triage (variance, not regression):** convs 3/4/7 flipped fulfilled→false on
+  DIFFERENT hobbyist choices this run (Leonardo vs MKR Zero; battery vs USB night-light), each
+  landing in a standing ledger class. Conv 4 is the safety machinery WORKING: 4×AA on Pico VSYS
+  (6.6 V > 5.5 V) proven violated, ties withheld, citation shown. The canary flipped
+  fulfilled→true because extraction captured a SPARSER shape (no sourceVolts) — the chain went
+  unknown instead of proven-violated and the product still failed closed; the judge's
+  fulfilled:true past the visible withheld-power block is a rubber-stamp, caught by triage
+  (calibration signal, the second judge error being the downgraded conv-10 count-mismatch).
+- **Dispositions:** every silent-defect finding maps to a standing pre-existing cross-run class —
+  holders/packs/adapters/power-banks on the declaration-surface class; L298N/DC-motor/MG90S
+  vocabulary (deferred); ESP32-flash→MICROSD substitution-declaration + conversational power
+  assurance (artifact withheld correctly); 3.3-on-5V voltage-compat withholds (#22/#23 designed);
+  reed/LED module form-factor (#21/#75); the device-less I²C bus shape (extraction-declared io,
+  #24, eval-locked). No new class, no reproducible safety defect, no deterministic regression.
+- **Non-blocking observation (recorded for a future wording touch-up):** a NAMED-but-unresolvable
+  audio part currently reuses the "no part available in its category" coverage wording; the
+  Audio-output disclosure immediately below names the part exactly and states nothing was
+  substituted — dual-surfaced and honest, but the coverage line could carry the named-part
+  wording directly.
+- **Gate re-run after the review: PASS** (keyless ci:canonical — 964 | 28 skipped (95 files),
+  eval 9/9 1.000, smoke 7/7, properties 4/4 seed 20260705). **NOT merged — the remaining step is
+  the operator's FINAL AUDIO RECHECK in the browser on this head: Test A (clean Ready named-pair
+  tone), Test B (direct + refused amplifier blocked design-incompatible), Test C (MP3 gap visible
+  beside missing power).**
+
 ## 2026-08-03 — PR #91: operator live review (Tests A/B/C) → structured audio intent + shared audio eligibility
 - **The three findings, accepted in full:** (A) the valid named-tone request placed a BUZZER
   beside the requested pair, showed a spurious unused digital-input line, and landed on
