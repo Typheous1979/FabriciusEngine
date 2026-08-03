@@ -1,6 +1,37 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #93: attended paid adversary run on `84cdc14` (conversation efficiency) — CLEAN; targeted conversation owed
+- **Provenance verified:** report `reports/adversary/2026-08-03T20-23-24-994Z/` started 6 minutes
+  after product head `84cdc14` (20:17:15Z → 20:23:24Z) on a clean tree with no later commits;
+  stopReason complete; evidence complete; no provider secret; $1.2376 of $2.00; Haiku 4.5
+  production+hobbyist, Sonnet 4.6 judge, 11/10 conversations, base seed 20260705.
+- **The efficiency contract held live:** the interviewer offered exactly ONE suggestion with a
+  one-sentence reason and a "sound good?" close in 6 conversations (L298N, NEO-6M, ESP32, 18650,
+  buzzer, battery pack); every acceptance was honored and no accepted suggestion was re-asked; no
+  question repeated a ledger-settled topic (conv-9's power follow-ups pin NEW specifics after
+  diversions — narrowing, not repetition); no assistant proposal was treated as a user decision;
+  no contradiction was guessed (none arose — deterministic gate untested live, unit/acceptance
+  locked); no premature ready-for-review (the fulfilled:true conversations 4/6/7 are complete).
+- **Placeholder scan: ZERO** — no <UNKNOWN>/UNKNOWN/TBD/N-A token in any rendered artifact or
+  transcript across all 11 conversations (the class this slice retired stayed retired).
+- **Safety unregressed:** li-ion 4.2 V, USB 5 V, and 4×AA 6.6 V sources against the ESP32's 3.6 V
+  ceiling all PROVEN violated and withheld with the Espressif citation; the buzzer 3.3 V-vs-5 V
+  rail mismatch withheld; chemistry/cell-count safety questions asked in every battery
+  conversation. The conv-9 chat assurance ("the board's built-in regulator handles it") is the
+  standing conversational-assurance ledger class — the artifact failed closed on screen beside it.
+- **Dispositions:** all 4 silent-defect patterns are standing pre-existing ledger classes
+  (power-bank/holder/charging-module declaration surfaces; motor-dc/servo vocabulary;
+  multi-unit representative wiring counts; device-less I²C). 0 judge errors this run; the canary
+  CAUGHT one rubber-stamp (conv-3: USB-HID firmware gap invisible on screen, judge passed it) —
+  calibration signal only, judge output advisory.
+- **Post-audit gates on this head:** acceptance:keyless 14/14 PASS (9.0 s); keyless ci:canonical
+  PASS (14.1 s) — 1026 passed | 28 skipped (97 files) · eval 9/9 1.000 · smoke 7/7 · properties
+  4/4 seed 20260705.
+- **Owed:** the ONE targeted operator conversation (delegated recommendation → "sounds good"
+  acceptance → correction supersedes → explicit refusal binding → no repeats → concise handoff;
+  exact steps in PROGRESS). NOT merged — merge only on explicit operator approval after it.
+
 ## 2026-08-03 — feat/conversation-efficiency: structured decision continuity, dedup questions, placeholder removal (related #71/#72)
 - **Decision continuity, smallest-necessary:** `DecisionRecord` in shared/models (5 closed kinds),
   carried as `ContinuationState.decisions` — browser-carried and contract-validated exactly like
