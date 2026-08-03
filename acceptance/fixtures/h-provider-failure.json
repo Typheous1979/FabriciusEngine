@@ -1,0 +1,7 @@
+{
+  "description": "Scenario H: the interviewer reply fails ONCE with a provider-style transport error (classified provider-unavailable by the real handler), then succeeds on Retry.",
+  "key": "Please add a small status LED to the project.",
+  "judge": { "done": false, "sufficient": false },
+  "reply": "A status LED is easy to add. Should it light steadily when the night light is on, or blink to show activity?",
+  "failuresBeforeSuccess": 1
+}

@@ -18,6 +18,8 @@
     "eval": "vite-node src/evals/runner/cli.ts full",
     "eval:calibrate": "vite-node src/evals/runner/cli.ts calibrate",
     "ci:canonical": "node scripts/ci-canonical.mjs",
+    "acceptance:install": "playwright install chromium",
+    "acceptance:keyless": "node scripts/acceptance-keyless.mjs",
     "serve": "vite-node src/api/serve.ts",
     "web": "vite",
     "web:live": "vite-node src/supervisor/web-live.ts",
@@ -31,6 +33,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.13.0",
+    "@playwright/test": "1.62.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^22.7.5",
     "@types/react": "^19.2.17",

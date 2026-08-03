@@ -94,9 +94,33 @@ describe('.github/workflows/ci.yml — secret and network safety', () => {
     // never the working directory, scratchpad content, or environment dumps — judged on the actual
     // upload paths and run commands, not on prose comments
     const paths = [...workflow.matchAll(/^\s*path:\s*(.+)$/gm)].map((m) => m[1].trim());
-    expect(paths).toEqual(['ci-reports/']);
+    expect(paths).toEqual(['ci-reports/', 'test-results/']);
     expect(workflow).not.toMatch(/^\s*run:.*\benv\b\s*>/m);
     expect(workflow).not.toMatch(/^\s*run:.*scratchpad/m);
+  });
+});
+
+describe('.github/workflows/ci.yml — the keyless browser-acceptance tier (issue #86)', () => {
+  it('installs the pinned Playwright Chromium and runs the acceptance suite AFTER the canonical gate', () => {
+    const gateAt = workflow.indexOf('npm run ci:canonical');
+    const installAt = workflow.indexOf('npx playwright install --with-deps chromium');
+    const acceptanceAt = workflow.indexOf('npm run acceptance:keyless');
+    expect(gateAt).toBeGreaterThan(-1);
+    expect(installAt).toBeGreaterThan(gateAt);
+    expect(acceptanceAt).toBeGreaterThan(installAt);
+  });
+
+  it('uploads acceptance evidence on failure only, with short retention', () => {
+    expect(workflow).toMatch(/name: acceptance-failure-evidence[\s\S]{0,200}path: test-results\//);
+    expect(workflow).toMatch(/path: test-results\/[\s\S]{0,80}retention-days: \d/);
+  });
+
+  it('the acceptance tier stays keyless: no new secret reference, no live command', () => {
+    // the single credential guard above covers the whole job — locked here so a future edit that
+    // moves acceptance BEFORE the guard is caught
+    const guardAt = workflow.indexOf('Guard — no provider credentials');
+    expect(guardAt).toBeGreaterThan(-1);
+    expect(workflow.indexOf('npm run acceptance:keyless')).toBeGreaterThan(guardAt);
   });
 });
 

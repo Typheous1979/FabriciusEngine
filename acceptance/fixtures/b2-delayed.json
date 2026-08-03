@@ -1,0 +1,7 @@
+{
+  "description": "Scenario B: a deterministically DELAYED successful turn — long enough for the pending bubble, the thinking status, and the elapsed counter to be asserted before the reply lands.",
+  "key": "It should turn on automatically when the room gets dark.",
+  "judge": { "done": false, "sufficient": false },
+  "reply": "Got it — an automatic night light using a light sensor. Which microcontroller would you like to use, or should I pick a sensible one?",
+  "delayMs": 1500
+}

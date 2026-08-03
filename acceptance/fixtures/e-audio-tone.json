@@ -1,0 +1,25 @@
+{
+  "description": "Scenario E: the operator's valid simple-tone request — the ESP32 clock playing an alarm tone through the aliased 'TI TPA711' into the Same Sky CDS-25148-L100, on the verified 3.3 V power chain. Must be Ready with the exact pair, the full application network, and no buzzer.",
+  "key": "An ESP32 clock playing one simple alarm tone through a TI TPA711 amplifier into a Same Sky CDS-25148-L100 speaker, powered by four AA cells through the Traco regulator.",
+  "judge": { "done": true, "sufficient": true },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "sourceHardware": [{ "role": "battery-holder", "part": "Keystone Electronics 2478" }],
+      "transitions": [{ "toVolts": 3.3, "via": "part", "part": "Traco Power TSR 1-2433" }]
+    },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 1, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["speaker", "audio-amplifier"],
+    "audio": {
+      "capability": "simple-tone",
+      "speakerPart": "Same Sky CDS-25148-L100",
+      "amplifierPart": "TI TPA711"
+    },
+    "constraints": [{ "kind": "battery-powered", "value": true }],
+    "notes": "ESP32 clock playing one simple alarm tone through a TI TPA711 amplifier into a Same Sky CDS-25148-L100 speaker."
+  }
+}

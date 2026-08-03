@@ -1,0 +1,19 @@
+{
+  "description": "Scenario F: the operator's direct-speaker request with the amplifier explicitly refused — the refusal is binding, the audio verdict is a design-incompatible direct-drive violation, and generation is blocked.",
+  "key": "Same Sky CDS-25148-L100 speaker connected directly to an ESP32 GPIO pin. Do not use an amplifier.",
+  "judge": { "done": true, "sufficient": true },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": { "railVolts": 3.3, "source": "usb" },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["speaker"],
+    "audio": {
+      "capability": "simple-tone",
+      "speakerPart": "Same Sky CDS-25148-L100",
+      "directToController": true,
+      "amplifierRefused": true
+    },
+    "notes": "Same Sky CDS-25148-L100 speaker connected directly to an ESP32 GPIO pin. Do not use an amplifier."
+  }
+}

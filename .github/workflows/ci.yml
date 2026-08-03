@@ -80,6 +80,16 @@ jobs:
           mkdir -p ci-reports
           npm run ci:canonical 2>&1 | tee ci-reports/canonical-gate.log
 
+      - name: Install pinned Playwright Chromium
+        # The repository-pinned browser + its system libraries. Keyless like everything here: the
+        # credential guard above already failed the run if any provider variable was present.
+        run: npx playwright install --with-deps chromium
+
+      - name: Keyless browser acceptance (Playwright)
+        # The deterministic replay tier over the REAL stack (acceptance/) — fixtures only, no
+        # provider SDK, no network beyond localhost, dedicated acceptance ports.
+        run: npm run acceptance:keyless
+
       - name: Job summary
         if: always()
         run: |
@@ -101,5 +111,16 @@ jobs:
           # user-derived content, never environment contents.
           name: canonical-gate-reports
           path: ci-reports/
+          retention-days: 5
+          if-no-files-found: ignore
+
+      - name: Upload acceptance failure evidence (failure only)
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          # ONLY Playwright's failure diagnostics (screenshots/traces of the deterministic replay
+          # fixtures) — synthetic test evidence by construction; no user transcripts, no credential.
+          name: acceptance-failure-evidence
+          path: test-results/
           retention-days: 5
           if-no-files-found: ignore

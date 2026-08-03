@@ -1,6 +1,50 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — #86 slice 2: keyless Playwright browser acceptance over the real stack (feat/operator-acceptance-keyless)
+- **Architecture:** one faked seam, everything else real. `acceptance/harness/replay-llm-client.ts`
+  implements the LlmClient interface from 8 reviewed JSON fixtures keyed by the EXACT user message
+  (chat turns, or the `user:` lines both product prompts embed); `acceptance-stacks.ts` wires it
+  under the REAL Interviewer (web variant), ConversationStateMachine, LlmConversationModule
+  (defaults + shared ajv validation run on every fixture payload), TrivialRecommender,
+  FixtureComponentSearchProvider, assessGenerationEligibility — the same shape as runtime-deps'
+  key-present branch. The no-key stack is the REAL `buildApiDeps({env:{}})`. Each stack is ONE
+  process (`serve-acceptance.ts`, entry-point convention): real `createApiServer` on a dedicated
+  loopback port + Vite via its JS API with the same /api proxy shape and
+  VITE_FABRICIUS_RUNTIME=local-live. Ports replay 5276/5277, no-key 5286/5287 — never the
+  operator's 5176/5177; strictPort; occupied ports fail with "Nothing was killed".
+- **Safety:** harness exits 1 (names only, never values) when any of the nine
+  PROVIDER_SECRET_ENV_VARS is present — proven live this session; no provider SDK import or
+  construction anywhere (locked by tests/acceptance-fixtures.test.ts); per-test guard aborts every
+  non-localhost request and fails on console errors, pageerrors, and transport-level failures
+  (scripted /api 4xx/5xx refusals are asserted through the UI instead); fixtures are synthetic
+  evidence — no real transcripts, no recorded provider output.
+- **Scenarios (8/8 PASS, ≈7s, Chromium only, 1 worker, 0 retries, no sleeps):** A no-key; B
+  pending/thinking (1500ms scripted delay); C valid power chain (2478 + TSR 1-2433, BT1/VR1 nets,
+  ceiling note); D direct-power violation (409, nothing invented); E "TI TPA711" simple tone
+  (Ready, 0 unresolved, full network + straps, no buzzer); F direct speaker + binding refusal;
+  G MP3 multi-blocker independence; H failed turn + exactly-once Retry. Failure evidence:
+  screenshot + trace only, test-results/ (gitignored), line reporter.
+- **CI + governance:** `ci:canonical` unchanged (stage-list lock intact). ci.yml adds post-gate
+  steps: SHA-pinned-action-free `npx playwright install --with-deps chromium`, `npm run
+  acceptance:keyless`, failure-only `acceptance-failure-evidence` artifact (test-results/, 5-day
+  retention) — lock tests extended (order, keyless placement after the guard, exact upload-path
+  pair). **#89 stands: Actions cannot execute — the hosted acceptance check is NOT claimed to have
+  passed.** Temporary local merge requirement recorded: green ci:canonical + green
+  acceptance:keyless + commit-tied receipts + explicit operator approval.
+- **Environment note:** the devcontainer lacked Chromium's system libraries; Dockerfile now
+  installs them for future rebuilds. This session validated with user-space extracted Debian libs
+  (LD_LIBRARY_PATH shim, documented in the receipt) — the suite itself is unchanged either way.
+- **Skills:** new `.claude/skills/operator-acceptance` (automation-first review contract; a failed
+  scenario is never bypassed by a screenshot approval; manual review retained for unrepresented
+  behavior, major UX, model/prompt, new safety behavior, releases; paid tier separate and
+  explicitly authorized) + `local-web-review` step 0 pointing at it.
+- **Gate:** keyless `ci:canonical` PASS 14.6s — 983 passed | 28 skipped (95 files) · eval 9/9
+  suiteMean 1.000 · smoke 7/7 · properties 4/4 seed 20260705. Locked surfaces untouched.
+- **Waiver:** paid/adversary validation WAIVED by scope — test infrastructure only; zero changes
+  under src/ (extraction, safety gating, prompts, catalog all byte-identical). Any future slice
+  that touches product behavior re-triggers the full adversary requirement. NOT merged.
+
 ## 2026-08-03 — PR #91: final adversary run on `dd55cb7` CLEAN + operator Tests A/B/C validated — merge authorized
 - **Provenance verified:** report `reports/adversary/2026-08-03T18-31-45-492Z/` started 9 minutes
   after product head `dd55cb7` (18:22:24Z → 18:31:45Z) on a clean tree with no later commits;

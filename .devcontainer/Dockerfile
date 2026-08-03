@@ -17,4 +17,16 @@ RUN apt-get update \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
+# Chromium runtime libraries for the keyless Playwright acceptance tier (issue #86 —
+# `npm run acceptance:keyless`). System libraries only; the pinned browser binary itself is
+# installed per-checkout with `npm run acceptance:install` and no credential is involved.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+       libglib2.0-0 libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 \
+       libdbus-1-3 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \
+       libxkbcommon0 libasound2 libcairo2 libcups2 libpango-1.0-0 libxi6 libdrm2 \
+       fonts-liberation \
+  && apt-get clean \
+  && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /workspaces/FabriciusEngine
