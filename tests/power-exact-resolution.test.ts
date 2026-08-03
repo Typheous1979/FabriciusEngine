@@ -37,7 +37,12 @@ import { renderArtifactText } from '../src/presentation/render-text';
 import { POWER_CHAIN_VOLTAGE_ONLY_NOTE } from '../src/presentation/honesty';
 import { buildExtractionPrompt } from '../src/modules/conversation/conversation-module';
 import { INTERVIEWER_SYSTEM_PROMPT } from '../src/modules/conversation/interviewer-prompt';
-import { applyRequirementsDefaults, DEFAULT_IO, type Requirements } from '../src/shared/models';
+import {
+  applyRequirementsDefaults,
+  DEFAULT_IO,
+  validateRequirements,
+  type Requirements,
+} from '../src/shared/models';
 import type { Part } from '../src/shared/models/part';
 
 const provider = new FixtureComponentSearchProvider();
@@ -49,9 +54,10 @@ async function part(mpn: string): Promise<Part> {
   return hit;
 }
 
-/** TEST A — the operator's exact request, as extraction should capture it (the converter named with
- *  its manufacturer prefix, exactly as spoken; the midpoint fromVolts an extraction may add must
- *  never displace the bounded range anywhere downstream). */
+/** TEST A — the operator's exact request, as extraction should capture it (operator root-cause
+ *  ruling): the HOLDER is SOURCE HARDWARE (supply.sourceHardware), never a conversion path; the
+ *  converter claim names no input pin because the person named none — the uniquely-modeled VIN
+ *  path resolves DETERMINISTICALLY downstream, never by inference from prose. */
 const testAReq = (): Requirements =>
   applyRequirementsDefaults({
     projectType: 'other',
@@ -60,9 +66,8 @@ const testAReq = (): Requirements =>
       railVolts: 3.3,
       source: 'battery',
       sourceVolts: { chemistry: 'alkaline', cellCount: 4, minVolts: 4.8, maxVolts: 6.2 },
-      transitions: [
-        { fromVolts: 5.5, toVolts: 3.3, via: 'part', part: 'Traco Power TSR 1-2433', inputPath: 'VIN' },
-      ],
+      sourceHardware: [{ role: 'battery-holder', part: 'Keystone Electronics 2478' }],
+      transitions: [{ fromVolts: 5.5, toVolts: 3.3, via: 'part', part: 'Traco Power TSR 1-2433' }],
     },
     io: { ...DEFAULT_IO, digitalIn: 1 },
     functions: ['button'],
@@ -168,6 +173,109 @@ describe('exact-part resolver — ambiguity stays unresolved', () => {
   });
 });
 
+// ---- 1b. source hardware is REPRESENTATION, never a conversion path --------------------------------
+
+describe('supply.sourceHardware — the holder has its own additive home (operator root-cause fix)', () => {
+  it('the schema accepts the battery-holder entry and the legacy shape stays valid', () => {
+    expect(validateRequirements(testAReq()).valid).toBe(true);
+    const legacy = testAReq();
+    delete legacy.supply.sourceHardware;
+    expect(validateRequirements(legacy).valid).toBe(true);
+  });
+
+  it('rejects an unknown role and a missing part name', () => {
+    const badRole = testAReq();
+    (badRole.supply as { sourceHardware?: unknown }).sourceHardware = [{ role: 'mystery', part: 'X' }];
+    expect(validateRequirements(badRole).valid).toBe(false);
+    const noPart = testAReq();
+    (noPart.supply as { sourceHardware?: unknown }).sourceHardware = [{ role: 'battery-holder' }];
+    expect(validateRequirements(noPart).valid).toBe(false);
+  });
+
+  it("the operator's failing shape — holder text in inputPath — stays properly refused (borrowed path, never satisfied)", async () => {
+    const req = testAReq();
+    req.supply.transitions = [
+      { toVolts: 3.3, via: 'part', part: 'Traco Power TSR 1-2433', inputPath: 'Keystone Electronics 2478' },
+    ];
+    const tsr = await part('TSR 1-2433');
+    const chain = assessPowerChain(req, await part('ESP32-WROOM-32'), {
+      converterFor: (claim) => (claim.part !== undefined && isExactPartMatch(claim.part, tsr) ? tsr : undefined),
+    });
+    expect(chain.status).toBe('unknown');
+    expect(chain.verdicts.find((v) => v.via === 'part')?.code).toBe('converter-path-borrowed');
+  });
+});
+
+describe('safe input-path resolution (deterministic, never inferred from prose)', () => {
+  // The catalog convention models exactly ONE power-input path per part (scalar power_input_*
+  // attributes), so "multiple modeled paths" is structurally unrepresentable today — the
+  // omitted-path rule below is therefore total; if the convention ever grows list-valued paths,
+  // the multi-path arm MUST return unknown and this suite must grow that case.
+  it('an omitted inputPath resolves the unique modeled path (VIN) and satisfies', async () => {
+    const tsr = await part('TSR 1-2433');
+    const chain = assessPowerChain(testAReq(), await part('ESP32-WROOM-32'), {
+      converterFor: (claim) => (claim.part !== undefined && isExactPartMatch(claim.part, tsr) ? tsr : undefined),
+    });
+    expect(chain.status).toBe('satisfied');
+    expect(chain.verdicts.find((v) => v.via === 'part')?.reason).toContain('VIN');
+  });
+
+  it('an explicitly WRONG path is rejected (unknown, borrowed-path), never silently corrected', async () => {
+    const req = testAReq();
+    req.supply.transitions = [{ toVolts: 3.3, via: 'part', part: 'Traco Power TSR 1-2433', inputPath: 'VBAT' }];
+    const tsr = await part('TSR 1-2433');
+    const chain = assessPowerChain(req, await part('ESP32-WROOM-32'), {
+      converterFor: (claim) => (claim.part !== undefined && isExactPartMatch(claim.part, tsr) ? tsr : undefined),
+    });
+    expect(chain.status).toBe('unknown');
+    expect(chain.verdicts.find((v) => v.via === 'part')?.code).toBe('converter-path-borrowed');
+  });
+
+  it('a correct explicit path (VIN) still satisfies', async () => {
+    const req = testAReq();
+    req.supply.transitions = [{ toVolts: 3.3, via: 'part', part: 'Traco Power TSR 1-2433', inputPath: 'VIN' }];
+    const tsr = await part('TSR 1-2433');
+    const chain = assessPowerChain(req, await part('ESP32-WROOM-32'), {
+      converterFor: (claim) => (claim.part !== undefined && isExactPartMatch(claim.part, tsr) ? tsr : undefined),
+    });
+    expect(chain.status).toBe('satisfied');
+  });
+});
+
+describe('named-holder resolution — exact identity, honest absence, never substitution', () => {
+  it('the named Keystone holder resolves into resolvedPower with the modeled converter path', async () => {
+    const e = await assessGenerationEligibility(testAReq(), provider);
+    expect(e.resolvedPower?.holder).toEqual({ mpn: '2478', manufacturer: 'Keystone Electronics', cellCount: 4 });
+    expect(e.resolvedPower?.converters[0]).toMatchObject({
+      claim: 'Traco Power TSR 1-2433',
+      mpn: 'TSR 1-2433',
+      manufacturer: 'Traco Power',
+      inputPath: 'VIN',
+      toVolts: 3.3,
+    });
+  });
+
+  it('a named holder that does not resolve places NOTHING (no category substitution, chain still satisfied)', async () => {
+    const req = testAReq();
+    req.supply.sourceHardware = [{ role: 'battery-holder', part: 'Some Unknown Holder 999' }];
+    const e = await assessGenerationEligibility(req, provider);
+    expect(e.eligible).toBe(true);
+    expect(e.resolvedPower?.holder).toBeUndefined();
+    const result = await recommender.recommend(req, provider);
+    expect(result.bom.lines.map((l) => l.mpn)).not.toContain('2478');
+    expect(result.bom.lines.map((l) => l.mpn)).toContain('TSR 1-2433');
+  });
+
+  it('a named holder whose cell count contradicts the captured source is not placed (honest absence)', async () => {
+    const req = testAReq();
+    req.supply.sourceVolts = { chemistry: 'alkaline', cellCount: 3, minVolts: 4.8, maxVolts: 6.2 };
+    const e = await assessGenerationEligibility(req, provider);
+    expect(e.resolvedPower?.holder).toBeUndefined();
+    const result = await recommender.recommend(req, provider);
+    expect(result.bom.lines.map((l) => l.mpn)).not.toContain('2478');
+  });
+});
+
 // ---- 2. the full bounded range is what the assessor verifies ---------------------------------------
 
 describe('range preservation — the assessor verifies the whole bounded range', () => {
@@ -218,7 +326,13 @@ describe('TEST A — the operator-named valid path', () => {
     expect(e.blockers).toEqual([]);
     expect(e.eligible).toBe(true);
     expect(e.resolvedPower?.converters).toEqual([
-      { claim: 'Traco Power TSR 1-2433', mpn: 'TSR 1-2433', manufacturer: 'Traco Power' },
+      {
+        claim: 'Traco Power TSR 1-2433',
+        mpn: 'TSR 1-2433',
+        manufacturer: 'Traco Power',
+        inputPath: 'VIN',
+        toVolts: 3.3,
+      },
     ]);
     expect(e.resolvedPower?.holder).toEqual({ mpn: '2478', manufacturer: 'Keystone Electronics', cellCount: 4 });
   });
@@ -335,6 +449,10 @@ describe('LIVE extraction — the operator transcripts (env-gated; SKIPPED witho
       expect(req.supply.sourceVolts?.maxVolts).toBe(6.2);
       const claim = (req.supply.transitions ?? []).find((t) => t.via === 'part');
       expect(claim?.part).toMatch(/TSR\s*1[-\s]2433/i);
+      // The root-cause lock: the holder is SOURCE HARDWARE, never a conversion path.
+      expect(claim?.inputPath ?? '').not.toMatch(/keystone|2478/i);
+      const holder = (req.supply.sourceHardware ?? []).find((h) => h.role === 'battery-holder');
+      expect(holder?.part).toMatch(/2478/);
     },
     30000,
   );
@@ -397,5 +515,13 @@ describe('extraction and interviewer guidance — explicit-constraint precedence
   it('interviewer guidance: an explicit power decision is binding — no silent substitution', () => {
     expect(INTERVIEWER_SYSTEM_PROMPT).toMatch(/binding/i);
     expect(INTERVIEWER_SYSTEM_PROMPT).toMatch(/never substitute a converter/i);
+  });
+
+  it('extraction guidance: source hardware is not a conversion path — holders go to sourceHardware, never inputPath', () => {
+    expect(extraction).toMatch(/sourceHardware/);
+    expect(extraction).toMatch(/battery-holder/);
+    expect(extraction).toMatch(/NEVER put a holder/i);
+    expect(extraction).toMatch(/named electrical input (pin|path)/i);
+    expect(extraction).toMatch(/leave inputPath unset/i);
   });
 });

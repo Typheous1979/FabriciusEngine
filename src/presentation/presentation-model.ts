@@ -107,10 +107,14 @@ export interface ReviewPowerModel {
     inputPath?: string;
     note: string;
   }[];
+  /** Named physical source hardware, verbatim as captured (operator root-cause fix): a holder is
+   *  representation, never a conversion path. */
+  sourceHardware?: { role: string; part: string }[];
   /** The RESOLVED holder/regulator identities for a satisfied chain (from the eligibility layer —
-   *  the same shared resolvers the recommender places from). Absent while anything is unproven. */
+   *  the same shared resolvers the recommender places from), the converter carrying its MODELED
+   *  input path and output rail. Absent while anything is unproven. */
   resolvedHardware?: {
-    converters: { claim: string; mpn: string; manufacturer: string }[];
+    converters: { claim: string; mpn: string; manufacturer: string; inputPath: string; toVolts: number }[];
     holder?: { mpn: string; manufacturer: string; cellCount: number };
   };
 }
@@ -195,8 +199,8 @@ const TRANSITION_MECHANISM_LABEL: Record<'part' | 'board-intrinsic', string> = {
 };
 
 function reviewPowerModel(req: Requirements, resolvedPower?: ReviewPowerModel['resolvedHardware']): ReviewPowerModel | undefined {
-  const { sourceVolts, transitions } = req.supply;
-  if (sourceVolts === undefined && (transitions?.length ?? 0) === 0) {
+  const { sourceVolts, sourceHardware, transitions } = req.supply;
+  if (sourceVolts === undefined && (transitions?.length ?? 0) === 0 && (sourceHardware?.length ?? 0) === 0) {
     return undefined;
   }
   const range = resolveSourceRange(sourceVolts);
@@ -221,6 +225,9 @@ function reviewPowerModel(req: Requirements, resolvedPower?: ReviewPowerModel['r
       inputPath: t.inputPath,
       note: TRANSITION_UNVERIFIED_NOTE,
     })),
+    ...(sourceHardware !== undefined && sourceHardware.length > 0
+      ? { sourceHardware: sourceHardware.map((h) => ({ role: h.role, part: h.part })) }
+      : {}),
     ...(resolvedPower !== undefined ? { resolvedHardware: resolvedPower } : {}),
   };
 }

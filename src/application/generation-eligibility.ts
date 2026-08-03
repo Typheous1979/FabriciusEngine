@@ -29,16 +29,19 @@ import {
   assessPowerChain,
   blockerKey,
   chainVerdictBlockers,
+  converterPowerPath,
   powerChainEngaged,
   type PowerBlocker,
 } from '../checks/power-chain';
+import { numericAttr } from '../checks/attr/attribute-access';
 import { requirementsReviewModel } from '../presentation/presentation-model';
 
 /** The RESOLVED power-hardware identities for a SATISFIED chain — what review shows so the person
- *  sees the exact catalog parts their words resolved to. Identities only, from the shared resolvers
- *  (never a fabricated or category-guessed part); electrical data stays in the catalog entries. */
+ *  sees the exact catalog parts their words resolved to. Identities plus the MODELED converter
+ *  path (the deterministically-resolved input, e.g. VIN, and its output rail) — from the shared
+ *  resolvers and the catalog entry only; never a fabricated or category-guessed part. */
 export interface ResolvedPowerHardware {
-  converters: { claim: string; mpn: string; manufacturer: string }[];
+  converters: { claim: string; mpn: string; manufacturer: string; inputPath: string; toVolts: number }[];
   holder?: { mpn: string; manufacturer: string; cellCount: number };
 }
 
@@ -82,17 +85,28 @@ export async function assessGenerationEligibility(
     });
     if (chain.status === 'satisfied' && converters.size > 0) {
       // The satisfied chain's resolved identities — the same resolvers the recommender uses, so the
-      // review surface and the eventual placement can never disagree.
+      // review surface and the eventual placement can never disagree. The converter's displayed
+      // input path is its MODELED path (a satisfied via:'part' verdict guarantees one exists) —
+      // deterministic catalog data, never an inference from prose.
       const holder = await resolveHolderPart(req, provider);
-      const cellCount = req.supply.sourceVolts?.cellCount;
+      const holderCells = holder === null ? undefined : numericAttr(holder, 'cell_count');
       resolvedPower = {
-        converters: [...converters.entries()].map(([claim, part]) => ({
-          claim,
-          mpn: part.mpn,
-          manufacturer: part.manufacturer,
-        })),
-        ...(holder !== null && cellCount !== undefined
-          ? { holder: { mpn: holder.mpn, manufacturer: holder.manufacturer, cellCount } }
+        converters: [...converters.entries()].flatMap(([claim, part]) => {
+          const path = converterPowerPath(part);
+          return path === undefined
+            ? []
+            : [
+                {
+                  claim,
+                  mpn: part.mpn,
+                  manufacturer: part.manufacturer,
+                  inputPath: path.path,
+                  toVolts: path.outputRailVolts,
+                },
+              ];
+        }),
+        ...(holder !== null && holderCells !== undefined
+          ? { holder: { mpn: holder.mpn, manufacturer: holder.manufacturer, cellCount: holderCells } }
           : {}),
       };
     }

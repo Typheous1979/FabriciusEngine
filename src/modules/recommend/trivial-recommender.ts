@@ -189,20 +189,34 @@ export async function resolveConverterClaims(
 }
 
 /**
- * The cell-count-matched battery holder for a captured battery source — exact cell count from the
- * CAPTURED sourceVolts, never guessed; no match (or no captured count) resolves nothing. EXPORTED as
- * the single source shared with the generation-eligibility preflight (the review surface shows the
- * same holder the recommender would place).
+ * The battery holder for a captured battery source — EXPORTED as the single source shared with the
+ * generation-eligibility preflight (the review surface shows the same holder the recommender would
+ * place). A NAMED holder (supply.sourceHardware, the operator root-cause fix) resolves by exact
+ * identity: unresolvable, wrong-category, or cell-count-contradicting names place NOTHING — honest
+ * absence, never a category substitution. Unnamed falls back to the cell-count match against the
+ * CAPTURED sourceVolts, never guessed.
  */
 export async function resolveHolderPart(
   req: Requirements,
   provider: ComponentSearchProvider,
 ): Promise<Part | null> {
-  if (req.supply.source !== 'battery' || req.supply.sourceVolts?.cellCount === undefined) {
+  if (req.supply.source !== 'battery') {
+    return null;
+  }
+  const cellCount = req.supply.sourceVolts?.cellCount;
+  const named = (req.supply.sourceHardware ?? []).find((h) => h.role === 'battery-holder');
+  if (named !== undefined) {
+    const exact = await provider.resolveExact(named.part);
+    if (exact === null) return null;
+    if (partCategoryOf(exact) !== 'battery-holder') return null;
+    if (cellCount !== undefined && numericAttr(exact, 'cell_count') !== cellCount) return null;
+    return exact;
+  }
+  if (cellCount === undefined) {
     return null;
   }
   const holders = await provider.searchByCategory('battery-holder');
-  return holders.find((h) => numericAttr(h, 'cell_count') === req.supply.sourceVolts?.cellCount) ?? null;
+  return holders.find((h) => numericAttr(h, 'cell_count') === cellCount) ?? null;
 }
 
 /** Step 1 — the decision: deterministically resolve real parts from the catalog. */

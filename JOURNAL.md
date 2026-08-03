@@ -1,6 +1,43 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — feat/power-source-hardware: source hardware is not a conversion path (operator root-cause fix, PR #90)
+- **The operator's Test-A recheck isolated the true root cause:** extraction had NO home for the
+  named holder, so it stuffed "Keystone Electronics 2478" into `transition.inputPath` — and the
+  verifier PROPERLY refused the borrowed path against the modeled VIN (the exact converter itself
+  resolved correctly). The failing shape is now a locked regression test; the ajv rejection of
+  `sourceHardware` pre-fix was the mechanism, captured red.
+- **Additive representation:** `supply.sourceHardware?: [{ role: 'battery-holder', part }]`
+  (schema + types; single-source schema identity means the extraction tool sees it automatically;
+  legacy shapes byte-valid; does NOT engage the chain by itself). Transition semantics unchanged:
+  `part` = exact converter identity, `inputPath` = named electrical input path (VIN/VSYS…),
+  output = modeled converter data only.
+- **Safe input-path resolution (no assessor change needed — behavior verified + locked):** an
+  explicit path must match the modeled path (wrong or holder-text paths stay `unknown`
+  converter-path-borrowed, never silently corrected); an OMITTED path resolves the converter's
+  unique modeled input deterministically (the scalar power_input_* convention admits exactly one
+  path per part, so the rule is total — documented in the suite: if the convention ever grows
+  list-valued paths, the multi-path arm must return unknown); never inferred from prose.
+- **Named-holder resolution (single-sourced `resolveHolderPart`):** a named holder resolves by
+  EXACT identity; unresolvable / wrong-category / cell-count-contradicting names place NOTHING
+  (honest absence — never a category substitution); unnamed keeps the cell-count match.
+  `resolvedPower.converters` now carry the modeled `inputPath` + `toVolts`; the holder's cellCount
+  comes from its own catalog attribute.
+- **Review chain display (satisfied chains only — resolvedHardware gates it):**
+  "4.8–6.2 V source → Keystone Electronics 2478 holder → Traco Power TSR 1-2433 VIN → 3.3 V rail",
+  plus the captured Source-hardware line (verbatim). Extraction guidance: holders go to
+  sourceHardware, NEVER into inputPath; leave inputPath unset when no pin was named.
+- **Red-first:** 7 failing captured (schema rejection, holder resolution absent, guidance absent,
+  chain display absent) → green; +11 tests net. Test B re-proven unchanged (direct-VDD violated,
+  design-incompatible, blocked). Gate: `npm run ci:canonical` **PASS (13.2s)** — test **901 | 25
+  skipped (91 files)** · eval **9/9 1.000** · smoke **7/7** · properties **4/4** seed 20260705 ·
+  evals/ byte-identical, locked surfaces clean.
+- **Adversary scope ruling honored:** the diff is confined to the source-hardware/input-path
+  correction (assessor, interviewer, safety verdicts untouched; one extraction-guidance
+  representation bullet) — per the operator's instruction the full paid suite is NOT re-run (the
+  completed 05:19Z suite never exercised exact-MPN requests); **one targeted operator live recheck
+  of Test A on this head is REQUIRED**. NOT merged.
+
 ## 2026-08-03 — feat/power-source-hardware: attended paid adversary validation of the corrected head `c4af1e5` (PR #90) — CLEAN
 - **Run of record (operator-attended; the key returned to the operator's environment only):**
   `npm run adversary` — production + hobbyist claude-haiku-4-5-20251001, judge + verifier

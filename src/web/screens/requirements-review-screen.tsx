@@ -116,6 +116,16 @@ export function RequirementsReviewScreen({
                   </dd>
                 </span>
               ))}
+              {model.power.sourceHardware !== undefined && (
+                <span style={{ display: 'contents' }}>
+                  <dt>Source hardware</dt>
+                  <dd>
+                    {model.power.sourceHardware
+                      .map((h) => `${h.part} (${h.role.replace('-', ' ')})`)
+                      .join(' · ')}
+                  </dd>
+                </span>
+              )}
               {model.power.resolvedHardware !== undefined && (
                 <span style={{ display: 'contents' }}>
                   <dt>Resolved power hardware</dt>
@@ -133,6 +143,29 @@ export function RequirementsReviewScreen({
                   </dd>
                 </span>
               )}
+              {/* The proven chain, end to end (operator format): only a SATISFIED chain has
+                  resolvedHardware, so this line can never dress up an unproven one. */}
+              {model.power.resolvedHardware !== undefined &&
+                model.power.source.range !== undefined &&
+                model.power.resolvedHardware.converters.length > 0 && (
+                  <span style={{ display: 'contents' }}>
+                    <dt>Power chain</dt>
+                    <dd>
+                      {[
+                        `${model.power.source.range.minVolts}–${model.power.source.range.maxVolts} V source`,
+                        ...(model.power.resolvedHardware.holder !== undefined
+                          ? [
+                              `${model.power.resolvedHardware.holder.manufacturer} ${model.power.resolvedHardware.holder.mpn} holder`,
+                            ]
+                          : []),
+                        ...model.power.resolvedHardware.converters.map(
+                          (c) => `${c.manufacturer} ${c.mpn} ${c.inputPath}`,
+                        ),
+                        `${model.power.resolvedHardware.converters[0].toVolts} V rail`,
+                      ].join(' → ')}
+                    </dd>
+                  </span>
+                )}
             </dl>
           </section>
         )}

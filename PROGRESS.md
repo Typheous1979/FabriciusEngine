@@ -70,6 +70,21 @@ unrepresentable li-ion-charging class / conversational assurance / #42 user-supp
 paths did not arise live (hobbyists never speak MPNs) — they stay proven by the 44 deterministic
 tests; E-A/E-B live extraction proofs remain env-gated. **NOT merged — awaiting the operator's final
 recheck.**
+**ROOT-CAUSE FIX (2026-08-03, after the operator's Test-A recheck): source hardware is not a
+conversion path.** Extraction had no home for the named holder and stuffed "Keystone Electronics
+2478" into `transition.inputPath` (the verifier properly refused the borrowed path). NEW additive
+`supply.sourceHardware [{role:'battery-holder', part}]` (schema single-sourced into the extraction
+tool); transitions keep converter identity only; explicit wrong/holder-text paths stay unknown,
+an omitted path resolves the converter's UNIQUE modeled input deterministically (convention admits
+one path per part — documented totality); named holders resolve by exact identity with honest
+absence on mismatch (never category substitution); review shows the captured Source hardware line
++ the proven chain "4.8–6.2 V source → Keystone Electronics 2478 holder → Traco Power TSR 1-2433
+VIN → 3.3 V rail" (satisfied chains only); extraction guidance forbids holders in inputPath and
+pin-guessing from prose. Red-first (7 captured failing; +11 tests net); Test B unchanged. Gate:
+ci:canonical **PASS 13.2s** — test **901 | 25 skipped (91 files)** · eval 9/9 1.000 · smoke 7/7 ·
+properties 4/4 seed 20260705. **Full adversary NOT re-run per the operator's scope ruling (diff
+confined to this correction; assessor/safety verdicts untouched); ONE targeted operator live
+recheck of Test A on this head is REQUIRED before merge.**
 
 **CI: keyless canonical gate (branch `ci/keyless-canonical-gate`, off main `ef71441` = PR #82 merge;
 issue #86 slice 1). PR OPEN, closes nothing.** `.github/workflows/ci.yml` rewritten from the partial

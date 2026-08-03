@@ -30,8 +30,10 @@ import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-pr
 
 afterEach(cleanup);
 
-/** TEST A extraction — every piece named by the operator, converter with its manufacturer prefix,
- *  and the midpoint fromVolts an extraction may add (it must never displace the range on screen). */
+/** TEST A extraction — the operator's root-cause-correct shape: the holder is SOURCE HARDWARE
+ *  (supply.sourceHardware), the converter claim names no input pin (the person named none — the
+ *  uniquely-modeled VIN resolves deterministically), and the midpoint fromVolts an extraction may
+ *  add must never displace the range on screen. */
 const TEST_A = {
   projectType: 'other',
   mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
@@ -39,9 +41,8 @@ const TEST_A = {
     railVolts: 3.3,
     source: 'battery',
     sourceVolts: { chemistry: 'alkaline', cellCount: 4, minVolts: 4.8, maxVolts: 6.2 },
-    transitions: [
-      { fromVolts: 5.5, toVolts: 3.3, via: 'part', part: 'Traco Power TSR 1-2433', inputPath: 'VIN' },
-    ],
+    sourceHardware: [{ role: 'battery-holder', part: 'Keystone Electronics 2478' }],
+    transitions: [{ fromVolts: 5.5, toVolts: 3.3, via: 'part', part: 'Traco Power TSR 1-2433' }],
   },
   io: { digitalIn: 1, digitalOut: 0, analogIn: 0, pwmOut: 0, i2c: 0, spi: 0, uart: 0 },
   functions: ['button'],
@@ -116,6 +117,14 @@ describe('TEST A — the valid named path walks through', () => {
     expect(text).toContain('Keystone Electronics 2478');
     expect(text).toMatch(/battery holder/i);
     expect(text).toMatch(/voltage regulator/i);
+  });
+
+  it('review displays the full power chain: source → holder → regulator VIN → rail (operator format)', async () => {
+    await driveToReview(TEST_A);
+    const power = screen.getByRole('region', { name: /power details/i });
+    expect(power.textContent).toMatch(
+      /4\.8–6\.2 V source → Keystone Electronics 2478 holder → Traco Power TSR 1-2433 VIN → 3\.3 V rail/,
+    );
   });
 
   it('Confirm and generate is ENABLED and produces a Ready design with exactly the named parts', async () => {
