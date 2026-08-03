@@ -39,6 +39,29 @@ regression; the internal-pullup silent substitution (conv 11) is pre-existing M1
 behavior — proposal drafted, operator queue (#21/#25); power-hardware-omitted-without-declaration
 stays the standing ≥4-run ledger class; conv-3 judge rubber-stamp is calibration signal only.
 **NOT merged — awaiting operator live review.** #22/#68/#85 all remain OPEN.
+**OPERATOR LIVE REVIEW (2026-08-03) found two defects — CORRECTED on the branch (red-first, 44 new
+tests):** (1) exact catalog identity: "Traco Power TSR 1-2433" (and any manufacturer-prefixed /
+quoted / dash-variant spoken name) now resolves through ONE shared deterministic resolver
+(`src/shared/models/exact-part-identity.ts`, exposed as `provider.resolveExact` + the checks-layer
+`resolveExactName`; unique-or-unresolved, no fuzzy matching, no category substitution) — consumed by
+converter claims, MCU resolution, coverage surfacing, and constraint-battery; review now shows the
+bounded range on every transition ("4.8–6.2 V → 3.3 V", never a midpoint — `fromRange` preferred
+over the claim's fromVolts) plus the RESOLVED holder + regulator identities
+(`eligibility.resolvedPower`); the operator's Test A now walks through: eligible → Ready → BOM
+2478 + TSR 1-2433 → VBAT[BT1.+,VR1.VIN] / VCC+=VR1.VOUT / shared GND, voltage-only note on model,
+text AND web render. (2) explicit negative constraints are BINDING: extraction guidance records
+converter names verbatim, never invents a conversion step, treats "do not use a regulator" /
+"connect it directly to VDD" as the direct board-input claim (via board-intrinsic + inputPath, NO
+part), and user statements override assistant suggestions (interviewer prompt carries the matching
+binding rule); Test B now assesses PROVEN VIOLATED (transition-range-violated, design-incompatible,
+"can reach 6.2V but VDD accepts at most 3.6V"), remediation = arrangement must change, Confirm
+disabled, /api/generate 409, nothing placed. Intent-shift flagged ×2: the 'board-intrinsic' label is
+now "the board's own power input" (never asserts a refused regulator). Gate re-run: `npm run
+ci:canonical` **PASS 13.2s** — test **890 | 25 skipped (91 files)** · eval **9/9 1.000** · smoke
+**7/7** · properties **4/4** seed 20260705 · locked surfaces clean. **Paid adversary revalidation of
+the corrected head is REQUIRED (extraction + safety behavior changed) and is BLOCKED: ANTHROPIC_API_KEY
+is no longer present in the environment — awaiting the operator; the 2 new env-gated live extraction
+proofs (E-A/E-B, exact operator wording) run with the same key.**
 
 **CI: keyless canonical gate (branch `ci/keyless-canonical-gate`, off main `ef71441` = PR #82 merge;
 issue #86 slice 1). PR OPEN, closes nothing.** `.github/workflows/ci.yml` rewritten from the partial

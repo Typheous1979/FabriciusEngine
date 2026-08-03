@@ -253,6 +253,9 @@ export async function handleExtract(deps: ApiDeps, rawBody: unknown): Promise<Ha
       // Verbatim user input ONLY — the provenance rule the review model depends on.
       yourWords: transcript.turns.filter((t) => t.role === 'user').map((t) => t.content),
       extraUnresolvedItems: eligibility.catalogBlockers,
+      // A satisfied chain's resolved holder/regulator identities — review shows the exact catalog
+      // parts the person's words resolved to (nothing is placed here; identity display only).
+      resolvedPower: eligibility.resolvedPower,
     }),
     state: next,
   };

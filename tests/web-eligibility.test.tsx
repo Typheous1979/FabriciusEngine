@@ -102,7 +102,9 @@ describe('the captured power facts are VISIBLE on Requirements Review', () => {
     expect(text).toMatch(/4\s*[×x]\s*alkaline|cell count:?\s*4|4 cells/i);
     expect(text).toMatch(/4\.5/);
     expect(text).toMatch(/6\s*V|6V|\b6\b/);
-    expect(text).toMatch(/onboard regulator/i);
+    // Intent-shift (operator Test B, flagged): the mechanism label no longer asserts a regulator —
+    // 'board-intrinsic' also covers a direct feed into a named board pin the person insisted on.
+    expect(text).toMatch(/board's own power input/i);
     expect(text).toMatch(/3\.3/);
     expect(text).toMatch(/not .*verified|unverified/i);
   });

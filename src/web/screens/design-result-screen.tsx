@@ -111,6 +111,11 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
         )}
       </Panel>
 
+      {/* Engaged power chains: voltage compatibility is NEVER presented as current, thermal, or
+          battery-life sufficiency (operator Test A — the distinction must be on-screen, not only in
+          the text render). */}
+      {model.powerChainNote !== undefined && <p className="fx-note">{model.powerChainNote}</p>}
+
       {/* Withheld power ties — plainly named; part first, raw endpoint in the advanced section. */}
       <Panel heading={model.headings.withheldPower} tone={model.withheldPower.length > 0 ? 'attention' : undefined}>
         {model.withheldPower.length === 0 ? (

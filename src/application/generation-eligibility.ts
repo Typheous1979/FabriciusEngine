@@ -19,9 +19,12 @@
 // shape, catalog capability attributes, and the shared assessor.
 
 import type { Requirements } from '../shared/models/requirements';
-import type { Part } from '../shared/models/part';
 import type { ComponentSearchProvider } from '../modules/search/component-search-provider';
-import { resolveMcuPart } from '../modules/recommend/trivial-recommender';
+import {
+  resolveConverterClaims,
+  resolveHolderPart,
+  resolveMcuPart,
+} from '../modules/recommend/trivial-recommender';
 import {
   assessPowerChain,
   blockerKey,
@@ -31,6 +34,14 @@ import {
 } from '../checks/power-chain';
 import { requirementsReviewModel } from '../presentation/presentation-model';
 
+/** The RESOLVED power-hardware identities for a SATISFIED chain — what review shows so the person
+ *  sees the exact catalog parts their words resolved to. Identities only, from the shared resolvers
+ *  (never a fabricated or category-guessed part); electrical data stays in the catalog entries. */
+export interface ResolvedPowerHardware {
+  converters: { claim: string; mpn: string; manufacturer: string }[];
+  holder?: { mpn: string; manufacturer: string; cellCount: number };
+}
+
 export interface GenerationEligibility {
   eligible: boolean;
   /** Every blocker, structured and deduplicated — requirements-level and catalog-verified alike.
@@ -39,6 +50,9 @@ export interface GenerationEligibility {
   /** ONLY the catalog-verified additions (absent from the sync review model) — the server merges
    *  these into the review model without duplicating its own conditions (dedup by stable code). */
   catalogBlockers: PowerBlocker[];
+  /** Present exactly when the chain is SATISFIED: the resolved converter + holder identities the
+   *  recommender would place (single-sourced resolvers — the review can never show different parts). */
+  resolvedPower?: ResolvedPowerHardware;
 }
 
 export async function assessGenerationEligibility(
@@ -56,20 +70,32 @@ export async function assessGenerationEligibility(
   // claims against its modeled capability. An unresolved board or an unmodeled path is a CRITICAL
   // unknown — the claim cannot be verified, so generation is not eligible.
   const catalogBlockers: PowerBlocker[] = [];
+  let resolvedPower: ResolvedPowerHardware | undefined;
   if (powerChainEngaged(req.supply)) {
     const board = await resolveMcuPart(req, provider);
-    // Resolve every EXACTLY-NAMED via:'part' converter (getByMpn — never a category guess). An
-    // unnamed or unresolvable claim stays unknown inside the assessor; nothing is fabricated here.
-    const converters = new Map<string, Part>();
-    for (const claim of req.supply.transitions ?? []) {
-      if (claim.via === 'part' && claim.part !== undefined && !converters.has(claim.part)) {
-        const exact = await provider.getByMpn(claim.part);
-        if (exact) converters.set(claim.part, exact);
-      }
-    }
+    // Resolve every EXACTLY-NAMED via:'part' converter (the SHARED exact-identity resolver — never a
+    // category guess). An unnamed or unresolvable claim stays unknown inside the assessor; nothing
+    // is fabricated here.
+    const converters = await resolveConverterClaims(req, provider);
     const chain = assessPowerChain(req, board ?? undefined, {
       converterFor: (claim) => (claim.part !== undefined ? converters.get(claim.part) : undefined),
     });
+    if (chain.status === 'satisfied' && converters.size > 0) {
+      // The satisfied chain's resolved identities — the same resolvers the recommender uses, so the
+      // review surface and the eventual placement can never disagree.
+      const holder = await resolveHolderPart(req, provider);
+      const cellCount = req.supply.sourceVolts?.cellCount;
+      resolvedPower = {
+        converters: [...converters.entries()].map(([claim, part]) => ({
+          claim,
+          mpn: part.mpn,
+          manufacturer: part.manufacturer,
+        })),
+        ...(holder !== null && cellCount !== undefined
+          ? { holder: { mpn: holder.mpn, manufacturer: holder.manufacturer, cellCount } }
+          : {}),
+      };
+    }
     for (const blocker of chainVerdictBlockers(chain)) {
       // Dedup by stable reason code against the sync conditions (the source-range condition is the
       // known overlap); a code the review already carries is one root cause, not a second line.
@@ -91,5 +117,10 @@ export async function assessGenerationEligibility(
     ...syncItems.map((i) => ({ code: i.code, ownership: i.ownership, message: i.message })),
     ...catalogBlockers,
   ];
-  return { eligible: blockers.length === 0, blockers, catalogBlockers };
+  return {
+    eligible: blockers.length === 0,
+    blockers,
+    catalogBlockers,
+    ...(resolvedPower !== undefined ? { resolvedPower } : {}),
+  };
 }

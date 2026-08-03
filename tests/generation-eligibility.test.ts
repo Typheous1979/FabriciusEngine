@@ -172,7 +172,9 @@ describe('handleExtract — the review model carries the catalog verdict', () =>
     expect(model.power?.source.range).toMatchObject({ minVolts: 4.5, maxVolts: 6.0 });
     expect(model.power?.transitions).toHaveLength(1);
     expect(model.power?.transitions[0]?.toVolts).toBe(3.3);
-    expect(model.power?.transitions[0]?.mechanism).toMatch(/onboard regulator/i);
+    // Intent-shift (operator Test B, flagged): 'board-intrinsic' also covers a DIRECT feed into a
+    // named board pin, so the label may not assert a regulator the person may have refused.
+    expect(model.power?.transitions[0]?.mechanism).toMatch(/board's own power input/i);
     expect(model.power?.transitions[0]?.note).toMatch(/not .*verified|unverified/i);
   });
 

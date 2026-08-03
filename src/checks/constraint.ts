@@ -148,7 +148,10 @@ export const constraintBattery: Check = (ctx): CheckResult => {
     // recommender placed it, it is in the BOM and resolves; when it did not, the claim stays unknown
     // — the check and the recommender cannot disagree.
     const chain = assessPowerChain(ctx.requirements, board, {
-      converterFor: (claim) => (claim.part !== undefined ? ctx.resolve(claim.part) : undefined),
+      converterFor: (claim) =>
+        claim.part !== undefined
+          ? (ctx.resolveExactName?.(claim.part) ?? ctx.resolve(claim.part))
+          : undefined,
     });
     if (chain.status === 'satisfied') {
       const src = chain.source;

@@ -71,6 +71,7 @@ export function buildDemoWebAppDependencies(): WebAppDependencies {
           review: requirementsReviewModel(requirements, {
             yourWords: state.transcript.turns.filter((t) => t.role === 'user').map((t) => t.content),
             extraUnresolvedItems: eligibility.catalogBlockers,
+            resolvedPower: eligibility.resolvedPower,
           }),
           state: { ...state, extractionFailed: false },
         };

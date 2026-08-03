@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import type { ComponentSearchProvider } from '../src/modules/search/component-search-provider';
+import { resolveExactPart } from '../src/shared/models/exact-part-identity';
 import { applyRequirementsDefaults, type Requirements } from '../src/shared/models/requirements';
 import {
   partCategoryOf,
@@ -72,6 +73,7 @@ describe('catalog-driven selection — many-to-many', () => {
     const onlyDht22: ComponentSearchProvider = {
       search: () => Promise.resolve([dht22]),
       getByMpn: (mpn) => Promise.resolve(mpn === 'DHT22' ? dht22 : null),
+      resolveExact: (name) => Promise.resolve(resolveExactPart(name, [dht22]) ?? null),
       searchByCategory: (cat) => Promise.resolve(partCategoryOf(dht22) === cat ? [dht22] : []),
     };
     const { mpns } = await selection(

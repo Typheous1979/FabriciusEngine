@@ -33,6 +33,7 @@ import { numericAttr } from '../../checks/attr/attribute-access';
 import { candidateRails, assessPowerCompat } from '../../checks/power-compat';
 import { assessPowerChain, type PowerChainAssessment } from '../../checks/power-chain';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
+import { isExactPartMatch } from '../../shared/models/exact-part-identity';
 import type { Recommender, RecommendationResult, UnmetRequest, WithheldPowerConnection } from './recommender';
 import { validateArtifact } from './validate';
 import { WIRING_REGISTRY, MCU_PINS, RESISTOR_PINS, type WireContext } from './wiring';
@@ -154,7 +155,9 @@ export async function resolveMcuPart(
   provider: ComponentSearchProvider,
 ): Promise<Part | null> {
   if (req.mcu.part) {
-    const exact = await provider.getByMpn(req.mcu.part);
+    // Exact IDENTITY, not raw string equality: "Espressif ESP32-WROOM-32" names the same part as
+    // "ESP32-WROOM-32" (shared resolver — normalization + manufacturer prefix, never fuzzy).
+    const exact = await provider.resolveExact(req.mcu.part);
     if (exact) return exact;
   }
   if (req.mcu.family !== 'none') {
@@ -162,6 +165,44 @@ export async function resolveMcuPart(
     if (q) return first(provider, q);
   }
   return null;
+}
+
+/**
+ * Resolve every EXACTLY-NAMED `via:'part'` converter claim through the shared exact-identity
+ * resolver, keyed by the claim's own wording. EXPORTED as the single source shared with the
+ * generation-eligibility preflight — the gate and the recommender can never resolve differently.
+ * Unnamed, ambiguous, or unresolvable claims simply stay out of the map (the assessor keeps them
+ * `unknown`); nothing is fabricated here.
+ */
+export async function resolveConverterClaims(
+  req: Requirements,
+  provider: ComponentSearchProvider,
+): Promise<Map<string, Part>> {
+  const converters = new Map<string, Part>();
+  for (const claim of req.supply.transitions ?? []) {
+    if (claim.via === 'part' && claim.part !== undefined && !converters.has(claim.part)) {
+      const exact = await provider.resolveExact(claim.part);
+      if (exact) converters.set(claim.part, exact);
+    }
+  }
+  return converters;
+}
+
+/**
+ * The cell-count-matched battery holder for a captured battery source — exact cell count from the
+ * CAPTURED sourceVolts, never guessed; no match (or no captured count) resolves nothing. EXPORTED as
+ * the single source shared with the generation-eligibility preflight (the review surface shows the
+ * same holder the recommender would place).
+ */
+export async function resolveHolderPart(
+  req: Requirements,
+  provider: ComponentSearchProvider,
+): Promise<Part | null> {
+  if (req.supply.source !== 'battery' || req.supply.sourceVolts?.cellCount === undefined) {
+    return null;
+  }
+  const holders = await provider.searchByCategory('battery-holder');
+  return holders.find((h) => numericAttr(h, 'cell_count') === req.supply.sourceVolts?.cellCount) ?? null;
 }
 
 /** Step 1 — the decision: deterministically resolve real parts from the catalog. */
@@ -239,18 +280,12 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
   }
 
   // ---- Power-source hardware (#68/#85 slice 1) -----------------------------------------------------
-  // Resolve every EXACTLY-NAMED via:'part' converter (getByMpn — never a category guess, never a
-  // fabricated part) and the matching battery holder (cell_count === sourceVolts.cellCount), then
-  // assess the chain ONCE. Hardware is placed only when the chain is SATISFIED and the pieces
-  // genuinely resolved; an unknown or violated chain places nothing (the fail-closed withhold pass in
-  // serialize() then withholds every power tie).
-  const converters = new Map<string, Part>();
-  for (const claim of req.supply.transitions ?? []) {
-    if (claim.via === 'part' && claim.part !== undefined && !converters.has(claim.part)) {
-      const exact = await provider.getByMpn(claim.part);
-      if (exact) converters.set(claim.part, exact);
-    }
-  }
+  // Resolve every EXACTLY-NAMED via:'part' converter (the shared exact-identity resolver — never a
+  // category guess, never a fabricated part) and the matching battery holder (cell_count ===
+  // sourceVolts.cellCount), then assess the chain ONCE. Hardware is placed only when the chain is
+  // SATISFIED and the pieces genuinely resolved; an unknown or violated chain places nothing (the
+  // fail-closed withhold pass in serialize() then withholds every power tie).
+  const converters = await resolveConverterClaims(req, provider);
   const powerChain = assessPowerChain(req, mcuPart ?? undefined, {
     converterFor: (claim) => (claim.part !== undefined ? converters.get(claim.part) : undefined),
   });
@@ -262,14 +297,7 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     const regulatorPart =
       satisfiedPartClaim?.part !== undefined ? converters.get(satisfiedPartClaim.part) : undefined;
     if (regulatorPart) {
-      // The matching holder: exact cell count from the CAPTURED source — never guessed. No match =>
-      // no holder (honest absence; the voltage chain is proven by the regulator either way).
-      let holderPart: Part | null = null;
-      if (req.supply.source === 'battery' && req.supply.sourceVolts?.cellCount !== undefined) {
-        const holders = await provider.searchByCategory('battery-holder');
-        holderPart =
-          holders.find((h) => numericAttr(h, 'cell_count') === req.supply.sourceVolts?.cellCount) ?? null;
-      }
+      const holderPart = await resolveHolderPart(req, provider);
       if (holderPart) {
         powerHardware.push({
           ref: ref('BT'),
@@ -325,8 +353,9 @@ function detectCoverage(
   // #52 (H1/H2): a NAMED part request is its own obligation. Unresolvable + family 'none' was fully
   // silent (the omission); unresolvable + a resolvable family silently substituted the family-level part
   // (the substitution class, #25). Either way the named part is surfaced — omitted or substituted, never
-  // silent. An exact getByMpn hit sets mcuPart to that very part, so this line cannot false-fire.
-  if (req.mcu.part !== undefined && (mcuPart === null || mcuPart.mpn !== req.mcu.part)) {
+  // silent. Identity is the SHARED exact matcher, not raw string equality: an exact-identity hit
+  // ("Espressif ESP32-WROOM-32" → ESP32-WROOM-32) is the requested part, so this line cannot false-fire.
+  if (req.mcu.part !== undefined && (mcuPart === null || !isExactPartMatch(req.mcu.part, mcuPart))) {
     coverage.push({
       request: `microcontroller part ${req.mcu.part}`,
       reason:

@@ -102,7 +102,12 @@ export function RequirementsReviewScreen({
                 <span key={i} style={{ display: 'contents' }}>
                   <dt>Claimed conversion</dt>
                   <dd>
-                    {t.fromVolts !== undefined ? `${t.fromVolts} V → ` : ''}
+                    {/* The BOUNDED source range, whole — never a midpoint (operator finding). */}
+                    {t.fromRange !== undefined
+                      ? `${t.fromRange.minVolts}–${t.fromRange.maxVolts} V → `
+                      : t.fromVolts !== undefined
+                        ? `${t.fromVolts} V → `
+                        : ''}
                     {t.toVolts} V via {t.mechanism}
                     {t.part !== undefined && ` (“${t.part}”)`}
                     {t.inputPath !== undefined && ` through ${t.inputPath}`}
@@ -111,6 +116,23 @@ export function RequirementsReviewScreen({
                   </dd>
                 </span>
               ))}
+              {model.power.resolvedHardware !== undefined && (
+                <span style={{ display: 'contents' }}>
+                  <dt>Resolved power hardware</dt>
+                  <dd>
+                    {[
+                      ...(model.power.resolvedHardware.holder !== undefined
+                        ? [
+                            `${model.power.resolvedHardware.holder.manufacturer} ${model.power.resolvedHardware.holder.mpn} — battery holder (${model.power.resolvedHardware.holder.cellCount} cells)`,
+                          ]
+                        : []),
+                      ...model.power.resolvedHardware.converters.map(
+                        (c) => `${c.manufacturer} ${c.mpn} — voltage regulator`,
+                      ),
+                    ].join(' · ')}
+                  </dd>
+                </span>
+              )}
             </dl>
           </section>
         )}

@@ -8,6 +8,7 @@ import type { BillOfMaterials } from '../shared/models/bom';
 import type { Netlist } from '../shared/models/netlist';
 import type { Part } from '../shared/models/part';
 import type { CheckContext } from './types';
+import { resolveExactPart } from '../shared/models/exact-part-identity';
 
 export interface CheckContextInput {
   requirements: Requirements;
@@ -21,11 +22,15 @@ export interface CheckContextInput {
 
 export function makeCheckContext(input: CheckContextInput): CheckContext {
   const { requirements, bom, netlist, parts, withheldPowerPins } = input;
+  const snapshot = [...parts.values()];
   return {
     requirements,
     bom,
     netlist,
     resolve: (mpn: string): Part | undefined => parts.get(mpn),
+    // The shared exact-identity matcher over the same snapshot — a converter claim spoken as
+    // "Traco Power TSR 1-2433" resolves the placed "TSR 1-2433" (checks and recommender agree).
+    resolveExactName: (name: string): Part | undefined => resolveExactPart(name, snapshot),
     withheldPowerPins,
   };
 }

@@ -1,7 +1,65 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
-## 2026-08-03 — feat/power-source-hardware: attended paid adversary validation on the audited head (PR #90)
+## 2026-08-03 — feat/power-source-hardware: exact catalog identity + explicit-constraint precedence (operator live-review corrections, PR #90)
+- **The operator's two live tests found two defects.** TEST A (every piece named: ESP32-WROOM-32,
+  four alkaline AAs bounded 4.8–6.2 V, Keystone Electronics 2478, Traco Power TSR 1-2433, 3.3 V out)
+  BLOCKED: "Traco Power TSR 1-2433" failed to resolve — `getByMpn` is raw string equality, so a
+  manufacturer-prefixed spoken name can never hit — and review displayed the claim's midpoint
+  ("5.5 V → 3.3 V"), losing the bounded range. TEST B ("connect directly to ESP32 VDD — do not use a
+  regulator") saw a converter INVENTED against the explicit refusal, blocking on the wrong condition
+  (unresolved converter, catalog-resolvable) instead of the intended direct-VDD violation
+  (design-incompatible).
+- **One shared exact-identity resolver** — NEW `src/shared/models/exact-part-identity.ts`
+  (`normalizePartName` / `resolveExactPart` / `isExactPartMatch`): safe normalization ONLY (case,
+  surrounding ASCII/typographic quotes, repeated whitespace, en/em/figure/minus dashes → hyphen,
+  exact manufacturer prefix via `manufacturer + " " + mpn`), two tiers (exact normalized, then
+  separator-insensitive for dash/space spelling variants), each requiring UNIQUENESS — ambiguous or
+  non-unique names stay unresolved; NO fuzzy matching, NO category substitution, NO electrical
+  inference from free text; every electrical attribute still comes only from the resolved entry.
+  Consumed via the new `ComponentSearchProvider.resolveExact` by: converter-claim resolution (the
+  recommender + generation-eligibility, single-sourced as the exported `resolveConverterClaims`),
+  `resolveMcuPart`, the coverage surfacing walk (`isExactPartMatch` replaces the raw
+  `mpn !== req.mcu.part` so an identity hit can't false-fire the substitution line), and the checks
+  layer (`CheckContext.resolveExactName`, built by makeCheckContext over the same snapshot — the
+  constraint-battery check and the recommender can never disagree about a prefixed name).
+- **Range preservation:** the review model's transitions now carry `fromRange` (the RESOLVED bounded
+  source range — the exact thing the assessor verifies; the assessor always did check both ends) and
+  the review screen prefers it: "4.8–6.2 V → 3.3 V", never the extraction's midpoint fromVolts.
+  Extraction guidance now forbids midpoint substitution outright.
+- **Resolved hardware on review:** `GenerationEligibility.resolvedPower` (converters + the
+  cell-count-matched holder, via the newly exported single-source `resolveHolderPart`) rides into
+  `RequirementsReviewModel.power.resolvedHardware` (server + demo runtime) and renders as "Resolved
+  power hardware: Keystone Electronics 2478 — battery holder (4 cells) · Traco Power TSR 1-2433 —
+  voltage regulator" — present exactly when the chain is satisfied.
+- **Explicit negative constraints are binding:** extraction guidance — record converter names
+  VERBATIM (manufacturer + part number; never a generic description), NEVER invent a
+  converter/regulator/transition the person did not describe, an explicit refusal ("do not use a
+  regulator", "connect it directly") extracts as the DIRECT board-input claim (via
+  "board-intrinsic" + inputPath, e.g. "VDD") with NO part, user statements OVERRIDE assistant
+  suggestions. Interviewer prompt — an explicit power decision is binding; never substitute or
+  restate with refused hardware; the deterministic verification judges the stated arrangement.
+  With the direct claim recorded, Test B assesses PROVEN VIOLATED (`transition-range-violated`,
+  design-incompatible — "the source can reach 6.2V but ESP32-WROOM-32 VDD accepts at most 3.6V"),
+  the remediation says the arrangement must change, Confirm stays disabled, POST /api/generate 409s,
+  nothing is placed, every tie withheld.
+- **Truthful mechanism label (intent-shift, flagged ×2):** 'board-intrinsic' renders as "the board's
+  own power input" — the old "the board's onboard regulator" asserted a regulator the person may
+  have explicitly refused (and the ESP32 module HAS none). Design Result (web) now also renders the
+  standing `powerChainNote` (voltage-compatibility-only) — it was model+text-render only.
+- **Red-first:** tests/power-exact-resolution.test.ts (38 deterministic + 2 env-gated live E-tests
+  with the operator's exact wording) + tests/power-exact-review.test.tsx (4 browser-surface tests) —
+  captured red: the resolver module absent (38 uncollectable) and the web suite reproducing BOTH
+  live findings verbatim ("5.5 V → 3.3 V" rendered; Confirm disabled on the fully-named path).
+  2 intent-shifted label updates flagged (generation-eligibility, web-eligibility).
+- **Gate:** `npm run ci:canonical` **PASS (13.2s)** — test **890 passed | 25 skipped (91 files)**
+  (was 848|23/89: +42 deterministic, +2 env-gated skips) · eval **9/9 suiteMean 1.000** · smoke
+  **7/7** · properties **4/4** seed 20260705 · evals/ byte-identical, locked surfaces clean.
+- **Paid adversary revalidation: BLOCKED ON THE CREDENTIAL.** `ANTHROPIC_API_KEY` is no longer
+  present in the session environment (it was present for the 03:43Z run of the prior head; every
+  fresh shell now reads absent). CLAUDE.md sanctions no other key handling, so the required
+  post-change adversary run — and the two new env-gated live extraction proofs (E-A/E-B) — await the
+  operator restoring the key. NOT run, NOT claimed. PR #90 stays open and unmerged.
 - **Run of record:** `npm run adversary` on audited head `b3f14d5` — production + hobbyist
   claude-haiku-4-5-20251001, judge + verifier claude-sonnet-4-6, $2.00 hard cap, 10 seeded
   conversations + the designed-to-pass canary, 24-turn cap, base seed 20260705. **Complete, no
