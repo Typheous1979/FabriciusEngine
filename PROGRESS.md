@@ -34,7 +34,15 @@ stays a separate, explicitly-authorized risk-based tier (never in ci:canonical, 
 never per-PR by default); hosted "CI / Canonical gate" as a REQUIRED check replaces this exception
 once Actions is restored (green main run → required-check config → enforcement proven on a test PR).
 ci:canonical measured on PR #88's head: **PASS 12.8s** — test **826 | 23 skipped (88 files)**, eval
-**9/9 1.000**, smoke **7/7**, properties **4/4** seed 20260705.
+**9/9 1.000**, smoke **7/7**, properties **4/4** seed 20260705. **PR #88 MERGED 2026-08-03 (merge
+commit `6a22fc8`, pinned at audited head `f0bcfe2`) under the exception with an OPERATOR-APPROVED
+SCOPE-BASED WAIVER of the paid/adversary tier:** the deterministic gate passed on `f0bcfe2`;
+paid/adversary validation was NOT run; the waiver rests on the PR's infrastructure-only scope (CI
+workflow, shared runner, workflow tests, governance records — no model prompt, provider behavior,
+catalog data, recommendation logic, safety rule, API behavior, or user-facing flow changed) and is a
+waiver, never a claim that paid validation ran. Paid validation remains REQUIRED for
+product/model/safety-scoped PRs and for scheduled baseline audits (#84). Hosted enforcement remains
+blocked by #89.
 
 **Review-UX ownership pass (THIS RUN, final operator review — the BLOCK was ruled CORRECT and is
 unweakened).** Every unresolved review condition is now a structured blocker {code, ownership,

@@ -1,6 +1,24 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #88 MERGED under the exception with an operator scope-based waiver of the paid tier
+- **Ruling of record:** the operator waived the attended paid/adversary tier for PR #88 because its
+  audited scope is infrastructure-only — the CI workflow, the shared canonical runner
+  (`npm run ci:canonical`), the workflow validation tests, and governance records. It changes no
+  model prompt, runtime provider behavior, catalog data, recommendation logic, safety rule, API
+  behavior, or user-facing product flow. **This is a risk-based waiver, not a claim that paid
+  validation ran.** The deterministic canonical gate PASSED on the audited head `f0bcfe2`
+  (receipt: scratchpad/ci-receipts/pr-88-local.md + the PR receipt comment); paid/adversary
+  validation was NOT run. Paid validation remains required when a PR's scope justifies it
+  (product/model/safety changes) and for scheduled baseline audits (#84).
+- **Merge:** merge commit `6a22fc8`, `--match-head-commit` pinned at `f0bcfe2`; exactly two parents
+  (`ef71441` + `f0bcfe2`); local main == origin/main; `v0.3.0-m5` ancestry preserved; PR closed
+  nothing; locked surfaces untouched; repository clean except approved scratchpad material.
+- **Standing state:** GitHub-hosted enforcement remains blocked by **#89** (account-level Actions
+  restriction; support ticket 2026-08-02). The temporary receipt-and-approval exception continues to
+  govern every PR until #89's acceptance criteria retire it. #86 stays OPEN (Playwright tiers
+  remain). Branch protection deliberately NOT configured until hosted Actions runs successfully.
+
 ## 2026-08-03 — PR #88 completed under the temporary hosted-CI exception: `npm run ci:canonical`
 - **One shared canonical command:** `npm run ci:canonical` → `scripts/ci-canonical.mjs` — plain Node
   + node:child_process ONLY (dependency-free by design: stage 1 is `npm ci`, so nothing from
