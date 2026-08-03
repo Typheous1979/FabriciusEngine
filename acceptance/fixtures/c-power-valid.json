@@ -1,0 +1,19 @@
+{
+  "description": "Scenario C: the operator's valid power path — four bounded alkaline AAs in the Keystone Electronics 2478 holder feeding a Traco Power TSR 1-2433 to a 3.3 V ESP32-WROOM-32 rail. Terminates the interview; extraction yields the exact PR #90 operator shape.",
+  "key": "Four alkaline AA cells, 4.8 to 6.2 volts, in a Keystone Electronics 2478 holder feeding a Traco Power TSR 1-2433 regulator that powers an ESP32-WROOM-32 at 3.3 volts, with one button.",
+  "judge": { "done": true, "sufficient": true },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "sourceHardware": [{ "role": "battery-holder", "part": "Keystone Electronics 2478" }],
+      "transitions": [{ "fromVolts": 5.5, "toVolts": 3.3, "via": "part", "part": "Traco Power TSR 1-2433" }]
+    },
+    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["button"],
+    "constraints": [{ "kind": "battery-powered", "value": true }]
+  }
+}

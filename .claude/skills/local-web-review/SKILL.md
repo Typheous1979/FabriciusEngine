@@ -9,6 +9,17 @@ Operational skill for UX-review sessions of the Fabricius Engine local web inter
 about RUNNING the interface safely and reviewing it — it contains no product architecture, styling
 decisions, or implementation instructions (those live in the repository contract files and PRs).
 
+## Before any manual review — the automated tier runs FIRST
+
+0. **Run `npm run acceptance:keyless` before requesting a manual browser review** (see the
+   `operator-acceptance` skill): the deterministic Playwright suite over the real stack covers the
+   mechanical half of the checklist below. Summarize its evidence FIRST (scenario count, pass/fail,
+   duration, exact failures). Then request the manual walk ONLY for: changed behavior not
+   represented by a replay scenario, major UX changes, model or prompt changes, new safety behavior,
+   or release candidates. **A failed automated scenario is never bypassed by a screenshot
+   approval** — fix it (or update the scenario with recorded reasoning) before any review sign-off.
+   Paid live-provider tests remain a separate, explicitly operator-authorized tier.
+
 ## Preconditions — verify, never assume
 
 1. **Repository:** `git remote get-url origin` must match `Typheous1979/FabriciusEngine`. If not,

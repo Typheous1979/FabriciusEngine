@@ -3,6 +3,8 @@ dist/
 build/
 coverage/
 .vitest/
+# Playwright acceptance evidence (failure screenshots/traces) — diagnostic, never committed
+test-results/
 *.tsbuildinfo
 *.log
 .DS_Store

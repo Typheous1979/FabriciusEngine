@@ -1,0 +1,6 @@
+{
+  "description": "Scenario B/H opener: a fast successful turn that commits one user+assistant pair before the delayed or failing turn.",
+  "key": "Hello, I want to build a simple night light.",
+  "judge": { "done": false, "sufficient": false },
+  "reply": "A night light is a great starter project. Should it turn on automatically when the room gets dark, or be switched by hand?"
+}

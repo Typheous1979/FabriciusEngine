@@ -1,6 +1,45 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
+#86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**
+The deterministic Playwright tier that mechanizes the repeated manual operator checks: real
+Chromium (pinned `@playwright/test` 1.62.1, exact) over the REAL stack — real Vite (in-process JS
+API), real `createApiServer`/handlers/shared contract, real conversation+extraction+eligibility+
+recommender+presentation — with exactly ONE faked seam: `ReplayLlmClient`
+(acceptance/harness/), answering from 8 reviewed JSON fixtures (acceptance/fixtures/, ajv
+envelope schema + the REAL shared Requirements validator, load-time and gate-time). No provider
+SDK constructed anywhere (test-enforced); harness REFUSES to start if any of the nine
+provider-credential vars is present (proven: exit 1, names-only message); dedicated
+localhost-only ports (replay 5276/5277, no-key 5286/5287 — never 5176/5177), strictPort,
+nothing ever killed; every non-localhost request aborted + failed by the per-test guard; console
+errors/pageerrors/transport failures fail tests (scripted /api 4xx/5xx refusals excepted);
+single worker, no retries, no sleeps, screenshot+trace on failure only, video off. **8 scenarios
+(A–H) PASS in ≈7s**: A no-key (identified, Send/Review disabled, draft unsent, zero /api/turn,
+no demo fallback); B pending (immediate bubble, thinking status, elapsed s without ETA/%,
+transcript frozen, dup-submit blocked, exactly-once replacement, timer element gone); C valid
+power (full chain line, Ready, 2478+TSR placed, BT1.+/VR1.VIN/VR1.VOUT/VCC/GND nets,
+current/thermal/battery ceiling); D direct power (proven 6.2V>3.6V blocker, Confirm disabled,
+POST 409, no result routed, no regulator invented); E simple tone ("TI TPA711" alias → Ready,
+0 unresolved/omitted, no buzzer, full RI/RF/CI/CB/CS+bulk network, SE/BTL+SHUTDOWN straps,
+audio boundary+ceiling); F direct speaker (binding refusal, direct-drive violation, 409,
+nothing invented); G MP3 (power + capability + forbidden-support blockers INDEPENDENTLY
+visible, nothing invented, no playback claim); H failed turn (safe error text, transcript
+frozen, Retry commits exactly once). Scripts: `acceptance:install` / `acceptance:keyless`
+(preflight fails with the exact install instruction when the browser is missing).
+`ci:canonical` UNCHANGED; ci.yml gains post-gate steps (pinned Chromium install →
+acceptance:keyless → failure-only test-results/ artifact, 5-day retention) — **#89 stands:
+Actions cannot execute; NO claim the hosted check passed**; the temporary local merge
+requirement (canonical + acceptance receipts + explicit operator approval) is recorded.
+Devcontainer Dockerfile now installs the Chromium system libraries (this session validated via
+user-space extracted libs pending a rebuild). Skills: NEW `operator-acceptance` (automation
+first, failed scenario never screenshot-bypassed, manual review retained for unrepresented/
+major-UX/model-prompt/safety/release changes, paid tier separate) + `local-web-review` step 0.
+Gate: keyless ci:canonical **PASS 14.6s** — test **983 | 28 skipped (95 files)** · eval 9/9
+1.000 · smoke 7/7 · properties 4/4 seed 20260705 · locked surfaces clean (`evals/`, CLAUDE.md
+untouched). **Paid/adversary WAIVED by scope: test infrastructure only — zero product-code
+changes (nothing under src/ modified). NOT merged.**
+
 **AUDIO-OUTPUT HARDWARE (branch `feat/audio-output-hardware`, off main `78286cc`; #68/#85 slice 2).
 PR #91 OPEN, closes nothing. NOT merged — awaiting operator validation.** The FIRST catalog-backed
 controller→amplifier→speaker path for a **simple alarm tone**: ESP32-WROOM-32 tone signal (modeled
