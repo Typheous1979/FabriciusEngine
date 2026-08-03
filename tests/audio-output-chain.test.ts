@@ -15,7 +15,7 @@
 // Fixtures only; network-free; three-valued fail-closed like the power chain (ADR-0013).
 
 import { describe, it, expect } from 'vitest';
-import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
+import { TrivialRecommender, resolveAudioSupport } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import type { ComponentSearchProvider } from '../src/modules/search/component-search-provider';
 import { normalizeAttributeValue } from '../src/modules/search/normalize';
@@ -58,10 +58,12 @@ const testPart = (
   attributes: attrs,
 });
 
-/** Override one or both audio categories on top of the real fixture catalog. */
+/** Override audio/support categories on top of the real fixture catalog. */
 const withAudioCatalog = (overrides: {
   speaker?: Part[];
   amplifier?: Part[];
+  capacitor?: Part[];
+  resistor?: Part[];
 }): ComponentSearchProvider => ({
   search: (q) => fixtures.search(q),
   getByMpn: async (m) => {
@@ -74,12 +76,33 @@ const withAudioCatalog = (overrides: {
   searchByCategory: async (cat) => {
     if (cat === 'speaker' && overrides.speaker !== undefined) return overrides.speaker;
     if (cat === 'audio-amplifier' && overrides.amplifier !== undefined) return overrides.amplifier;
+    if (cat === 'capacitor' && overrides.capacitor !== undefined) return overrides.capacitor;
+    if (cat === 'resistor' && overrides.resistor !== undefined) return overrides.resistor;
     return fixtures.searchByCategory(cat);
   },
 });
 
-/** The full, valid amplifier attribute set (mirrors the TPA711 modeling convention). */
-const fullAmpAttrs = () => [
+/** The application support-network attribute set (the consultant correction: the selected BTL
+ *  topology's REQUIRED network, mirroring the TPA711 modeling convention). */
+const supportNetworkAttrs = () => [
+  attr('audio_input_resistor', '10 kOhms'),
+  attr('audio_feedback_resistor', '47 kOhms'),
+  attr('audio_input_coupling_cap', '0.47 µF'),
+  attr('audio_bypass_path', 'BYPASS'),
+  attr('audio_bypass_cap', '2.2 µF'),
+  attr('audio_supply_decoupling_cap', '0.1 µF'),
+  attr('audio_bulk_decoupling_cap', '10 µF'),
+  attr('audio_mode_path', 'SE/BTL'),
+  attr('audio_mode_state', 'GND'),
+  attr('audio_mode_state_meaning', 'BTL mode'),
+  attr('audio_shutdown_path', 'SHUTDOWN'),
+  attr('audio_shutdown_state', 'GND'),
+  attr('audio_shutdown_state_meaning', 'amplifier enabled'),
+  attr('audio_support_evidence', 'synthetic application-circuit citation'),
+];
+
+/** The ELECTRICAL amplifier path only — a bare IC with no modeled application network. */
+const supportlessAmpAttrs = () => [
   attr('audio_supply_min', '2.5 V'),
   attr('audio_supply_max', '5.5 V'),
   attr('audio_load_min', '8 Ohms'),
@@ -94,6 +117,9 @@ const fullAmpAttrs = () => [
   attr('audio_output_power_load', '8 Ohms'),
   attr('audio_path_evidence', 'synthetic datasheet citation'),
 ];
+
+/** The full, valid amplifier attribute set (mirrors the TPA711 modeling convention). */
+const fullAmpAttrs = () => [...supportlessAmpAttrs(), ...supportNetworkAttrs()];
 
 /** The full, valid speaker attribute set (mirrors the CDS-25148-L100 modeling convention). */
 const fullSpeakerAttrs = () => [
@@ -181,39 +207,82 @@ describe('exact catalog identity — the researched amplifier and speaker resolv
 // ---- 2. the satisfied simple-tone path -------------------------------------------------------------
 
 describe('the satisfied tone path: exact BOM, safe wiring, no direct MCU→speaker tie', () => {
-  it('places exactly the researched pair and wires signal → amp IN, amp outputs → speaker terminals', async () => {
+  it('places the researched pair PLUS the full datasheet application network and wires the BTL topology', async () => {
     const result = await recommender.recommend(TONE_REQ, fixtures);
 
     expect(result.audioChain?.status).toBe('satisfied');
     expect(result.bom.lines.some((l) => l.mpn === 'TPA711' && l.role === 'audio amplifier')).toBe(true);
     expect(result.bom.lines.some((l) => l.mpn === 'CDS-25148-L100' && l.role === 'speaker')).toBe(true);
+    // every REQUIRED application support part is in the BOM with an exact identity and role
+    // (consultant correction: no generic unnamed capacitor or resistor may satisfy the circuit)
+    const roleOf = (mpn: string) => result.bom.lines.find((l) => l.mpn === mpn)?.role ?? '';
+    expect(roleOf('CF14JT10K0')).toMatch(/input resistor.*RI.*10 kΩ/);
+    expect(roleOf('CF14JT47K0')).toMatch(/feedback resistor.*RF.*47 kΩ/);
+    expect(roleOf('FG28X7R1H474KRT00')).toMatch(/input coupling capacitor.*CI.*0\.47 µF/);
+    expect(roleOf('T350C225K035AT')).toMatch(/bypass capacitor.*CB.*2\.2 µF/);
+    expect(roleOf('C315C104M5U5TA')).toMatch(/supply decoupling capacitor.*CS.*0\.1 µF/);
+    expect(roleOf('UPW1H100MDD')).toMatch(/bulk.*capacitor.*10 µF.*recommended/);
 
     const amp = result.netlist.components.find((c) => c.kind === 'audio-amplifier')!;
     const spk = result.netlist.components.find((c) => c.kind === 'speaker')!;
     const mcu = result.netlist.components.find((c) => c.kind === 'mcu')!;
+    const byMpn = (mpn: string) => result.netlist.components.find((c) => c.mpn === mpn)!;
+    const [ci, ri, rf, cb, cs, cbulk] = [
+      byMpn('FG28X7R1H474KRT00'),
+      byMpn('CF14JT10K0'),
+      byMpn('CF14JT47K0'),
+      byMpn('T350C225K035AT'),
+      byMpn('C315C104M5U5TA'),
+      byMpn('UPW1H100MDD'),
+    ];
 
-    // controller signal → amplifier input (one GPIO net, MCU to amp IN)
-    const inNet = result.netlist.nets.find((n) => n.name === `${amp.ref}_IN`)!;
-    expect(inNet.connections).toContainEqual({ component: amp.ref, pin: 'IN' });
-    expect(inNet.connections.some((c) => c.component === mcu.ref)).toBe(true);
-
-    // amplifier outputs → speaker terminals
-    expect(result.netlist.nets.find((n) => n.name === `${spk.ref}_POS`)?.connections).toEqual([
-      { component: amp.ref, pin: 'VO+' },
-      { component: spk.ref, pin: '+' },
+    // controller tone → CI → RI → amp IN (never GPIO straight into IN)
+    const toneNet = result.netlist.nets.find((n) => n.name === `${amp.ref}_TONE`)!;
+    expect(toneNet.connections.some((c) => c.component === mcu.ref)).toBe(true);
+    expect(toneNet.connections).toContainEqual({ component: ci.ref, pin: '1' });
+    expect(result.netlist.nets.find((n) => n.name === `${amp.ref}_CI_RI`)?.connections).toEqual([
+      { component: ci.ref, pin: '2' },
+      { component: ri.ref, pin: '1' },
     ]);
+    const inNet = result.netlist.nets.find((n) => n.name === `${amp.ref}_IN`)!;
+    expect(inNet.connections).toContainEqual({ component: ri.ref, pin: '2' });
+    expect(inNet.connections).toContainEqual({ component: amp.ref, pin: 'IN' });
+    expect(inNet.connections).toContainEqual({ component: rf.ref, pin: '1' }); // RF feedback from IN…
+    for (const net of result.netlist.nets) {
+      const hasMcu = net.connections.some((c) => c.component === mcu.ref);
+      const hasIn = net.connections.some((c) => c.component === amp.ref && c.pin === 'IN');
+      expect(hasMcu && hasIn).toBe(false); // the direct GPIO→IN wire is impossible
+    }
+
+    // amplifier outputs → speaker terminals; RF closes on VO+ (the datasheet feedback topology)
+    const pos = result.netlist.nets.find((n) => n.name === `${spk.ref}_POS`)!;
+    expect(pos.connections).toContainEqual({ component: amp.ref, pin: 'VO+' });
+    expect(pos.connections).toContainEqual({ component: rf.ref, pin: '2' }); // …to VO+
+    expect(pos.connections).toContainEqual({ component: spk.ref, pin: '+' });
     expect(result.netlist.nets.find((n) => n.name === `${spk.ref}_NEG`)?.connections).toEqual([
       { component: amp.ref, pin: 'VO-' },
       { component: spk.ref, pin: '-' },
     ]);
 
-    // amplifier power and ground ride the verified rail
+    // midrail bypass: CB from BYPASS to ground
+    const bypassNet = result.netlist.nets.find((n) => n.name === `${amp.ref}_BYPASS`)!;
+    expect(bypassNet.connections).toContainEqual({ component: amp.ref, pin: 'BYPASS' });
+    expect(bypassNet.connections).toContainEqual({ component: cb.ref, pin: '1' });
+
+    // amplifier power/ground + decoupling on the rails; deterministic control states on GND
     const vcc = result.netlist.nets.find((n) => n.name === 'VCC')!;
     const gnd = result.netlist.nets.find((n) => n.name === 'GND')!;
     expect(vcc.connections).toContainEqual({ component: amp.ref, pin: 'VDD' });
+    expect(vcc.connections).toContainEqual({ component: cs.ref, pin: '1' });
+    expect(vcc.connections).toContainEqual({ component: cbulk.ref, pin: '1' });
     expect(gnd.connections).toContainEqual({ component: amp.ref, pin: 'GND' });
+    expect(gnd.connections).toContainEqual({ component: cb.ref, pin: '2' });
+    expect(gnd.connections).toContainEqual({ component: cs.ref, pin: '2' });
+    expect(gnd.connections).toContainEqual({ component: cbulk.ref, pin: '2' });
+    expect(gnd.connections).toContainEqual({ component: amp.ref, pin: 'SHUTDOWN' }); // low = enabled
+    expect(gnd.connections).toContainEqual({ component: amp.ref, pin: 'SE/BTL' }); // low = BTL mode
 
-    // the speaker touches ONLY the amplifier — never an MCU pin, never a rail
+    // the speaker touches ONLY the amplifier side — never an MCU pin, never a rail
     for (const net of netsOf(result.netlist, spk.ref)) {
       expect(net.connections.some((c) => c.component === mcu.ref)).toBe(false);
       expect(['VCC', 'GND']).not.toContain(net.name);
@@ -418,6 +487,66 @@ describe('no direct MCU→speaker connection, ever', () => {
   });
 });
 
+// ---- 5b. the required application support network (consultant correction) --------------------------
+
+describe('the datasheet application network is REQUIRED — a bare IC plus speaker cannot become Ready', () => {
+  it('an amplifier without a modeled application support network stays unknown; nothing places', async () => {
+    const bareIc = testPart('AMP-BARE-IC', 'Audio Amplifiers', [
+      // the electrical path IS fully modeled — but no application support network is
+      ...supportlessAmpAttrs(),
+    ]);
+    const result = await recommender.recommend(TONE_REQ, withAudioCatalog({ amplifier: [bareIc] }));
+    expect(result.audioChain?.status).toBe('unknown');
+    expect(result.audioChain?.unresolved.join(' ')).toMatch(/application support network/i);
+    expect(result.bom.lines.some((l) => l.mpn === 'AMP-BARE-IC' || l.mpn === 'CDS-25148-L100')).toBe(false);
+    expect(designPresentationModel(result).status.overall).not.toBe('ready-for-review');
+  });
+
+  it('missing input coupling/gain components block: no capacitors in the catalog stays unknown', async () => {
+    const result = await recommender.recommend(TONE_REQ, withAudioCatalog({ capacitor: [] }));
+    expect(result.audioChain?.status).toBe('unknown');
+    expect(result.audioChain?.unresolved.join(' ')).toMatch(/input coupling capacitor/i);
+    expect(result.bom.lines.some((l) => l.mpn === 'TPA711')).toBe(false);
+    expect(designPresentationModel(result).status.overall).not.toBe('ready-for-review');
+  });
+
+  it('missing midrail bypass blocks: a catalog without the 2.2 µF capacitor stays unknown', async () => {
+    const ci = (await fixtures.getByMpn('FG28X7R1H474KRT00'))!;
+    const cs = (await fixtures.getByMpn('C315C104M5U5TA'))!;
+    const result = await recommender.recommend(TONE_REQ, withAudioCatalog({ capacitor: [ci, cs] }));
+    expect(result.audioChain?.status).toBe('unknown');
+    expect(result.audioChain?.unresolved.join(' ')).toMatch(/bypass capacitor/i);
+    expect(result.bom.lines.some((l) => l.mpn === 'TPA711')).toBe(false);
+  });
+
+  it('missing required supply decoupling blocks: a catalog without the 0.1 µF capacitor stays unknown', async () => {
+    const ci = (await fixtures.getByMpn('FG28X7R1H474KRT00'))!;
+    const cb = (await fixtures.getByMpn('T350C225K035AT'))!;
+    const result = await recommender.recommend(TONE_REQ, withAudioCatalog({ capacitor: [ci, cb] }));
+    expect(result.audioChain?.status).toBe('unknown');
+    expect(result.audioChain?.unresolved.join(' ')).toMatch(/supply decoupling capacitor/i);
+  });
+
+  it('missing gain resistors block: a catalog with only the 220 Ω resistor stays unknown', async () => {
+    const r220 = (await fixtures.getByMpn('CF14JT220R'))!;
+    const result = await recommender.recommend(TONE_REQ, withAudioCatalog({ resistor: [r220] }));
+    expect(result.audioChain?.status).toBe('unknown');
+    expect(result.audioChain?.unresolved.join(' ')).toMatch(/input resistor/i);
+    expect(result.bom.lines.some((l) => l.mpn === 'TPA711')).toBe(false);
+  });
+
+  it('the RECOMMENDED bulk capacitor is placed when available but its absence does not block', async () => {
+    const ci = (await fixtures.getByMpn('FG28X7R1H474KRT00'))!;
+    const cb = (await fixtures.getByMpn('T350C225K035AT'))!;
+    const cs = (await fixtures.getByMpn('C315C104M5U5TA'))!;
+    // catalog carries the three REQUIRED capacitors but not the recommended 10 µF bulk
+    const result = await recommender.recommend(TONE_REQ, withAudioCatalog({ capacitor: [ci, cb, cs] }));
+    expect(result.audioChain?.status).toBe('satisfied');
+    expect(result.bom.lines.some((l) => l.mpn === 'UPW1H100MDD')).toBe(false);
+    // with the full catalog it IS placed (locked in the satisfied-path test above)
+  });
+});
+
 // ---- 6. the capability boundary and the not-checked ceiling ----------------------------------------
 
 describe('capability boundary: tones only — music is never claimed, loudness is never verified', () => {
@@ -528,16 +657,24 @@ describe('assessAudioChain — pure three-valued contract', () => {
   it('satisfied requires every element; each absence degrades to unknown, never a guess', async () => {
     const req = TONE_REQ;
     const [esp, amp, spk] = [await espFixture(), await ampFixture(), await spkFixture()];
-    const full = assessAudioChain(req, { mcuPart: esp, amplifier: amp, speaker: spk, railProven: true });
+    const support = await resolveAudioSupport(amp, fixtures);
+    const full = assessAudioChain(req, {
+      mcuPart: esp,
+      amplifier: amp,
+      speaker: spk,
+      railProven: true,
+      support,
+    });
     expect(full.status).toBe('satisfied');
     expect(full.resolved).toBeDefined();
     expect(full.unresolved).toEqual([]);
 
     for (const partial of [
-      { amplifier: amp, speaker: spk, railProven: true }, // no controller
+      { amplifier: amp, speaker: spk, railProven: true, support }, // no controller
       { mcuPart: esp, speaker: spk, railProven: true }, // no amplifier
-      { mcuPart: esp, amplifier: amp, railProven: true }, // no speaker
-      { mcuPart: esp, amplifier: amp, speaker: spk, railProven: false }, // unproven rail
+      { mcuPart: esp, amplifier: amp, railProven: true, support }, // no speaker
+      { mcuPart: esp, amplifier: amp, speaker: spk, railProven: false, support }, // unproven rail
+      { mcuPart: esp, amplifier: amp, speaker: spk, railProven: true }, // no resolved support network
     ]) {
       const a = assessAudioChain(req, partial);
       expect(a.status).toBe('unknown');
@@ -548,11 +685,13 @@ describe('assessAudioChain — pure three-valued contract', () => {
 
   it('a rail of 0 (unspecified) is unknown, never satisfied', async () => {
     const req = applyRequirementsDefaults({ ...TONE_REQ, supply: { railVolts: 0, source: 'unspecified' } });
+    const amp = await ampFixture();
     const a = assessAudioChain(req, {
       mcuPart: await espFixture(),
-      amplifier: await ampFixture(),
+      amplifier: amp,
       speaker: await spkFixture(),
       railProven: true,
+      support: await resolveAudioSupport(amp, fixtures),
     });
     expect(a.status).toBe('unknown');
   });

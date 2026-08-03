@@ -352,6 +352,10 @@ export interface PresentedAudio {
     speakerImpedance: string;
     supplyRelationship: string;
     outputPowerRelationship: string;
+    /** The placed application support network, one exact identity + datasheet role/value each. */
+    supportComponents: string[];
+    /** The deterministic control-pin straps, each with its documented meaning. */
+    controlStates: string[];
   };
   /** Tone-only boundary: music/voice/recorded audio is never claimed. */
   capabilityNote: string;
@@ -502,10 +506,16 @@ export function designPresentationModel(result: RecommendationResult): DesignPre
             resolved: {
               amplifier: `${r.amplifier.manufacturer} ${r.amplifier.mpn} — audio amplifier`,
               speaker: `${r.speaker.manufacturer} ${r.speaker.mpn} — speaker, ${r.speaker.impedanceOhms} Ω`,
-              signalPath: `controller tone signal (${r.controllerSignal.path}) → ${r.amplifier.mpn} ${r.amplifier.inputPath}; ${r.amplifier.outputPosPath}/${r.amplifier.outputNegPath} → speaker ${r.speaker.terminalPosPath}/${r.speaker.terminalNegPath}`,
+              signalPath: `controller tone signal (${r.controllerSignal.path}) → input coupling capacitor → input resistor → ${r.amplifier.mpn} ${r.amplifier.inputPath} (feedback resistor to ${r.amplifier.outputPosPath}); ${r.amplifier.outputPosPath}/${r.amplifier.outputNegPath} → speaker ${r.speaker.terminalPosPath}/${r.speaker.terminalNegPath}`,
               speakerImpedance: `${r.speaker.impedanceOhms} Ω speaker load — within ${r.amplifier.mpn}'s documented ${r.amplifier.loadMinOhms}–${r.amplifier.loadMaxOhms} Ω range`,
               supplyRelationship: `${r.railVolts} V rail — inside ${r.amplifier.mpn}'s documented ${r.amplifier.supplyMinVolts}–${r.amplifier.supplyMaxVolts} V supply range`,
               outputPowerRelationship: `documented ${r.outputPower.watts} W at ${r.outputPower.atSupplyVolts} V into ${r.outputPower.atLoadOhms} Ω — at or below the speaker's ${r.speaker.ratedPowerWatts} W rated input power`,
+              supportComponents: r.support.map(
+                (s) => `${s.manufacturer} ${s.mpn} — ${s.label}`,
+              ),
+              controlStates: r.controlStates.map(
+                (c) => `${c.path} tied to ${c.state} — ${c.meaning}`,
+              ),
             },
           }
         : {}),

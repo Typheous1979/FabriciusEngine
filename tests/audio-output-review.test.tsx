@@ -113,15 +113,29 @@ async function driveToResult(extracted: unknown) {
 }
 
 describe('VALID — the clock alarm tone walks through to a Ready design', () => {
-  it('Design Result is Ready with the exact amplifier + speaker and the full power chain', async () => {
+  it('Design Result is Ready with the exact pair, the full power chain, AND the application network', async () => {
     const main = await driveToResult(CLOCK_TONE);
     const text = main.textContent ?? '';
     expect(text).toContain('Ready for review');
-    for (const mpn of ['TPA711', 'CDS-25148-L100', '2478', 'TSR 1-2433']) {
+    for (const mpn of [
+      'TPA711',
+      'CDS-25148-L100',
+      '2478',
+      'TSR 1-2433',
+      // the datasheet-required application network, each an exact catalog part (consultant correction)
+      'CF14JT10K0',
+      'CF14JT47K0',
+      'FG28X7R1H474KRT00',
+      'T350C225K035AT',
+      'C315C104M5U5TA',
+    ]) {
       expect(text).toContain(mpn);
     }
     expect(text).toMatch(/audio amplifier/i);
     expect(text).toMatch(/speaker/i);
+    // deterministic control states are on screen
+    expect(text).toMatch(/BTL mode/);
+    expect(text).toMatch(/amplifier enabled/i);
   });
 
   it('shows the signal path, impedance, supply relationship, tone-only boundary, and audio ceiling', async () => {

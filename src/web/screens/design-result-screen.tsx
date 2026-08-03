@@ -135,6 +135,16 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
               <dd>{model.audio.resolved.supplyRelationship}</dd>
               <dt>Output power</dt>
               <dd>{model.audio.resolved.outputPowerRelationship}</dd>
+              <dt>Application network</dt>
+              <dd>
+                <ul className="fx-plain-list" aria-label="audio application network">
+                  {model.audio.resolved.supportComponents.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+              </dd>
+              <dt>Control pins</dt>
+              <dd>{model.audio.resolved.controlStates.join(' · ')}</dd>
             </dl>
           ) : (
             <ul className="fx-plain-list" aria-label="audio path unresolved">

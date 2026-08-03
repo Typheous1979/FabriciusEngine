@@ -106,6 +106,12 @@ export function renderArtifactText(result: RecommendationResult): string {
       lines.push(`${INDENT}${m.audio.resolved.speakerImpedance}`);
       lines.push(`${INDENT}${m.audio.resolved.supplyRelationship}`);
       lines.push(`${INDENT}${m.audio.resolved.outputPowerRelationship}`);
+      for (const s of m.audio.resolved.supportComponents) {
+        lines.push(`${INDENT}${s}`);
+      }
+      for (const c of m.audio.resolved.controlStates) {
+        lines.push(`${INDENT}${c}`);
+      }
     } else {
       for (const line of m.audio.unresolved) {
         lines.push(`${INDENT}- ${line}`);

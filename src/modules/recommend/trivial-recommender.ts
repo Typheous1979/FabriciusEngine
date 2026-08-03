@@ -36,8 +36,12 @@ import {
   assessAudioChain,
   audioChainEngaged,
   ampAudioPath,
+  ampSupportNetwork,
   speakerAudioData,
+  quantityAttr,
+  sameQuantity,
   type AudioChainAssessment,
+  type SupportKey,
 } from '../../checks/audio-chain';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 import { isExactPartMatch } from '../../shared/models/exact-part-identity';
@@ -124,6 +128,9 @@ interface Selection {
   /** The audio-chain verdict computed at selection time — serialize() and coverage reuse it so
    *  placement, omission, and the disclosure can never diverge from the assessment. */
   audioChain: AudioChainAssessment;
+  /** The amplifier's placed application support components (consultant correction), keyed by their
+   *  datasheet role — serialize() wires each into its exact topology position. */
+  audioSupport: { key: SupportKey; sel: Selected }[];
   /** The resolved-but-not-necessarily-placed audio candidates, for the honest coverage reasons. */
   audioParts: { amplifier: Part | null; speaker: Part | null };
 }
@@ -202,6 +209,36 @@ export async function resolveConverterClaims(
     }
   }
   return converters;
+}
+
+/**
+ * Resolve the amplifier's REQUIRED (and recommended) application support components to exact
+ * catalog parts (consultant correction, PR #91): each entry of the amplifier's modeled support
+ * network (checks/audio-chain.ts ampSupportNetwork) resolves through its controlled category by an
+ * exact unit-aware value match — never a nearest value, never a generic stand-in. EXPORTED as the
+ * single source shared with any preflight consumer and the tests. An amplifier without a modeled
+ * network resolves nothing (the assessor keeps it unknown).
+ */
+export async function resolveAudioSupport(
+  amp: Part,
+  provider: ComponentSearchProvider,
+): Promise<Map<SupportKey, Part>> {
+  const resolved = new Map<SupportKey, Part>();
+  const network = ampSupportNetwork(amp);
+  if (network === undefined) {
+    return resolved;
+  }
+  for (const requirement of network.requirements) {
+    const candidates = await provider.searchByCategory(requirement.category);
+    const match = candidates.find((p) => {
+      const q = quantityAttr(p, requirement.attrKey);
+      return q !== undefined && sameQuantity(q, requirement.quantity);
+    });
+    if (match !== undefined) {
+      resolved.set(requirement.key, match);
+    }
+  }
+  return resolved;
 }
 
 /**
@@ -363,20 +400,30 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
   const audioParts: Selection['audioParts'] = { amplifier: null, speaker: null };
   let audioChain: AudioChainAssessment = { engaged: false, status: 'satisfied', unresolved: [] };
   const audioHardware: Selected[] = [];
+  const audioSupport: Selection['audioSupport'] = [];
   if (audioChainEngaged(req)) {
     audioParts.amplifier = await firstInCategory(provider, ['audio-amplifier']);
     audioParts.speaker = await firstInCategory(provider, ['speaker']);
+    // The application support network resolves alongside the pair (consultant correction): each
+    // datasheet-required component to an exact catalog part by unit-aware value match.
+    const support =
+      audioParts.amplifier !== null
+        ? await resolveAudioSupport(audioParts.amplifier, provider)
+        : new Map<SupportKey, Part>();
     audioChain = assessAudioChain(req, {
       mcuPart: mcuPart ?? undefined,
       amplifier: audioParts.amplifier ?? undefined,
       speaker: audioParts.speaker ?? undefined,
       railProven: !powerChain.engaged || powerChain.status === 'satisfied',
+      support,
     });
     if (audioChain.status === 'satisfied' && audioParts.amplifier && audioParts.speaker) {
       const ap = ampAudioPath(audioParts.amplifier);
       const sd = speakerAudioData(audioParts.speaker);
-      if (ap && sd) {
-        // Pins come from the MODELED paths (catalog data), never a hardcoded pin table.
+      const network = ampSupportNetwork(audioParts.amplifier);
+      if (ap && sd && network) {
+        // Pins come from the MODELED paths (catalog data), never a hardcoded pin table. The
+        // control pins (SE/BTL, SHUTDOWN) and BYPASS are part of the modeled network.
         audioHardware.push({
           ref: ref('U'),
           kind: 'audio-amplifier',
@@ -388,6 +435,9 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
             { id: ap.inputPath, name: ap.inputPath, role: 'signal' },
             { id: ap.outputPosPath, name: ap.outputPosPath, role: 'signal' },
             { id: ap.outputNegPath, name: ap.outputNegPath, role: 'signal' },
+            { id: network.bypassPath, name: network.bypassPath, role: 'signal' },
+            { id: network.modePath, name: network.modePath, role: 'signal' },
+            { id: network.shutdownPath, name: network.shutdownPath, role: 'signal' },
           ],
         });
         audioHardware.push({
@@ -400,6 +450,23 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
             { id: sd.terminalNegPath, name: 'negative terminal', role: 'passive' },
           ],
         });
+        // Every resolved support component places with its datasheet role/value label. A resolved
+        // RECOMMENDED component (the bulk capacitor) places too; an unresolved one simply does not
+        // (only required ones gate the verdict, in the assessor).
+        for (const requirement of network.requirements) {
+          const part = support.get(requirement.key);
+          if (part === undefined) continue;
+          audioSupport.push({
+            key: requirement.key,
+            sel: {
+              ref: ref(requirement.category === 'resistor' ? 'R' : 'C'),
+              kind: requirement.category,
+              part,
+              role: requirement.label,
+              pins: RESISTOR_PINS, // two-terminal passive: pins '1'/'2', role 'passive'
+            },
+          });
+        }
       }
     }
   }
@@ -421,6 +488,7 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     audioHardware,
     audioChain,
     audioParts,
+    audioSupport,
   };
 }
 
@@ -579,6 +647,7 @@ function flatten(sel: Selection): Selected[] {
     out.push(p.main, ...p.support);
   }
   out.push(...sel.audioHardware);
+  out.push(...sel.audioSupport.map((s) => s.sel));
   for (const bus of sel.i2cBuses) {
     out.push(bus.sdaPullup, bus.sclPullup);
   }
@@ -695,32 +764,63 @@ function serialize(
     template.wire(mainComp, supportComps, ctx);
   }
 
-  // Audio-output wiring (#68/#85 slice 2): controller tone signal → amplifier input; amplifier
-  // outputs → speaker terminals; amplifier power/ground on the rails. Present ONLY when the audio
-  // chain proved satisfied (placement in select()) — the speaker touches ONLY the amplifier, never
-  // an MCU pin and never a rail (the operator safety rule, structural here by construction).
+  // Audio-output wiring (#68/#85 slice 2 + the consultant correction): the full datasheet BTL
+  // application topology — controller tone → CI → RI → amplifier input (with RF feedback closing
+  // on VO+), amplifier outputs → speaker terminals, CB on BYPASS, CS (+ the recommended bulk) on
+  // the rails, and the deterministic SE/BTL + SHUTDOWN straps to ground. Present ONLY when the
+  // audio chain proved satisfied (placement in select()) — the speaker touches ONLY the amplifier
+  // side, never an MCU pin and never a rail, and the controller NEVER wires straight into the
+  // amplifier input (the input-conditioning network is between them by construction).
   const ampSel = sel.audioHardware.find((a) => a.kind === 'audio-amplifier');
   const spkSel = sel.audioHardware.find((a) => a.kind === 'speaker');
   if (ampSel && spkSel) {
     const ap = ampAudioPath(ampSel.part);
     const sd = speakerAudioData(spkSel.part);
-    if (ap && sd) {
+    const network = ampSupportNetwork(ampSel.part);
+    const supportRef = (key: SupportKey): string | undefined =>
+      sel.audioSupport.find((s) => s.key === key)?.sel.ref;
+    const ci = supportRef('input-coupling-capacitor');
+    const ri = supportRef('input-resistor');
+    const rf = supportRef('feedback-resistor');
+    const cb = supportRef('bypass-capacitor');
+    const cs = supportRef('supply-decoupling-capacitor');
+    const cbulk = supportRef('bulk-decoupling-capacitor');
+    // Placement guaranteed the required network resolved (satisfied chain) — the guard is defensive.
+    if (ap && sd && network && ci && ri && rf && cb && cs) {
       vcc.push({ component: ampSel.ref, pin: ap.powerPath });
       gnd.push({ component: ampSel.ref, pin: ap.groundPath });
+      // controller tone → CI → RI → IN; RF closes the feedback from IN to VO+ (datasheet Figure 51
+      // topology; gain and effective input impedance set by the modeled RI/RF values).
       const gpio = allocGpio();
       if (gpio && sel.mcu) {
         nets.push({
-          name: `${ampSel.ref}_${ap.inputPath}`,
+          name: `${ampSel.ref}_TONE`,
           connections: [
             { component: sel.mcu.ref, pin: gpio },
-            { component: ampSel.ref, pin: ap.inputPath },
+            { component: ci, pin: '1' },
           ],
         });
       }
       nets.push({
+        name: `${ampSel.ref}_CI_RI`,
+        connections: [
+          { component: ci, pin: '2' },
+          { component: ri, pin: '1' },
+        ],
+      });
+      nets.push({
+        name: `${ampSel.ref}_${ap.inputPath}`,
+        connections: [
+          { component: ri, pin: '2' },
+          { component: ampSel.ref, pin: ap.inputPath },
+          { component: rf, pin: '1' },
+        ],
+      });
+      nets.push({
         name: `${spkSel.ref}_POS`,
         connections: [
           { component: ampSel.ref, pin: ap.outputPosPath },
+          { component: rf, pin: '2' },
           { component: spkSel.ref, pin: sd.terminalPosPath },
         ],
       });
@@ -731,6 +831,26 @@ function serialize(
           { component: spkSel.ref, pin: sd.terminalNegPath },
         ],
       });
+      // midrail bypass: CB from the BYPASS pin to ground.
+      nets.push({
+        name: `${ampSel.ref}_${network.bypassPath}`,
+        connections: [
+          { component: ampSel.ref, pin: network.bypassPath },
+          { component: cb, pin: '1' },
+        ],
+      });
+      gnd.push({ component: cb, pin: '2' });
+      // supply decoupling: CS (and the recommended bulk capacitor when placed) across VDD/GND.
+      vcc.push({ component: cs, pin: '1' });
+      gnd.push({ component: cs, pin: '2' });
+      if (cbulk) {
+        vcc.push({ component: cbulk, pin: '1' });
+        gnd.push({ component: cbulk, pin: '2' });
+      }
+      // deterministic control states: both straps to ground (modeled states, e.g. low = BTL mode,
+      // low = amplifier enabled) — never left floating, never an undocumented level.
+      gnd.push({ component: ampSel.ref, pin: network.modePath });
+      gnd.push({ component: ampSel.ref, pin: network.shutdownPath });
     }
   }
 

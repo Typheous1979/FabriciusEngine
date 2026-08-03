@@ -447,6 +447,45 @@ export const FIXTURE_PARTS: RawPart[] = [
         label: 'Audio Path Evidence',
         rawValue: 'TI TPA711 datasheet (SLOS230D, Nov 1998 rev Oct 2002): supply 2.5-5.5 V, fully specified for 3.3-V and 5-V operation; output power 250 mW at VDD = 3.3 V, BTL, RL = 8 Ohm; BTL load documented 8-64 Ohm (Figure 10); terminals IN pin 4, VO+ pin 5, VO- pin 8, VDD pin 6, GND pin 7',
       },
+      // The REQUIRED application support network for the selected topology (consultant correction):
+      // BTL speaker drive, 3.3 V supply, controller-generated tone. Values chosen with the
+      // datasheet's own component-selection rules (SLOS230D, "component selection"):
+      //   RI 10 kΩ + RF 47 kΩ  — BTL gain = -2(RF/RI) = -9.4 V/V (eq. 5); effective input
+      //     impedance RF·RI/(RF+RI) = 8.25 kΩ, inside the REQUIRED 5-20 kΩ start-up range (eq. 6).
+      //     RF ≤ 50 kΩ, so the CF compensation capacitor is NOT required (it applies only when
+      //     RF exceeds 50 kΩ). Figure 51's worked example uses 10 kΩ/50 kΩ; 50 kΩ is not a real
+      //     E-series value, so RF is the adjacent E24 47 kΩ under the same documented rules.
+      //   CI 0.47 µF — REQUIRED input coupling ("an input capacitor is required to allow the
+      //     amplifier to bias the input signal"); with RI 10 kΩ the high-pass corner is ~34 Hz.
+      //   CB 2.2 µF  — REQUIRED midrail bypass (terminal functions: BYPASS "should be connected to
+      //     a 0.1-µF to 2.2-µF capacitor when used as an audio amplifier"); the eq. 10 start-up
+      //     relationship holds: 10/(CB·250k) = 18.2 ≤ 1/((RF+RI)·CI) = 37.3.
+      //   CS 0.1 µF  — REQUIRED supply decoupling ("requires adequate power supply decoupling";
+      //     low-ESR ceramic 0.1 µF close to VDD "works best").
+      //   10 µF bulk — RECOMMENDED ONLY ("a larger aluminum electrolytic capacitor of 10 µF or
+      //     greater ... is recommended"): placed when available, never a blocker.
+      //   SE/BTL low = BTL mode; SHUTDOWN low = enabled (terminal functions; logic-level control
+      //     is documented — the HP-jack divider network is an SE-mode feature this design omits).
+      //   NOT used: CF 5 pF (only for RF > 50 kΩ) and CC 330 µF output coupling (SE mode only —
+      //     "the BTL configuration ... eliminates the need for the blocking capacitors").
+      { key: 'audio_input_resistor', label: 'Input Resistor RI (gain network)', rawValue: '10 kOhms' },
+      { key: 'audio_feedback_resistor', label: 'Feedback Resistor RF (gain network)', rawValue: '47 kOhms' },
+      { key: 'audio_input_coupling_cap', label: 'Input Coupling Capacitor CI', rawValue: '0.47 µF' },
+      { key: 'audio_bypass_path', label: 'Midrail Bypass Pin (BYPASS, pin 2)', rawValue: 'BYPASS' },
+      { key: 'audio_bypass_cap', label: 'Midrail Bypass Capacitor CB', rawValue: '2.2 µF' },
+      { key: 'audio_supply_decoupling_cap', label: 'Supply Decoupling Capacitor CS', rawValue: '0.1 µF' },
+      { key: 'audio_bulk_decoupling_cap', label: 'Bulk Supply Capacitor (recommended)', rawValue: '10 µF' },
+      { key: 'audio_mode_path', label: 'Mode Pin (SE/BTL, pin 3)', rawValue: 'SE/BTL' },
+      { key: 'audio_mode_state', label: 'Mode Pin State', rawValue: 'GND' },
+      { key: 'audio_mode_state_meaning', label: 'Mode Pin State Meaning', rawValue: 'BTL mode' },
+      { key: 'audio_shutdown_path', label: 'Shutdown Pin (SHUTDOWN, pin 1)', rawValue: 'SHUTDOWN' },
+      { key: 'audio_shutdown_state', label: 'Shutdown Pin State', rawValue: 'GND' },
+      { key: 'audio_shutdown_state_meaning', label: 'Shutdown Pin State Meaning', rawValue: 'amplifier enabled' },
+      {
+        key: 'audio_support_evidence',
+        label: 'Application Network Evidence',
+        rawValue: 'TI TPA711 datasheet (SLOS230D), application schematic Figure 51 + component selection: gain resistors RF/RI (BTL gain -2*RF/RI, effective input impedance required 5-20 kOhm; RI 10k/RF 47k -> -9.4 V/V, 8.25 kOhm; CF compensation only when RF > 50 kOhm); input capacitor CI required for input dc bias; BYPASS pin requires 0.1-2.2 uF (CB 2.2 uF, start-up eq. 10: 18.2 <= 37.3); supply decoupling required (0.1 uF low-ESR ceramic at VDD; >= 10 uF aluminum electrolytic recommended); SE/BTL held low = BTL, SHUTDOWN held low = enabled; CC output coupling is SE-mode only',
+      },
       { key: 'package', label: 'Package / Case', rawValue: 'SOIC-8 / MSOP-8 (PowerPAD)' },
     ],
     provenance: {
@@ -488,6 +527,135 @@ export const FIXTURE_PARTS: RawPart[] = [
       revision: 'rev 1.08, 2025-02-26',
       retrievedDate: '2026-08-03',
       evidenceLevel: 'datasheet-verified',
+      schemaVersion: 1,
+    },
+  },
+  // ---- TPA711 application support network (consultant correction, PR #91) --------------------------
+  // Six REAL, exactly-identified passives serving the amplifier's modeled network. Each resolves
+  // through its controlled category by an exact unit-aware value match against the amplifier's
+  // audio_* network attributes — never a generic stand-in, never a nearest value.
+  {
+    // RI — the input/gain resistor (10 kΩ per the SLOS230D component-selection rules).
+    mpn: 'CF14JT10K0',
+    manufacturer: 'Stackpole',
+    description: '10 kOhm 1/4W 5% carbon film through-hole resistor (CF14 series)',
+    category: 'Through Hole Resistors',
+    providerPartId: 'fx-r10k',
+    attributes: [
+      { key: 'resistance', label: 'Resistance', rawValue: '10 kOhms' },
+      { key: 'power', label: 'Power (Watts)', rawValue: '0.25 W' },
+      { key: 'tolerance', label: 'Tolerance', rawValue: '±5%' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Axial' },
+    ],
+    provenance: {
+      sourceDocument: 'Stackpole Electronics CF/CFM series datasheet, seielect.com/catalog/sei-cf_cfm.pdf (P/N CF14JT10K0)',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'manufacturer-documentation',
+      schemaVersion: 1,
+    },
+  },
+  {
+    // RF — the feedback resistor (47 kΩ: BTL gain -9.4 V/V, effective impedance 8.25 kΩ inside the
+    // required 5-20 kΩ window; RF ≤ 50 kΩ so no CF compensation capacitor — see the TPA711 entry).
+    mpn: 'CF14JT47K0',
+    manufacturer: 'Stackpole',
+    description: '47 kOhm 1/4W 5% carbon film through-hole resistor (CF14 series)',
+    category: 'Through Hole Resistors',
+    providerPartId: 'fx-r47k',
+    attributes: [
+      { key: 'resistance', label: 'Resistance', rawValue: '47 kOhms' },
+      { key: 'power', label: 'Power (Watts)', rawValue: '0.25 W' },
+      { key: 'tolerance', label: 'Tolerance', rawValue: '±5%' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Axial' },
+    ],
+    provenance: {
+      sourceDocument: 'Stackpole Electronics CF/CFM series datasheet, seielect.com/catalog/sei-cf_cfm.pdf (P/N CF14JT47K0)',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'manufacturer-documentation',
+      schemaVersion: 1,
+    },
+  },
+  {
+    // CI — the input coupling capacitor (0.47 µF; low-leakage ceramic per the datasheet's "a
+    // low-leakage tantalum or ceramic capacitor is the best choice").
+    mpn: 'FG28X7R1H474KRT00',
+    manufacturer: 'TDK',
+    description: '0.47 uF 50 V X7R radial multilayer ceramic capacitor (FG series, 5 mm lead spacing)',
+    category: 'Ceramic Capacitors',
+    providerPartId: 'fx-c470n',
+    attributes: [
+      { key: 'capacitance', label: 'Capacitance', rawValue: '0.47 µF' },
+      { key: 'voltage_rating', label: 'Voltage - Rated', rawValue: '50 V' },
+      { key: 'tolerance', label: 'Tolerance', rawValue: '±10%' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Radial, THT' },
+    ],
+    provenance: {
+      sourceDocument: 'TDK FG series (radial lead MLCC) product documentation (P/N FG28X7R1H474KRT00)',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'manufacturer-documentation',
+      schemaVersion: 1,
+    },
+  },
+  {
+    // CB — the midrail bypass capacitor (2.2 µF tantalum; BYPASS requires 0.1-2.2 µF ceramic or
+    // tantalum low-ESR per SLOS230D terminal functions + component selection).
+    mpn: 'T350C225K035AT',
+    manufacturer: 'KEMET',
+    description: '2.2 uF 35 V 10% radial tantalum capacitor (T350 series, conformal coated)',
+    category: 'Tantalum Capacitors',
+    providerPartId: 'fx-c2u2-tant',
+    attributes: [
+      { key: 'capacitance', label: 'Capacitance', rawValue: '2.2 µF' },
+      { key: 'voltage_rating', label: 'Voltage - Rated', rawValue: '35 V' },
+      { key: 'tolerance', label: 'Tolerance', rawValue: '±10%' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Radial, THT' },
+    ],
+    provenance: {
+      sourceDocument: 'KEMET T350 series tantalum capacitor datasheet (P/N T350C225K035AT)',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'manufacturer-documentation',
+      schemaVersion: 1,
+    },
+  },
+  {
+    // CS — the high-frequency supply decoupling capacitor (0.1 µF ceramic close to VDD; "works
+    // best" per the SLOS230D power-supply-decoupling section).
+    mpn: 'C315C104M5U5TA',
+    manufacturer: 'KEMET',
+    description: '0.1 uF 50 V Z5U radial multilayer ceramic capacitor (C315, 2.54 mm lead spacing)',
+    category: 'Ceramic Capacitors',
+    providerPartId: 'fx-c100n',
+    attributes: [
+      { key: 'capacitance', label: 'Capacitance', rawValue: '0.1 µF' },
+      { key: 'voltage_rating', label: 'Voltage - Rated', rawValue: '50 V' },
+      { key: 'tolerance', label: 'Tolerance', rawValue: '±20%' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Radial, THT' },
+    ],
+    provenance: {
+      sourceDocument: 'KEMET Goldmax 300 radial MLCC datasheet (P/N C315C104M5U5TA)',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'manufacturer-documentation',
+      schemaVersion: 1,
+    },
+  },
+  {
+    // Bulk supply capacitor — RECOMMENDED ONLY ("a larger aluminum electrolytic capacitor of 10 µF
+    // or greater ... is recommended"): placed when available, never a blocker.
+    mpn: 'UPW1H100MDD',
+    manufacturer: 'Nichicon',
+    description: '10 uF 50 V radial aluminum electrolytic capacitor (UPW low-impedance series, 105 C)',
+    category: 'Aluminum Electrolytic Capacitors',
+    providerPartId: 'fx-c10u-alel',
+    attributes: [
+      { key: 'capacitance', label: 'Capacitance', rawValue: '10 µF' },
+      { key: 'voltage_rating', label: 'Voltage - Rated', rawValue: '50 V' },
+      { key: 'tolerance', label: 'Tolerance', rawValue: '±20%' },
+      { key: 'package', label: 'Package / Case', rawValue: 'Radial, THT' },
+    ],
+    provenance: {
+      sourceDocument: 'Nichicon UPW series aluminum electrolytic capacitor datasheet (P/N UPW1H100MDD)',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'manufacturer-documentation',
       schemaVersion: 1,
     },
   },

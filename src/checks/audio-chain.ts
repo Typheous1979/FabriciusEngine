@@ -138,6 +138,172 @@ export function speakerAudioData(part: Part): SpeakerAudioData | undefined {
   return { impedanceOhms, ratedPowerWatts, terminalPosPath, terminalNegPath, evidence };
 }
 
+// ---- quantities (unit-aware attribute reads for the support network) -------------------------------
+
+/** Base-unit scaling for the quantities the support network compares. Deterministic and closed:
+ *  an unlisted unit yields no quantity (data-absent → unknown), never a guess. */
+const UNIT_SCALE: Record<string, { base: string; factor: number }> = {
+  'Ω': { base: 'Ω', factor: 1 },
+  'kΩ': { base: 'Ω', factor: 1e3 },
+  'mΩ': { base: 'Ω', factor: 1e-3 },
+  F: { base: 'F', factor: 1 },
+  'µF': { base: 'F', factor: 1e-6 },
+  nF: { base: 'F', factor: 1e-9 },
+  pF: { base: 'F', factor: 1e-12 },
+};
+
+interface Quantity {
+  base: string;
+  value: number;
+}
+
+/** A part attribute as a base-unit quantity, or undefined when absent/unitless/unscalable. */
+export function quantityAttr(part: Part, key: string): Quantity | undefined {
+  const attr = part.attributes.find((a) => a.key.toLowerCase() === key.toLowerCase());
+  if (attr === undefined || typeof attr.value !== 'number' || attr.unit === null) {
+    return undefined;
+  }
+  const scale = UNIT_SCALE[attr.unit];
+  if (scale === undefined) {
+    return undefined;
+  }
+  return { base: scale.base, value: attr.value * scale.factor };
+}
+
+export function sameQuantity(a: Quantity, b: Quantity): boolean {
+  if (a.base !== b.base) return false;
+  const magnitude = Math.max(Math.abs(a.value), Math.abs(b.value));
+  return magnitude === 0 ? true : Math.abs(a.value - b.value) / magnitude < 1e-9;
+}
+
+const fmtOhms = (ohms: number): string =>
+  ohms >= 1000 ? `${parseFloat((ohms / 1000).toPrecision(6))} kΩ` : `${parseFloat(ohms.toPrecision(6))} Ω`;
+const fmtFarads = (farads: number): string => `${parseFloat((farads * 1e6).toPrecision(6))} µF`;
+
+/** One value in the label the humans (and the BOM roles) see. */
+export function formatQuantity(q: Quantity): string {
+  return q.base === 'Ω' ? fmtOhms(q.value) : fmtFarads(q.value);
+}
+
+// ---- the required application support network (consultant correction) ------------------------------
+
+export const SUPPORT_KEYS = [
+  'input-resistor',
+  'feedback-resistor',
+  'input-coupling-capacitor',
+  'bypass-capacitor',
+  'supply-decoupling-capacitor',
+  'bulk-decoupling-capacitor',
+] as const;
+export type SupportKey = (typeof SUPPORT_KEYS)[number];
+
+/** One component of the amplifier's application circuit: the exact value the datasheet topology
+ *  needs, the catalog category + attribute it must resolve through, and whether the datasheet makes
+ *  it REQUIRED for operation or recommends it for performance only. */
+export interface SupportRequirement {
+  key: SupportKey;
+  label: string;
+  category: 'resistor' | 'capacitor';
+  attrKey: 'resistance' | 'capacitance';
+  quantity: Quantity;
+  required: boolean;
+}
+
+/**
+ * The amplifier's modeled application support network (the selected datasheet topology), read from
+ * catalog attributes — all-or-nothing like every capability, so a bare IC with no modeled network
+ * can never satisfy:
+ *
+ *   audio_input_resistor / audio_feedback_resistor      the gain network (RI / RF)
+ *   audio_input_coupling_cap                            CI (input dc-bias coupling)
+ *   audio_bypass_path + audio_bypass_cap                the midrail BYPASS pin and its CB
+ *   audio_supply_decoupling_cap                         CS (high-frequency supply decoupling)
+ *   audio_bulk_decoupling_cap                           OPTIONAL: the recommended bulk electrolytic
+ *   audio_mode_path/_state/_state_meaning               the deterministic SE/BTL strap
+ *   audio_shutdown_path/_state/_state_meaning           the deterministic SHUTDOWN strap
+ *   audio_support_evidence                              the application-circuit citation
+ */
+export interface AmpSupportNetwork {
+  requirements: SupportRequirement[];
+  bypassPath: string;
+  modePath: string;
+  modeState: string;
+  modeMeaning: string;
+  shutdownPath: string;
+  shutdownState: string;
+  shutdownMeaning: string;
+  evidence: string;
+}
+
+const SUPPORT_LABEL: Record<SupportKey, (value: string) => string> = {
+  'input-resistor': (v) => `input resistor (RI, ${v})`,
+  'feedback-resistor': (v) => `feedback resistor (RF, ${v})`,
+  'input-coupling-capacitor': (v) => `input coupling capacitor (CI, ${v})`,
+  'bypass-capacitor': (v) => `midrail bypass capacitor (CB, ${v})`,
+  'supply-decoupling-capacitor': (v) => `supply decoupling capacitor (CS, ${v})`,
+  'bulk-decoupling-capacitor': (v) => `bulk supply decoupling capacitor (${v}, recommended)`,
+};
+
+const SUPPORT_ATTR: Record<SupportKey, { attr: string; category: 'resistor' | 'capacitor'; attrKey: 'resistance' | 'capacitance'; required: boolean }> = {
+  'input-resistor': { attr: 'audio_input_resistor', category: 'resistor', attrKey: 'resistance', required: true },
+  'feedback-resistor': { attr: 'audio_feedback_resistor', category: 'resistor', attrKey: 'resistance', required: true },
+  'input-coupling-capacitor': { attr: 'audio_input_coupling_cap', category: 'capacitor', attrKey: 'capacitance', required: true },
+  'bypass-capacitor': { attr: 'audio_bypass_cap', category: 'capacitor', attrKey: 'capacitance', required: true },
+  'supply-decoupling-capacitor': { attr: 'audio_supply_decoupling_cap', category: 'capacitor', attrKey: 'capacitance', required: true },
+  'bulk-decoupling-capacitor': { attr: 'audio_bulk_decoupling_cap', category: 'capacitor', attrKey: 'capacitance', required: false },
+};
+
+export function ampSupportNetwork(part: Part): AmpSupportNetwork | undefined {
+  const requirements: SupportRequirement[] = [];
+  for (const key of SUPPORT_KEYS) {
+    const spec = SUPPORT_ATTR[key];
+    const quantity = quantityAttr(part, spec.attr);
+    if (quantity === undefined) {
+      if (!spec.required) continue; // the recommended bulk capacitor is optional in the model too
+      return undefined;
+    }
+    requirements.push({
+      key,
+      label: SUPPORT_LABEL[key](formatQuantity(quantity)),
+      category: spec.category,
+      attrKey: spec.attrKey,
+      quantity,
+      required: spec.required,
+    });
+  }
+  const bypassPath = stringAttr(part, 'audio_bypass_path');
+  const modePath = stringAttr(part, 'audio_mode_path');
+  const modeState = stringAttr(part, 'audio_mode_state');
+  const modeMeaning = stringAttr(part, 'audio_mode_state_meaning');
+  const shutdownPath = stringAttr(part, 'audio_shutdown_path');
+  const shutdownState = stringAttr(part, 'audio_shutdown_state');
+  const shutdownMeaning = stringAttr(part, 'audio_shutdown_state_meaning');
+  const evidence = stringAttr(part, 'audio_support_evidence');
+  if (
+    bypassPath === undefined ||
+    modePath === undefined ||
+    modeState === undefined ||
+    modeMeaning === undefined ||
+    shutdownPath === undefined ||
+    shutdownState === undefined ||
+    shutdownMeaning === undefined ||
+    evidence === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    requirements,
+    bypassPath,
+    modePath,
+    modeState,
+    modeMeaning,
+    shutdownPath,
+    shutdownState,
+    shutdownMeaning,
+    evidence,
+  };
+}
+
 /** A controller's modeled tone-signal capability (audio_tone_out + its evidence). Without it the
  *  controller signal is UNMODELED and the chain stays unknown — never inferred from the family. */
 export function controllerToneCapability(part: Part): { path: string; evidence: string } | undefined {
@@ -180,6 +346,11 @@ export interface AudioResolved {
   controllerSignal: { path: string; evidence: string };
   railVolts: number;
   outputPower: AudioOutputCondition;
+  /** The resolved application support network (consultant correction): every placed component's
+   *  exact identity, labeled with its datasheet role/value, required vs recommended flagged. */
+  support: { key: SupportKey; label: string; mpn: string; manufacturer: string; required: boolean }[];
+  /** The deterministic control-pin straps (SE/BTL, SHUTDOWN) and what each state means. */
+  controlStates: { path: string; state: string; meaning: string }[];
 }
 
 export interface AudioChainAssessment {
@@ -208,6 +379,9 @@ export interface AudioChainInputs {
   /** False when the source→rail power chain is engaged and NOT satisfied: audio never claims a
    *  path on a rail whose own existence is unproven. */
   railProven: boolean;
+  /** The resolved application support components (SupportKey → exact catalog part), from the
+   *  caller's catalog walk (resolveAudioSupport). Absent/incomplete required entries ⇒ unknown. */
+  support?: ReadonlyMap<SupportKey, Part>;
 }
 
 /**
@@ -235,6 +409,27 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
     unknowns.push(
       `${amp.mpn} has no fully modeled audio path in the catalog (supply range, supported load range, signal input, speaker outputs, power and ground paths, a documented output-power operating condition, and evidence are all required)`,
     );
+  }
+
+  // The application support network (consultant correction): the amplifier's datasheet topology —
+  // gain network, input coupling, midrail bypass, supply decoupling, deterministic control-pin
+  // states — must be MODELED, and every REQUIRED component must resolve to an exact catalog part.
+  // A bare amplifier IC with no modeled network, or a network the catalog cannot serve, is a
+  // catalog-resolvable unknown: the circuit cannot be built, so nothing is placed.
+  const network = amp !== undefined && ampPath !== undefined ? ampSupportNetwork(amp) : undefined;
+  if (amp !== undefined && ampPath !== undefined && network === undefined) {
+    unknowns.push(
+      `${amp.mpn} has no fully modeled application support network in the catalog (gain resistors, input coupling, midrail bypass, supply decoupling, deterministic SE/BTL and SHUTDOWN states, and evidence are all required — a bare amplifier IC cannot be placed)`,
+    );
+  }
+  if (network !== undefined) {
+    for (const requirement of network.requirements) {
+      if (requirement.required && inputs.support?.get(requirement.key) === undefined) {
+        unknowns.push(
+          `the datasheet-required ${requirement.label} does not resolve to an exact catalog part — the application circuit cannot be built`,
+        );
+      }
+    }
   }
 
   // The speaker: exact resolution + complete safety-relevant data.
@@ -317,7 +512,8 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
     ampPath === undefined ||
     speaker === undefined ||
     speakerData === undefined ||
-    tone === undefined
+    tone === undefined ||
+    network === undefined
   ) {
     // Unreachable: each absence pushed an unknown above. Kept as a fail-closed backstop (and the
     // narrowing the resolved payload below relies on).
@@ -357,6 +553,16 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
     controllerSignal: tone,
     railVolts: rail,
     outputPower: ampPath.outputPower,
+    support: network.requirements.flatMap((r) => {
+      const part = inputs.support?.get(r.key);
+      return part === undefined
+        ? [] // only an unresolved RECOMMENDED component can reach here (required ones blocked above)
+        : [{ key: r.key, label: r.label, mpn: part.mpn, manufacturer: part.manufacturer, required: r.required }];
+    }),
+    controlStates: [
+      { path: network.modePath, state: network.modeState, meaning: network.modeMeaning },
+      { path: network.shutdownPath, state: network.shutdownState, meaning: network.shutdownMeaning },
+    ],
   };
   return { engaged: true, status: 'satisfied', unresolved: [], resolved };
 }

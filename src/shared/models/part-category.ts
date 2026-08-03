@@ -46,6 +46,9 @@ export const PART_CATEGORIES = [
   // FUNCTION_TAGS, so no extraction-vocabulary or arbitraries-mirror change rides this addition.
   'battery-holder',
   'voltage-regulator',
+  // Audio application network (#68/#85 slice 2, consultant correction): support-part category like
+  // 'resistor' — never function-tag-driven, resolved only through an amplifier's modeled network.
+  'capacitor',
 ] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
 
@@ -77,6 +80,10 @@ export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
   // Audio-output hardware (#68/#85 slice 2): the formerly-fixtureless #42 Part 1 categories, served.
   'Audio Amplifiers': 'audio-amplifier',
   Speakers: 'speaker',
+  // The TPA711 application network's capacitor fixtures (consultant correction).
+  'Ceramic Capacitors': 'capacitor',
+  'Tantalum Capacitors': 'capacitor',
+  'Aluminum Electrolytic Capacitors': 'capacitor',
 };
 
 // Many-to-many: function tag -> the categories that satisfy it. Omitted tags: MCU-intrinsic ones live in
