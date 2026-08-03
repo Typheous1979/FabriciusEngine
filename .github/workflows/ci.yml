@@ -1,25 +1,105 @@
+# CI — the hermetic keyless canonical gate (issue #86, first Operator Acceptance Automation slice).
+#
+# The gate SEQUENCE lives in ONE place — `npm run ci:canonical` (scripts/ci-canonical.mjs) — executed
+# identically on a developer machine, in the devcontainer (the gate of record, CLAUDE.md), and here.
+# This workflow adds only hosting concerns: triggers, the credential guard, caching, log capture.
+#
+# HERMETIC BY CONSTRUCTION: no repository secrets are referenced, an early guard FAILS the run if any
+# provider credential is somehow present in the environment, and every live/provider-call surface in
+# this repository is env-gated on those same credentials — absent credentials, the env-gated
+# integration tests self-skip and no code path can contact Anthropic or any other provider.
+#
+# NOTE (CLAUDE.md): GitHub Actions is a REDUNDANT check — the gate of record runs inside the
+# devcontainer. This workflow mirrors that gate exactly; it never replaces it.
+#
+# The job name "Canonical gate" is STABLE — branch protection will reference "CI / Canonical gate"
+# after this has proven itself on main (deliberately not configured as required yet).
+
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 
+# Least privilege: this workflow only reads the repository. Nothing here writes, comments, or tags.
+permissions:
+  contents: read
+
+# One live run per PR (or per ref for pushes); a superseded run is cancelled rather than finished.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # Explicit bash => `-o pipefail`, so `cmd | tee log` still fails the step when cmd fails.
+    shell: bash
+
 jobs:
-  build:
+  canonical-gate:
+    name: Canonical gate
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '24'
-          cache: 'npm'
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      # Per-push blocking eval gate: the smoke subset of the golden set. Blocking (no continue-on-error /
-      # if: always()) so a real archetype regression fails the push/PR. The full set runs nightly (eval.yml).
-      - run: npm run eval:smoke
+          persist-credentials: false
+
+      - name: Guard — no provider credentials may be present
+        # The COMPLETE provider-secret list from the runtime bridge (src/supervisor/supervisor-core.ts
+        # PROVIDER_SECRET_ENV_VARS — kept in lockstep by tests/ci-workflow.test.ts). This gate is
+        # keyless BY CONTRACT: a credential appearing here is a misconfiguration, and the run fails
+        # closed before a single package is installed. Absent credentials also keep every env-gated
+        # live surface (integration tests, adversary) hard-disabled — nothing can spend or call out.
+        run: |
+          failed=0
+          for name in ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_ADMIN_KEY CLAUDE_API_KEY CLAUDE_CODE_OAUTH_TOKEN OPENAI_API_KEY GEMINI_API_KEY GOOGLE_API_KEY HF_TOKEN; do
+            if [ -n "${!name:-}" ]; then
+              echo "::error::provider credential variable ${name} is present — this keyless gate must never see one"
+              failed=1
+            fi
+          done
+          if [ "${failed}" -ne 0 ]; then exit 1; fi
+          echo "keyless: confirmed — no provider credential variables present" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Canonical gate (shared runner)
+        id: gate
+        # The SHARED command — the same one a developer and the devcontainer run. Its first stage is
+        # `npm ci`; the runner fails fast and propagates the failing stage's exit code.
+        run: |
+          mkdir -p ci-reports
+          npm run ci:canonical 2>&1 | tee ci-reports/canonical-gate.log
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## Canonical gate (shared runner: npm run ci:canonical)"
+            echo ""
+            echo '```'
+            tail -n 24 ci-reports/canonical-gate.log 2>/dev/null || echo "no gate log captured"
+            echo '```'
+            echo ""
+            echo "**Step outcome: ${{ steps.gate.outcome }}**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload gate reports (failure only)
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          # ONLY the deterministic gate log captured above — never the working directory, never
+          # user-derived content, never environment contents.
+          name: canonical-gate-reports
+          path: ci-reports/
+          retention-days: 5
+          if-no-files-found: ignore

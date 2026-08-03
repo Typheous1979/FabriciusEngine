@@ -1,6 +1,89 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #88 completed under the temporary hosted-CI exception: `npm run ci:canonical`
+- **One shared canonical command:** `npm run ci:canonical` → `scripts/ci-canonical.mjs` — plain Node
+  + node:child_process ONLY (dependency-free by design: stage 1 is `npm ci`, so nothing from
+  node_modules may be needed to start). Runs the eight CLAUDE.md stages in order, fails fast,
+  propagates the failing stage's actual exit code, prints stage banners + a concise summary, never
+  prints the environment, references no credential, and contains no paid/live/adversary command.
+  Deterministic seeds and frozen eval inputs untouched (locked).
+- **The workflow now INVOKES the shared command** — `.github/workflows/ci.yml`'s "Canonical gate"
+  step is `npm run ci:canonical | tee ci-reports/canonical-gate.log`; the duplicate step list is
+  gone, so the local gate and hosted CI can never drift. Everything else retained: pull_request→main
+  + push→main + workflow_dispatch, contents:read only, SHA-pinned official actions, npm caching,
+  per-PR/ref cancellation, one job, 20-min timeout, no matrix, zero secrets, the nine-variable
+  provider-credential guard, failure-only ci-reports artifact at 5-day retention.
+- **Locks updated:** tests/ci-workflow.test.ts grew 14 → 19 — the canonical ORDER now locks on the
+  RUNNER (stage arrays, fail-fast, exit propagation, node:-builtins-only imports, no
+  paid/credential/seed content) and the workflow locks on INVOKING `npm run ci:canonical` while
+  containing NONE of the stage commands itself. One real defect caught by the gate itself: the
+  runner's `console` tripped no-undef under the flat ESLint config — fixed with the explicit
+  `node:console` import (which the builtins-only lock then covers).
+- **Local canonical gate on the audited head: PASS (12.8s)** — npm ci ✓ lint ✓ typecheck ✓ test
+  **826 passed | 23 skipped (88 files)** ✓ web:build ✓ eval **9/9 suiteMean 1.000** ✓ smoke **7/7** ✓
+  properties **4/4** seed 20260705 ✓. Receipt: scratchpad/ci-receipts/pr-88-local.md (uncommitted —
+  scratchpad convention) + posted on PR #88.
+- **Temporary hosted-CI exception (governance of record until Actions returns):** GitHub Actions
+  remains disabled at the ACCOUNT level (HTTP 422 "Actions has been disabled for this user"; zero
+  historical runs; repo-level settings read enabled; operator filed a GitHub Support ticket
+  2026-08-02). Under the exception: development continues; EVERY PR requires a green local
+  `npm run ci:canonical` + a receipt tied to the audited commit + explicit operator approval before
+  merge; no PR may claim hosted CI passed; attended paid/adversary validation stays a separate
+  explicitly-authorized tier (never in ci:canonical, never in Actions, never default-per-PR); the
+  hosted required check "CI / Canonical gate" retires the exception when restored (tracked in the
+  new restore-Actions blocker issue, linked to #86 and PR #88).
+- **Attended paid/adversary validation of PR #88's head: NOT RUN — blocked on the credential.** The
+  established mechanism (ANTHROPIC_API_KEY in the local environment; CLAUDE.md forbids any other
+  handling) has no key present in this session, and no sanctioned local key store exists. Per the
+  merge conditions, PR #88 is therefore NOT merged: it awaits the operator-attended
+  `npm run adversary` (+ keyed env-gated `npm test`) on the audited head, results appended to the PR
+  receipt, then the pinned merge. Judge output remains advisory-only evidence when it runs.
+
+## 2026-08-02 — ci/keyless-canonical-gate: the hermetic full gate on every PR (issue #86, slice 1)
+- **What changed:** `.github/workflows/ci.yml` was the M5-era partial check (lint/typecheck/test/
+  eval:smoke on floating `@v4` tags, job name `build`). It is now the COMPLETE canonical gate in
+  CLAUDE.md order — `npm ci → lint → typecheck → test → web:build → eval (full) → eval:smoke →
+  properties` — on pull_request→main, push→main, and workflow_dispatch, as ONE job with the stable
+  check name **"CI / Canonical gate"**. `eval.yml` (nightly report, schedule+dispatch only)
+  untouched.
+- **Hermetic by construction:** no `secrets.` reference anywhere; an early guard iterates the runtime
+  bridge's COMPLETE nine-variable `PROVIDER_SECRET_ENV_VARS` list via bash indirect expansion and
+  FAILS the run if any is present — before `npm ci` even runs. Absent credentials, every env-gated
+  live surface (integration tests, adversary) self-skips, so no code path can contact Anthropic or
+  any other provider. The guard reads names indirectly, so no credential-shaped assignment exists in
+  the file (test-locked both ways).
+- **Supply-chain + privilege posture:** all three actions are official `actions/*`, pinned to full
+  immutable commit SHAs resolved live from their release tags (checkout v7.0.1 `3d3c42e5…`,
+  setup-node v7.0.0 `82076278…`, upload-artifact v7.0.1 `043fb46d…`) with version comments;
+  `permissions: contents: read` and nothing else; `persist-credentials: false`; 20-minute timeout;
+  concurrency cancels superseded runs per PR/ref; Node from `.nvmrc` with npm caching; no matrix.
+- **Failure evidence, bounded:** each gate tees to `ci-reports/*.log`; a job-summary table reports
+  per-gate outcomes; the artifact uploads ONLY on failure with 5-day retention, and `ci-reports/` is
+  the ONLY `path:` in the file — never the working directory, scratchpad content, environment dumps,
+  or anything user-derived. Deterministic seeds and frozen eval inputs untouched (no PROPERTY_RUNS,
+  no seed flags, no model overrides — locked).
+- **Deterministic lock:** tests/ci-workflow.test.ts (14 tests) imports PROVIDER_SECRET_ENV_VARS from
+  supervisor-core (lockstep with the bridge, never a copy) and pins triggers, the stable identity,
+  read-only permissions, cancellation, the exact command order, SHA pinning with version comments,
+  official-actions-only, the no-paid-command list, and the upload-path allowlist. Two initial
+  assertions tripped on the workflow's own COMMENTS ("scratchpad", "seed") — tightened to judge
+  actual config (`path:` values, `run:` lines) rather than prose.
+- **Gate (in-container):** lint ✓ typecheck ✓ test **821 passed | 23 skipped (88 files)** ·
+  web:build ✓ · eval full **9/9 suiteMean 1.000** (S/V/U 5/6/5/7/7/8/6/5/5) + smoke **7/7** ·
+  properties **4/4** seed 20260705 · locked surfaces clean. PR #88 opened referencing #86 (no
+  closure).
+- **GITHUB VALIDATION BLOCKED — account-level, not workflow-level:** the push and the PR produced NO
+  run, and a manual `workflow_dispatch` returned HTTP 422 **"Actions has been disabled for this
+  user"**. The repository's Actions API reports enabled:true and both workflows registered/active,
+  the repo is public, and the TOTAL historical run count is **0** — meaning the M5-era "redundant
+  per-push check" has never once executed either; every "CI" signal to date has been the in-container
+  gate of record (which is why CLAUDE.md's gate-of-record posture mattered). This is an account
+  restriction only GitHub/the operator can lift (account verification/billing at
+  github.com/settings/billing or GitHub support). Once lifted: re-run via `gh workflow run CI --ref
+  ci/keyless-canonical-gate` (or push), confirm "CI / Canonical gate" green on PR #88, merge, confirm
+  a green main run, and only then consider required-check configuration.
+
 ## 2026-08-02 — PR #82 fifth pass: blocker ownership, honest premature review, dedup (block unweakened)
 - **The final operator review CONFIRMED the generation block** (four alkaline cells bounded, claim
   displayed, ESP32-WROOM-32 has no modeled input path ⇒ blocked). This pass fixed only the review UX

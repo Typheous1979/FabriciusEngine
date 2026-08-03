@@ -1,6 +1,41 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**CI: keyless canonical gate (branch `ci/keyless-canonical-gate`, off main `ef71441` = PR #82 merge;
+issue #86 slice 1). PR OPEN, closes nothing.** `.github/workflows/ci.yml` rewritten from the partial
+per-push check (lint/typecheck/test/smoke, floating `@v4` tags) into the COMPLETE hermetic canonical
+gate: `npm ci → lint → typecheck → test → web:build → eval → eval:smoke → properties`, on
+pull_request→main + push→main + workflow_dispatch, single job with the STABLE name **"CI / Canonical
+gate"** (branch protection references it only after a green main run — deliberately not required
+yet). Least privilege (`contents: read` only), superseded-run cancellation per PR/ref, 20-min
+timeout, `.nvmrc` Node + npm cache, `persist-credentials: false`. HERMETIC: zero `secrets.`
+references; an early guard FAILS the run if ANY of the runtime bridge's nine
+`PROVIDER_SECRET_ENV_VARS` is present (indirect expansion — no credential-shaped assignment exists
+in the file), which also keeps every env-gated live surface self-skipped — no path can contact a
+provider. Actions pinned to full immutable SHAs with release comments (checkout v7.0.1, setup-node
+v7.0.0, upload-artifact v7.0.1 — resolved live from the official repos). Failure evidence: per-gate
+`ci-reports/*.log` tees + a job-summary table; artifact uploaded ONLY on failure, 5-day retention,
+`ci-reports/` is the ONLY upload path (config-level test-locked — never the working dir, scratchpad,
+or env dumps). Deterministic lock: tests/ci-workflow.test.ts (14) imports PROVIDER_SECRET_ENV_VARS
+(lockstep, not a copy) and pins triggers/identity/privilege/concurrency/order/pinning/no-paid-
+commands/no-seed-overrides. Gate green in-container: test **821 | 23 skipped (88 files)** · eval
+**9/9 1.000** + smoke **7/7** · properties **4/4** seed 20260705 · locked surfaces clean.
+**BLOCKER (operator action):** GitHub Actions is disabled for the Typheous1979 ACCOUNT (dispatch →
+HTTP 422 "Actions has been disabled for this user"; repo-level Actions reads enabled; total
+historical runs = 0, so the M5-era per-push check never ran either; operator filed a GitHub Support
+ticket 2026-08-02). **TEMPORARY HOSTED-CI EXCEPTION (documented, tracked by the
+restore-Actions blocker issue):** development continues; the gate SEQUENCE is now single-sourced as
+**`npm run ci:canonical`** (scripts/ci-canonical.mjs — dependency-free, fail-fast,
+exit-code-propagating; the workflow invokes THIS command, never a duplicate step list); EVERY PR
+requires a green local `ci:canonical` run + a receipt tied to the audited commit
+(scratchpad/ci-receipts/, uncommitted per convention) + explicit operator approval before merge;
+no PR may claim hosted CI passed while Actions is unavailable; attended paid/adversary validation
+stays a separate, explicitly-authorized risk-based tier (never in ci:canonical, never in Actions,
+never per-PR by default); hosted "CI / Canonical gate" as a REQUIRED check replaces this exception
+once Actions is restored (green main run → required-check config → enforcement proven on a test PR).
+ci:canonical measured on PR #88's head: **PASS 12.8s** — test **826 | 23 skipped (88 files)**, eval
+**9/9 1.000**, smoke **7/7**, properties **4/4** seed 20260705.
+
 **Review-UX ownership pass (THIS RUN, final operator review — the BLOCK was ruled CORRECT and is
 unweakened).** Every unresolved review condition is now a structured blocker {code, ownership,
 message} — ownership ∈ conversation-resolvable | catalog-resolvable | design-incompatible — assigned
