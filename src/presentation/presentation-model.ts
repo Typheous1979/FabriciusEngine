@@ -18,6 +18,7 @@ import {
   type BlockerOwnership,
   type PowerBlocker,
 } from '../checks/power-chain';
+import { audioIntentReviewBlockers } from '../checks/audio-chain';
 import type { BomLine } from '../shared/models/bom';
 import type { RecommendationResult } from '../modules/recommend/recommender';
 import type { CheckStatus } from '../checks/types';
@@ -272,6 +273,11 @@ export function requirementsReviewModel(
     });
   }
   blockers.push(...powerChainReviewBlockers(req.supply));
+  // The requirements-decidable AUDIO intent blockers (operator Test C): an unsupported requested
+  // capability and explicitly forbidden support hardware — decidable from the Requirements alone,
+  // so review shows them with or without the catalog roundtrip. The catalog-verified direct-drive
+  // violation arrives via opts.extraUnresolvedItems (the eligibility preflight), like power.
+  blockers.push(...audioIntentReviewBlockers(req));
   const seen = new Set(blockers.map(blockerKey));
   for (const extra of opts.extraUnresolvedItems ?? []) {
     if (!seen.has(blockerKey(extra))) {
@@ -283,7 +289,9 @@ export function requirementsReviewModel(
     code: b.code,
     ownership: b.ownership,
     message: b.message,
-    remediation: REMEDIATION_BY_OWNERSHIP[b.ownership],
+    // A blocker may carry condition-specific remediation (the audio classes); the ownership
+    // default applies otherwise — never re-typed by a renderer.
+    remediation: b.remediation ?? REMEDIATION_BY_OWNERSHIP[b.ownership],
   }));
   const unresolved = unresolvedItems.map((i) => i.message);
   return {

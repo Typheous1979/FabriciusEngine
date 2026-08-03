@@ -85,6 +85,36 @@ export interface SourceHardware {
   part: string;
 }
 
+/** The audio capabilities a conversation can request (operator live review of PR #91, Test C):
+ *  'simple-tone' is the only capability v1 hardware can satisfy; 'music-playback' (MP3/WAV/
+ *  recorded clips/songs) and 'voice' need storage/decoding/stream hardware the model does not
+ *  represent — capturing them STRUCTURALLY lets the eligibility gate refuse them deterministically
+ *  instead of relying on free-text notes at generation time. */
+export const AUDIO_CAPABILITIES = ['simple-tone', 'music-playback', 'voice'] as const;
+export type AudioCapability = (typeof AUDIO_CAPABILITIES)[number];
+
+/**
+ * Structured audio intent (operator live review of PR #91, Tests A/B/C) — the smallest additive
+ * representation of WHAT audio arrangement the person asked for. Like every captured claim this is
+ * verbatim-faithful and NEVER proof: verification happens in checks/audio-chain.ts against catalog
+ * data. Explicit user statements are BINDING: `amplifierRefused` forecloses amplifier selection
+ * (never invented), `directToController` records the person's own direct-wiring claim, and
+ * `forbiddenSupport` records hardware the person explicitly ruled out (never invented).
+ */
+export interface AudioIntent {
+  capability?: AudioCapability;
+  /** The speaker as the person named it, verbatim (e.g. "Same Sky CDS-25148-L100"). */
+  speakerPart?: string;
+  /** The amplifier as the person named it, verbatim (e.g. "TPA711"). */
+  amplifierPart?: string;
+  /** True when the person explicitly claimed a DIRECT controller-pin→speaker connection. */
+  directToController?: boolean;
+  /** True when the person explicitly refused an amplifier ("do not use an amplifier") — BINDING. */
+  amplifierRefused?: boolean;
+  /** Support hardware the person explicitly forbade (e.g. "SD card", "MP3 decoder"), verbatim. */
+  forbiddenSupport?: string[];
+}
+
 export const FUNCTION_TAGS = [
   'temperature', 'humidity', 'soil-moisture', 'motion-pir', 'distance', 'light',
   'display-oled', 'display-lcd', 'display-led', 'addressable-led-strip', 'button', 'relay',
@@ -140,6 +170,9 @@ export interface Requirements {
    * the io counts (#24): the arithmetic only SURFACES, never blocks.
    */
   functionCounts?: Partial<Record<FunctionTag, number>>;
+  /** Structured audio intent (additive, optional): requested capability, named hardware, and the
+   *  binding explicit constraints (refusals / direct claims / forbidden support hardware). */
+  audio?: AudioIntent;
   constraints: Constraint[];
   notes?: string;
 }
@@ -166,6 +199,9 @@ export function applyRequirementsDefaults(p: Partial<Requirements>): Requirement
   }
   if (p.functionCounts !== undefined) {
     req.functionCounts = p.functionCounts; // #50: preserved verbatim; NO default — absence is meaningful
+  }
+  if (p.audio !== undefined) {
+    req.audio = p.audio; // audio intent: preserved verbatim; NO default — absence is meaningful
   }
   return req;
 }
@@ -270,6 +306,21 @@ export const requirementsSchema = {
       type: 'object',
       additionalProperties: false,
       properties: Object.fromEntries(FUNCTION_TAGS.map((t) => [t, { type: 'integer', minimum: 1 }])),
+    },
+    // Structured audio intent (additive, optional; operator live review of PR #91). Verbatim
+    // capture, closed capability enum, no verified/satisfied flag BY DESIGN: extraction records
+    // requests and explicit constraints; verification lives in checks/audio-chain.ts.
+    audio: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        capability: { enum: [...AUDIO_CAPABILITIES] },
+        speakerPart: { type: 'string' },
+        amplifierPart: { type: 'string' },
+        directToController: { type: 'boolean' },
+        amplifierRefused: { type: 'boolean' },
+        forbiddenSupport: { type: 'array', items: { type: 'string' } },
+      },
     },
     constraints: {
       type: 'array',

@@ -180,6 +180,11 @@ export interface PowerBlocker {
   ownership: BlockerOwnership;
   message: string;
   subject?: string;
+  /** Condition-specific remediation wording; absent, the ownership-default remediation applies
+   *  (presentation-model REMEDIATION_BY_OWNERSHIP). Added for the audio blockers, whose default
+   *  power-flavored wording would misdirect (e.g. "allow an amplifier stage" vs "a different
+   *  conversion approach"). */
+  remediation?: string;
 }
 
 export const blockerKey = (b: PowerBlocker): string => `${b.code}|${b.subject ?? ''}`;

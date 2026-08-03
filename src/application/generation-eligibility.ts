@@ -21,10 +21,12 @@
 import type { Requirements } from '../shared/models/requirements';
 import type { ComponentSearchProvider } from '../modules/search/component-search-provider';
 import {
+  resolveAudioHardware,
   resolveConverterClaims,
   resolveHolderPart,
   resolveMcuPart,
 } from '../modules/recommend/trivial-recommender';
+import { assessAudioChain, audioChainEngaged } from '../checks/audio-chain';
 import {
   assessPowerChain,
   blockerKey,
@@ -74,8 +76,11 @@ export async function assessGenerationEligibility(
   // unknown — the claim cannot be verified, so generation is not eligible.
   const catalogBlockers: PowerBlocker[] = [];
   let resolvedPower: ResolvedPowerHardware | undefined;
+  // The board resolves ONCE (the shared exported resolver) for whichever layer needs it.
+  const needsBoard = powerChainEngaged(req.supply) || audioChainEngaged(req);
+  const board = needsBoard ? await resolveMcuPart(req, provider) : null;
+  let railProven = true;
   if (powerChainEngaged(req.supply)) {
-    const board = await resolveMcuPart(req, provider);
     // Resolve every EXACTLY-NAMED via:'part' converter (the SHARED exact-identity resolver — never a
     // category guess). An unnamed or unresolvable claim stays unknown inside the assessor; nothing
     // is fabricated here.
@@ -125,10 +130,38 @@ export async function assessGenerationEligibility(
         message: 'the source-to-rail power chain could not be verified against the catalog',
       });
     }
+    railProven = chain.status === 'satisfied';
+  }
+
+  // The AUDIO eligibility layer (operator live review, Tests B/C): the same shared resolvers +
+  // assessor the recommender uses, so the gate and placement can never disagree. ONLY the
+  // assessment's intent-derived BLOCKERS gate here (unsupported capability, forbidden support
+  // hardware, the direct-drive violation) — generic catalog gaps stay non-blocking honest
+  // omissions on the Design Result. One blocker never hides another: this layer runs regardless
+  // of the power verdict, and every distinct root cause survives (dedup is by stable code only).
+  if (audioChainEngaged(req)) {
+    const { amplifier, speaker, support } = await resolveAudioHardware(req, provider);
+    const audio = assessAudioChain(req, {
+      mcuPart: board ?? undefined,
+      amplifier: amplifier ?? undefined,
+      speaker: speaker ?? undefined,
+      support,
+      railProven,
+    });
+    for (const blocker of audio.blockers) {
+      if (!syncKeys.has(blocker.code) && !catalogBlockers.some((b) => blockerKey(b) === blockerKey(blocker))) {
+        catalogBlockers.push(blocker);
+      }
+    }
   }
 
   const blockers: PowerBlocker[] = [
-    ...syncItems.map((i) => ({ code: i.code, ownership: i.ownership, message: i.message })),
+    ...syncItems.map((i) => ({
+      code: i.code,
+      ownership: i.ownership,
+      message: i.message,
+      ...(i.remediation !== undefined ? { remediation: i.remediation } : {}),
+    })),
     ...catalogBlockers,
   ];
   return {

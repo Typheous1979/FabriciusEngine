@@ -21,6 +21,7 @@ import { AppShell } from '../src/web/app-shell';
 import { buildServerWebAppDependencies } from '../src/web/server/server-runtime';
 import type { FetchLike } from '../src/web/server/api-client';
 import { route } from '../src/api/server';
+import { API_PATHS, initialContinuationState } from '../src/api/contract';
 import type { ApiDeps } from '../src/api/handlers';
 import { assessGenerationEligibility } from '../src/application/generation-eligibility';
 import { MockLlmClient } from '../src/shared/llm/mock-llm-client';
@@ -167,6 +168,96 @@ describe('INCOMPATIBLE — a 12 V rail keeps the audio hardware out and the resu
     expect(text).toMatch(/cannot work/i);
     // the violated reason names the documented supply range it contradicts
     expect(text).toMatch(/12\s?V.*2\.5-5\.5\s?V/);
+  });
+});
+
+/** Operator TEST B: the direct-connection request, amplifier explicitly refused. */
+const DIRECT_SPEAKER_B = {
+  projectType: 'other',
+  mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
+  supply: { railVolts: 3.3, source: 'usb' },
+  io: { digitalIn: 0, digitalOut: 0, analogIn: 0, pwmOut: 0, i2c: 0, spi: 0, uart: 0 },
+  functions: ['speaker'],
+  audio: {
+    capability: 'simple-tone',
+    speakerPart: 'Same Sky CDS-25148-L100',
+    directToController: true,
+    amplifierRefused: true,
+  },
+  constraints: [],
+  notes: 'Same Sky CDS-25148-L100 speaker connected directly to an ESP32 GPIO pin. Do not use an amplifier.',
+};
+
+/** Operator TEST C: MP3 playback, support hardware forbidden, power unspecified. */
+const MP3_FORBIDDEN_C = {
+  projectType: 'audio',
+  mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
+  supply: { railVolts: 0, source: 'unspecified' },
+  io: { digitalIn: 0, digitalOut: 0, analogIn: 0, pwmOut: 0, i2c: 0, spi: 0, uart: 0 },
+  functions: ['speaker', 'audio-amplifier'],
+  audio: {
+    capability: 'music-playback',
+    speakerPart: 'Same Sky CDS-25148-L100',
+    amplifierPart: 'TPA711',
+    forbiddenSupport: ['SD card', 'MP3 decoder', 'codec'],
+  },
+  constraints: [],
+  notes: 'MP3 music playback through the amplifier and speaker; no SD card, no decoder, no codec hardware.',
+};
+
+async function driveToReview(extracted: unknown) {
+  render(
+    <AppShell
+      deps={buildServerWebAppDependencies({
+        fetchFn: routedFetch(liveDeps(extracted)),
+        keyConfigured: true,
+        model: 'fake-model-for-tests',
+      })}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText(/your message/i), { target: { value: 'my project, as discussed' } });
+  fireEvent.click(screen.getByRole('button', { name: /^send$/i }));
+  await screen.findByRole('list', { name: /conversation transcript/i });
+  fireEvent.click(screen.getByRole('button', { name: /review requirements/i }));
+  await screen.findByRole('heading', { name: /requirements review/i });
+}
+
+describe('TEST B at the browser — the refused amplifier blocks; nothing is invented', () => {
+  it('review shows the design-incompatible direct-drive violation and DISABLES Confirm and generate', async () => {
+    await driveToReview(DIRECT_SPEAKER_B);
+    const generate = screen.getByRole('button', { name: /confirm and generate/i }) as HTMLButtonElement;
+    expect(generate.disabled).toBe(true);
+    const unresolved = screen.getByRole('list', { name: /unresolved items/i });
+    expect(unresolved.textContent).toMatch(/cannot directly drive/i);
+    expect(unresolved.textContent).toContain('CDS-25148-L100');
+    // no invented amplifier anywhere on the review screen
+    expect(screen.getByRole('main').textContent).not.toContain('TPA711');
+    // clicking the disabled control creates no design
+    fireEvent.click(generate);
+    expect(screen.queryByRole('heading', { name: /design result/i })).toBeNull();
+  });
+
+  it('POST /api/generate refuses server-side with the typed generation-blocked code', async () => {
+    const gate = await route(liveDeps(DIRECT_SPEAKER_B), 'POST', API_PATHS.generate, {
+      requirements: DIRECT_SPEAKER_B,
+      state: initialContinuationState(),
+    });
+    expect(gate.status).toBe(409);
+    expect(gate.body).toMatchObject({ ok: false, error: { code: 'generation-blocked' } });
+    expect(gate.body).not.toHaveProperty('design');
+  });
+});
+
+describe('TEST C at the browser — every distinct root cause is visible at once', () => {
+  it('shows missing power AND the capability gap AND the forbidden-hardware incompatibility', async () => {
+    await driveToReview(MP3_FORBIDDEN_C);
+    const generate = screen.getByRole('button', { name: /confirm and generate/i }) as HTMLButtonElement;
+    expect(generate.disabled).toBe(true);
+    const text = screen.getByRole('list', { name: /unresolved items/i }).textContent ?? '';
+    expect(text).toMatch(/power source not specified/i); // missing power…
+    expect(text).toMatch(/physical output stage/i); // …the unsupported capability…
+    expect(text).toMatch(/SD card/); // …and the forbidden-support incompatibility
+    expect(text).toMatch(/simple tones/i); // the remediation direction
   });
 });
 

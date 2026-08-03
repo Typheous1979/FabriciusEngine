@@ -20,9 +20,10 @@
 // ENGAGEMENT: only the 'speaker' / 'audio-amplifier' function tags engage this assessment. Legacy
 // shapes keep their existing behavior byte-identical (no audioChain key on the result).
 
-import type { Requirements } from '../shared/models/requirements';
+import type { AudioIntent, Requirements } from '../shared/models/requirements';
 import type { Part } from '../shared/models/part';
 import type { CheckStatus } from './types';
+import type { PowerBlocker } from './power-chain';
 import { numericAttr, stringAttr } from './attr/attribute-access';
 import { SUPPLY_TOLERANCE_V } from './power-compat';
 
@@ -354,19 +355,66 @@ export interface AudioResolved {
 }
 
 export interface AudioChainAssessment {
-  /** False when no audio function tag engaged the assessment — nothing below applies. */
+  /** False when nothing audio engaged the assessment — nothing below applies. */
   engaged: boolean;
   /** violated > unknown > satisfied (worst engaged condition). */
   status: CheckStatus;
   /** Novice-readable unresolved lines (empty when satisfied). */
   unresolved: string[];
+  /** The GATE-BLOCKING conditions (operator Tests B/C): the intent-derived classes — unsupported
+   *  requested capability, forbidden support hardware, and the direct-drive violation — each with a
+   *  stable code, ownership, and condition-specific remediation. Deliberately NOT every unresolved
+   *  line: generic catalog gaps (missing parts/evidence) stay non-blocking honest omissions. */
+  blockers: PowerBlocker[];
   /** Present exactly when satisfied. */
   resolved?: AudioResolved;
 }
 
-/** Engagement is decided ONLY by the audio function tags — never by io counts or notes. */
+/** Engagement: the audio function tags OR a structured audio intent — never io counts or notes. */
 export function audioChainEngaged(req: Requirements): boolean {
-  return req.functions.includes('speaker') || req.functions.includes('audio-amplifier');
+  return (
+    req.functions.includes('speaker') ||
+    req.functions.includes('audio-amplifier') ||
+    req.audio !== undefined
+  );
+}
+
+// ---- intent-derived blockers (operator Tests B/C) --------------------------------------------------
+
+const CAPABILITY_REMEDIATION =
+  'Change the request to simple tones, or allow a supported playback architecture (storage and decoding hardware) to be represented.';
+const FORBIDDEN_REMEDIATION = 'Change to simple tones, or allow a supported playback architecture.';
+const DIRECT_DRIVE_REMEDIATION =
+  'The catalog evidence supports driving this speaker only through an amplifier — allow an amplifier stage, or choose different audio hardware.';
+
+/**
+ * The REQUIREMENTS-DECIDABLE audio intent blockers (pure over the Requirements — the review model's
+ * sync layer, mirroring powerChainReviewBlockers): a requested capability the hardware model cannot
+ * satisfy, and support hardware the person explicitly forbade. The catalog-verified direct-drive
+ * blocker arrives separately through the eligibility preflight (it names resolved parts).
+ */
+export function audioIntentReviewBlockers(req: Requirements): PowerBlocker[] {
+  const intent = req.audio;
+  const out: PowerBlocker[] = [];
+  if (intent?.capability === 'music-playback' || intent?.capability === 'voice') {
+    const what =
+      intent.capability === 'voice' ? 'voice audio' : 'music/recorded-audio (MP3/WAV) playback';
+    out.push({
+      code: 'audio-capability-unsupported',
+      ownership: 'catalog-resolvable',
+      message: `${what} was requested, but an amplifier and a speaker satisfy only the physical output stage — storage, decoding, and stream-source hardware are not represented, so the playback request stays unsatisfied`,
+      remediation: CAPABILITY_REMEDIATION,
+    });
+    if ((intent.forbiddenSupport?.length ?? 0) > 0) {
+      out.push({
+        code: 'audio-support-forbidden',
+        ownership: 'design-incompatible',
+        message: `the requested playback needs storage/decoding support hardware that was explicitly forbidden (${(intent.forbiddenSupport ?? []).join(', ')}) — the arrangement cannot work as requested, and the forbidden hardware will not be invented`,
+        remediation: FORBIDDEN_REMEDIATION,
+      });
+    }
+  }
+  return out;
 }
 
 export interface AudioChainInputs {
@@ -391,24 +439,50 @@ export interface AudioChainInputs {
  */
 export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): AudioChainAssessment {
   if (!audioChainEngaged(req)) {
-    return { engaged: false, status: 'satisfied', unresolved: [] };
+    return { engaged: false, status: 'satisfied', unresolved: [], blockers: [] };
   }
 
+  const intent: AudioIntent | undefined = req.audio;
   const violations: string[] = [];
   const unknowns: string[] = [];
+  const blockers: PowerBlocker[] = [];
+
+  // Intent-derived capability blockers (operator Test C): a music/voice request is never satisfied
+  // by the physical output stage; explicitly forbidden support hardware makes it design-
+  // incompatible. Same wording as the review's sync layer (single-sourced above).
+  for (const blocker of audioIntentReviewBlockers(req)) {
+    blockers.push(blocker);
+    if (blocker.ownership === 'design-incompatible') {
+      violations.push(blocker.message);
+    } else {
+      unknowns.push(blocker.message);
+    }
+  }
+
+  // The explicit direct-drive claim (operator Test B): "connected directly to a GPIO pin", or an
+  // amplifier explicitly refused. The refusal is BINDING — no amplifier is resolved or invented —
+  // and no catalog evidence models a direct controller→speaker arrangement, so the design AS
+  // DESCRIBED is proven incompatible (violated), never merely unknown.
+  const directClaim = intent?.directToController === true || intent?.amplifierRefused === true;
 
   // The amplifier: a speaker is never driven directly from a controller pin, so the amplifier is a
-  // REQUIRED element of every audio path (no catalog evidence models a direct arrangement).
-  const amp = inputs.amplifier;
+  // REQUIRED element of every buildable audio path (no catalog evidence models a direct
+  // arrangement). Skipped entirely under a direct claim — reporting "no amplifier is available"
+  // beside an explicit refusal would misstate the refusal as a catalog gap.
+  const amp = directClaim ? undefined : inputs.amplifier;
   const ampPath = amp === undefined ? undefined : ampAudioPath(amp);
-  if (amp === undefined) {
-    unknowns.push(
-      'no audio amplifier is available in the catalog — a speaker is never driven directly from a controller pin, so the audio path cannot be built',
-    );
-  } else if (ampPath === undefined) {
-    unknowns.push(
-      `${amp.mpn} has no fully modeled audio path in the catalog (supply range, supported load range, signal input, speaker outputs, power and ground paths, a documented output-power operating condition, and evidence are all required)`,
-    );
+  if (!directClaim) {
+    if (amp === undefined) {
+      unknowns.push(
+        intent?.amplifierPart !== undefined
+          ? `the named amplifier "${intent.amplifierPart}" does not resolve to an exact catalog part — nothing was substituted`
+          : 'no audio amplifier is available in the catalog — a speaker is never driven directly from a controller pin, so the audio path cannot be built',
+      );
+    } else if (ampPath === undefined) {
+      unknowns.push(
+        `${amp.mpn} has no fully modeled audio path in the catalog (supply range, supported load range, signal input, speaker outputs, power and ground paths, a documented output-power operating condition, and evidence are all required)`,
+      );
+    }
   }
 
   // The application support network (consultant correction): the amplifier's datasheet topology —
@@ -432,11 +506,16 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
     }
   }
 
-  // The speaker: exact resolution + complete safety-relevant data.
+  // The speaker: exact resolution + complete safety-relevant data. A NAMED speaker resolves by
+  // exact identity or not at all — never a category substitute.
   const speaker = inputs.speaker;
   const speakerData = speaker === undefined ? undefined : speakerAudioData(speaker);
   if (speaker === undefined) {
-    unknowns.push('no speaker is available in the catalog');
+    unknowns.push(
+      intent?.speakerPart !== undefined
+        ? `the named speaker "${intent.speakerPart}" does not resolve to an exact catalog part — nothing was substituted`
+        : 'no speaker is available in the catalog',
+    );
   } else if (speakerData === undefined) {
     unknowns.push(
       `${speaker.mpn} lacks catalog audio evidence (nominal impedance, rated input power, terminal paths, and evidence are all required)`,
@@ -452,6 +531,27 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
     unknowns.push(
       `${inputs.mcuPart.mpn} has no modeled tone-signal output in the catalog — the controller signal cannot be verified`,
     );
+  }
+
+  // The direct-drive violation (operator Test B): built AFTER the resolutions so the explanation
+  // names the modeled signal output and the exact speaker where they resolved.
+  if (directClaim) {
+    const mcuName = inputs.mcuPart?.mpn ?? 'the controller';
+    const toneDesc = tone !== undefined ? `modeled tone-signal output (${tone.path})` : 'signal output';
+    const spkName = speaker?.mpn ?? intent?.speakerPart ?? 'the speaker';
+    const spkZ = speakerData !== undefined ? ` ${speakerData.impedanceOhms} Ω` : '';
+    const refusalTail =
+      intent?.amplifierRefused === true
+        ? ', and the amplifier was explicitly refused'
+        : ', and the described arrangement bypasses any amplifier';
+    const message = `${mcuName}'s ${toneDesc} is a logic-level signal that cannot directly drive the ${spkName}${spkZ} speaker — no catalog evidence supports a direct controller-to-speaker arrangement${refusalTail}; the design as described cannot work`;
+    blockers.push({
+      code: 'audio-direct-drive-violated',
+      ownership: 'design-incompatible',
+      message,
+      remediation: DIRECT_DRIVE_REMEDIATION,
+    });
+    violations.push(message);
   }
 
   // The rail the amplifier would run from: declared, and proven where the power chain is engaged.
@@ -501,10 +601,10 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
 
   const unresolved = [...violations, ...unknowns];
   if (violations.length > 0) {
-    return { engaged: true, status: 'violated', unresolved };
+    return { engaged: true, status: 'violated', unresolved, blockers };
   }
   if (unknowns.length > 0) {
-    return { engaged: true, status: 'unknown', unresolved };
+    return { engaged: true, status: 'unknown', unresolved, blockers };
   }
 
   if (
@@ -521,6 +621,7 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
       engaged: true,
       status: 'unknown',
       unresolved: ['the audio path could not be fully resolved against the catalog'],
+      blockers,
     };
   }
 
@@ -564,5 +665,5 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
       { path: network.shutdownPath, state: network.shutdownState, meaning: network.shutdownMeaning },
     ],
   };
-  return { engaged: true, status: 'satisfied', unresolved: [], resolved };
+  return { engaged: true, status: 'satisfied', unresolved: [], blockers: [], resolved };
 }

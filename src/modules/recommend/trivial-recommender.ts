@@ -242,6 +242,41 @@ export async function resolveAudioSupport(
 }
 
 /**
+ * Resolve the audio pair honoring the STRUCTURED INTENT (operator Tests A/B) — EXPORTED as the
+ * single source shared with the generation-eligibility preflight, so the gate and the recommender
+ * can never resolve differently:
+ *   - an explicit amplifier refusal is BINDING: no amplifier is resolved, let alone invented;
+ *   - a NAMED part resolves by exact identity (shared resolver) or not at all — unresolvable or
+ *     wrong-category names yield null (honest absence, never a category substitute);
+ *   - unnamed parts fall back to the controlled-category walk (the original behavior).
+ */
+export async function resolveAudioHardware(
+  req: Requirements,
+  provider: ComponentSearchProvider,
+): Promise<{ amplifier: Part | null; speaker: Part | null; support: Map<SupportKey, Part> }> {
+  const intent = req.audio;
+  let amplifier: Part | null = null;
+  if (intent?.amplifierRefused !== true && intent?.directToController !== true) {
+    if (intent?.amplifierPart !== undefined) {
+      const exact = await provider.resolveExact(intent.amplifierPart);
+      amplifier = exact !== null && partCategoryOf(exact) === 'audio-amplifier' ? exact : null;
+    } else {
+      amplifier = await firstInCategory(provider, ['audio-amplifier']);
+    }
+  }
+  let speaker: Part | null;
+  if (intent?.speakerPart !== undefined) {
+    const exact = await provider.resolveExact(intent.speakerPart);
+    speaker = exact !== null && partCategoryOf(exact) === 'speaker' ? exact : null;
+  } else {
+    speaker = await firstInCategory(provider, ['speaker']);
+  }
+  const support =
+    amplifier !== null ? await resolveAudioSupport(amplifier, provider) : new Map<SupportKey, Part>();
+  return { amplifier, speaker, support };
+}
+
+/**
  * The battery holder for a captured battery source — EXPORTED as the single source shared with the
  * generation-eligibility preflight (the review surface shows the same holder the recommender would
  * place). A NAMED holder (supply.sourceHardware, the operator root-cause fix) resolves by exact
@@ -398,18 +433,16 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
   // exists to withhold; the omission surface + the audioChain disclosure carry the honesty). The
   // chain rides the PROVEN rail: an engaged-but-unsatisfied power chain keeps audio unknown.
   const audioParts: Selection['audioParts'] = { amplifier: null, speaker: null };
-  let audioChain: AudioChainAssessment = { engaged: false, status: 'satisfied', unresolved: [] };
+  let audioChain: AudioChainAssessment = { engaged: false, status: 'satisfied', unresolved: [], blockers: [] };
   const audioHardware: Selected[] = [];
   const audioSupport: Selection['audioSupport'] = [];
   if (audioChainEngaged(req)) {
-    audioParts.amplifier = await firstInCategory(provider, ['audio-amplifier']);
-    audioParts.speaker = await firstInCategory(provider, ['speaker']);
-    // The application support network resolves alongside the pair (consultant correction): each
-    // datasheet-required component to an exact catalog part by unit-aware value match.
-    const support =
-      audioParts.amplifier !== null
-        ? await resolveAudioSupport(audioParts.amplifier, provider)
-        : new Map<SupportKey, Part>();
+    // Intent-honoring resolution (the shared exported resolver — the eligibility gate uses the SAME
+    // one): refusals binding, named parts exact-or-nothing, unnamed via the controlled categories.
+    const resolved = await resolveAudioHardware(req, provider);
+    audioParts.amplifier = resolved.amplifier;
+    audioParts.speaker = resolved.speaker;
+    const support = resolved.support;
     audioChain = assessAudioChain(req, {
       mcuPart: mcuPart ?? undefined,
       amplifier: audioParts.amplifier ?? undefined,
