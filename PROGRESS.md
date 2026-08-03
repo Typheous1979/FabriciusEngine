@@ -83,8 +83,13 @@ VIN → 3.3 V rail" (satisfied chains only); extraction guidance forbids holders
 pin-guessing from prose. Red-first (7 captured failing; +11 tests net); Test B unchanged. Gate:
 ci:canonical **PASS 13.2s** — test **901 | 25 skipped (91 files)** · eval 9/9 1.000 · smoke 7/7 ·
 properties 4/4 seed 20260705. **Full adversary NOT re-run per the operator's scope ruling (diff
-confined to this correction; assessor/safety verdicts untouched); ONE targeted operator live
-recheck of Test A on this head is REQUIRED before merge.**
+confined to this correction; assessor/safety verdicts untouched). OPERATOR LIVE RECHECK OF TEST A
+ON `16bdf1d`: PASSED (2026-08-03)** — review displayed "4.8–6.2 V source → Keystone Electronics
+2478 holder → Traco Power TSR 1-2433 VIN → 3.3 V rail", Confirm and generate enabled, Design
+Result Ready for review, BOM = exact holder + regulator, wiring BT1.+→VR1.VIN / VR1.VOUT→VCC /
+shared GND, current-thermal-battery-life explicitly unchecked; Test B stands blocked
+(design-incompatible, no invented regulator). **MERGE OF PR #90 AUTHORIZED by the operator** —
+pinned merge commit, closes nothing; #22/#68/#85 stay OPEN.
 
 **CI: keyless canonical gate (branch `ci/keyless-canonical-gate`, off main `ef71441` = PR #82 merge;
 issue #86 slice 1). PR OPEN, closes nothing.** `.github/workflows/ci.yml` rewritten from the partial

@@ -1,7 +1,21 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
-## 2026-08-03 — feat/power-source-hardware: source hardware is not a conversion path (operator root-cause fix, PR #90)
+## 2026-08-03 — PR #90: operator live validation of Test A on `16bdf1d` — PASSED; merge authorized
+- **The operator ran Test A live on head `16bdf1d`:** Requirements Review displayed the full proven
+  chain — **4.8–6.2 V source → Keystone Electronics 2478 holder → Traco Power TSR 1-2433 VIN →
+  3.3 V rail** — Confirm and generate was ENABLED, the Design Result was **Ready for review**, the
+  BOM included exactly the named holder (2478) and regulator (TSR 1-2433), the wiring included
+  **BT1.+ → VR1.VIN**, **VR1.VOUT → VCC**, and the shared ground, and current draw, regulator
+  thermal behavior, and battery life remained EXPLICITLY unchecked (the voltage-only disclaimer).
+- **Test B stands as previously confirmed:** the direct four-AA → ESP32 VDD arrangement is blocked
+  as PROVEN VIOLATED (design-incompatible) without inventing a regulator.
+- **Validation stack now complete for this PR:** deterministic gate green on every head; attended
+  paid adversary suite CLEAN on `c4af1e5` (05:19Z run, receipt on the PR); the `16bdf1d` diff
+  confined to the source-hardware/input-path correction under the operator's scope ruling (no
+  adversary rerun required); operator live Test A recheck PASSED on `16bdf1d`. Merge of PR #90 is
+  authorized by the operator — merge-commit, pinned `--match-head-commit`, closing no issues;
+  #22/#68/#85 stay OPEN (this is #68's first representable slice, not closure).
 - **The operator's Test-A recheck isolated the true root cause:** extraction had NO home for the
   named holder, so it stuffed "Keystone Electronics 2478" into `transition.inputPath` — and the
   verifier PROPERLY refused the borrowed path against the modeled VIN (the exact converter itself
