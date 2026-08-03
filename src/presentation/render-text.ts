@@ -86,6 +86,13 @@ export function renderArtifactText(result: RecommendationResult): string {
     }
   }
 
+  // 3c. Power-chain scope note (#68 slice 1) — present ONLY on engaged shapes, so every legacy
+  //     render stays byte-identical. Voltage compatibility is stated as exactly that, nothing more.
+  if (m.powerChainNote !== undefined) {
+    lines.push('');
+    lines.push(m.powerChainNote);
+  }
+
   // 3(final). Structural checks — tier-labeled verdicts in the shared honesty wording (ADR-0014),
   //    rendered LAST so the wiring above is never read as the output of these checks.
   lines.push('');

@@ -41,6 +41,11 @@ export const PART_CATEGORIES = [
   // Increment D (#46, operator-signed): the formerly tag-less classes, served.
   'gps-module',
   'reed-switch',
+  // Power-source hardware (#68/#85 slice 1): NOT function-tag-driven — these parts arrive through the
+  // captured supply state (source + sourceVolts + a verified transition claim), never through
+  // FUNCTION_TAGS, so no extraction-vocabulary or arbitraries-mirror change rides this addition.
+  'battery-holder',
+  'voltage-regulator',
 ] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
 
@@ -66,6 +71,9 @@ export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
   // Increment D (#46): the formerly tag-less classes.
   'GPS Modules': 'gps-module',
   'Reed Switches': 'reed-switch',
+  // Power-source hardware (#68/#85 slice 1).
+  'Battery Holders': 'battery-holder',
+  'DC DC Converters': 'voltage-regulator',
 };
 
 // Many-to-many: function tag -> the categories that satisfy it. Omitted tags: MCU-intrinsic ones live in

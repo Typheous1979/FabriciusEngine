@@ -6,6 +6,7 @@ import type { ComponentSearchProvider } from './component-search-provider';
 import type { Part, ParametricAttribute } from '../../shared/models/part';
 import { partCategoryOf, type PartCategory } from '../../shared/models/part-category';
 import { normalizeAttributeValue } from './normalize';
+import { resolveExactPart } from '../../shared/models/exact-part-identity';
 import { FIXTURE_PARTS, type RawPart } from './fixtures/parts';
 
 const PROVIDER = 'fixture';
@@ -60,6 +61,10 @@ export class FixtureComponentSearchProvider implements ComponentSearchProvider {
 
   getByMpn(mpn: string): Promise<Part | null> {
     return Promise.resolve(ALL_PARTS.find((p) => p.mpn === mpn) ?? null);
+  }
+
+  resolveExact(name: string): Promise<Part | null> {
+    return Promise.resolve(resolveExactPart(name, ALL_PARTS) ?? null);
   }
 
   // EXACT controlled-category match: normalize each Part's free-text category via partCategoryOf and

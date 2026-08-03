@@ -129,6 +129,21 @@ export interface BoardPowerPath {
   evidence: string;
 }
 
+/** A CONVERTER part's modeled power path: the board convention PLUS an explicit output path — a
+ *  discrete regulator must name where the regulated rail leaves it (VOUT), not just what it makes. */
+export interface ConverterPowerPath extends BoardPowerPath {
+  outputPath: string;
+}
+
+export function converterPowerPath(part: Part): ConverterPowerPath | undefined {
+  const base = boardPowerPath(part);
+  const outputPath = stringAttr(part, 'power_output_path');
+  if (base === undefined || outputPath === undefined) {
+    return undefined;
+  }
+  return { ...base, outputPath };
+}
+
 export function boardPowerPath(part: Part): BoardPowerPath | undefined {
   const path = stringAttr(part, 'power_input_path');
   const acceptedMinVolts = numericAttr(part, 'power_input_min');
@@ -208,12 +223,23 @@ function worst(statuses: CheckStatus[]): CheckStatus {
   return 'satisfied';
 }
 
+export interface PowerChainOptions {
+  /** Resolve a `via:'part'` claim's EXACT named catalog part (claim.part → an exact-mpn lookup done
+   *  by the caller). Never a category guess: `satisfied` requires the exact part. Absent, every part
+   *  claim stays `unknown`. */
+  converterFor?: (claim: { part?: string; inputPath?: string; toVolts: number }) => Part | undefined;
+}
+
 /**
  * Assess the whole source→rail chain. `boardPart` is the design's selected microcontroller board
  * (the only board an intrinsic claim can be about) — absent, every intrinsic claim is `unknown`.
  * Pure and synchronous like every check: resolution happens in the caller.
  */
-export function assessPowerChain(req: Requirements, boardPart: Part | undefined): PowerChainAssessment {
+export function assessPowerChain(
+  req: Requirements,
+  boardPart: Part | undefined,
+  opts: PowerChainOptions = {},
+): PowerChainAssessment {
   const supply = req.supply;
   if (!powerChainEngaged(supply)) {
     return {
@@ -264,15 +290,107 @@ export function assessPowerChain(req: Requirements, boardPart: Part | undefined)
 
     for (const claim of claims) {
       if (claim.via === 'part') {
-        // v1 has no representable converter hardware (#68): a described converter part is recorded
-        // as the claim it is, and can never assess satisfied until a real catalog part proves it.
+        // The via:'part' arm (#68 slice 1): a described converter is verified against its EXACTLY
+        // NAMED catalog part — modeled input/output paths, bounded accepted range, and evidence all
+        // required. No name, no resolution, or incomplete modeling => unknown (the claim stays a
+        // claim). Proven range or output incompatibility => violated. Never a category guess, never
+        // a fabricated converter.
+        if (claim.part === undefined) {
+          verdicts.push({
+            toVolts: rail,
+            via: 'part',
+            status: 'unknown',
+            reason: 'the described converter is a claim with no exact catalog part named — power conversion cannot be verified without one',
+            code: 'converter-part-unproven',
+            ownership: 'catalog-resolvable',
+          });
+          continue;
+        }
+        const converter = opts.converterFor?.(claim);
+        if (converter === undefined) {
+          verdicts.push({
+            toVolts: rail,
+            via: 'part',
+            status: 'unknown',
+            reason: `the described converter "${claim.part}" does not resolve to an exact catalog part — it remains an unverified claim`,
+            code: 'converter-part-unproven',
+            ownership: 'catalog-resolvable',
+          });
+          continue;
+        }
+        const path = converterPowerPath(converter);
+        if (path === undefined) {
+          verdicts.push({
+            toVolts: rail,
+            via: 'part',
+            status: 'unknown',
+            reason: `${converter.mpn} has no fully modeled power path in the catalog (named input and output paths, a bounded accepted range, and evidence are all required)`,
+            code: 'converter-path-unmodeled',
+            ownership: 'catalog-resolvable',
+          });
+          continue;
+        }
+        if (claim.inputPath !== undefined && claim.inputPath.toUpperCase() !== path.path.toUpperCase()) {
+          verdicts.push({
+            toVolts: rail,
+            via: 'part',
+            status: 'unknown',
+            reason: `the claim names input path "${claim.inputPath}" but ${converter.mpn}'s modeled input path is "${path.path}" — one path's capability is never applied to another`,
+            code: 'converter-path-borrowed',
+            ownership: 'catalog-resolvable',
+          });
+          continue;
+        }
+        if (!near(path.outputRailVolts, rail)) {
+          verdicts.push({
+            toVolts: rail,
+            via: 'part',
+            status: 'violated',
+            reason: `${converter.mpn} produces a fixed ${path.outputRailVolts}V output at ${path.outputPath}, not the claimed ${rail}V rail — proven output incompatibility (${path.evidence})`,
+            code: 'transition-output-mismatch',
+            ownership: 'design-incompatible',
+          });
+          continue;
+        }
+        const upperBound = knownUpperBound(source);
+        if (upperBound !== undefined && upperBound > path.acceptedMaxVolts) {
+          verdicts.push({
+            toVolts: rail,
+            via: 'part',
+            status: 'violated',
+            reason: `the source can reach ${upperBound}V but ${converter.mpn} ${path.path} accepts at most ${path.acceptedMaxVolts}V (${path.evidence})`,
+            code: 'transition-range-violated',
+            ownership: 'design-incompatible',
+          });
+          continue;
+        }
+        if (!source.bounded || source.minVolts === undefined || source.maxVolts === undefined) {
+          verdicts.push({
+            toVolts: rail,
+            via: 'part',
+            status: 'unknown',
+            reason: `the source voltage range is not established (${source.detail}) — a nominal voltage alone never proves a conversion`,
+            code: 'source-range-unbounded',
+            ownership: 'conversation-resolvable',
+          });
+          continue;
+        }
+        if (source.minVolts < path.acceptedMinVolts) {
+          verdicts.push({
+            toVolts: rail,
+            via: 'part',
+            status: 'violated',
+            reason: `the source can fall to ${source.minVolts}V, below the ${path.acceptedMinVolts}V minimum ${converter.mpn} ${path.path} accepts (${path.evidence})`,
+            code: 'transition-range-violated',
+            ownership: 'design-incompatible',
+          });
+          continue;
+        }
         verdicts.push({
           toVolts: rail,
           via: 'part',
-          status: 'unknown',
-          reason: `the described converter${claim.part !== undefined ? ` "${claim.part}"` : ''} is a claim, not a catalog-proven part — power hardware is not yet representable (#68)`,
-          code: 'converter-part-unproven',
-          ownership: 'catalog-resolvable',
+          status: 'satisfied',
+          reason: `${converter.mpn} ${path.path} accepts ${path.acceptedMinVolts}-${path.acceptedMaxVolts}V (source ${source.minVolts}-${source.maxVolts}V) and produces the ${rail}V rail at ${path.outputPath} — ${path.evidence}`,
         });
         continue;
       }

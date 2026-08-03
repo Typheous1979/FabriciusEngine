@@ -94,6 +94,7 @@ describe('unknown: a powered part whose voltage is unavailable is withheld (not 
   const unknownProvider: ComponentSearchProvider = {
     search: (q) => fixtures.search(q),
     getByMpn: (m) => fixtures.getByMpn(m),
+    resolveExact: (n) => fixtures.resolveExact(n),
     searchByCategory: async (cat) => (cat === 'temperature-sensor' ? [noVoltageSensor] : fixtures.searchByCategory(cat)),
   };
 

@@ -69,6 +69,22 @@ export interface PowerTransition {
   inputPath?: string;
 }
 
+/** The roles source hardware can play. Exactly one today; additive by design. */
+export const SOURCE_HARDWARE_ROLES = ['battery-holder'] as const;
+export type SourceHardwareRole = (typeof SOURCE_HARDWARE_ROLES)[number];
+
+/**
+ * Physical SOURCE hardware the person named (operator root-cause ruling, PR #90): a battery holder
+ * is not a conversion path and must never ride a transition's `part` or `inputPath` — those belong
+ * to the CONVERTER. Verbatim capture like every claim; identity resolution happens downstream
+ * through the shared exact resolver, and electrical data only ever comes from the resolved entry.
+ */
+export interface SourceHardware {
+  role: SourceHardwareRole;
+  /** The part as the person named it, verbatim (e.g. "Keystone Electronics 2478"). */
+  part: string;
+}
+
 export const FUNCTION_TAGS = [
   'temperature', 'humidity', 'soil-moisture', 'motion-pir', 'distance', 'light',
   'display-oled', 'display-lcd', 'display-led', 'addressable-led-strip', 'button', 'relay',
@@ -108,6 +124,9 @@ export interface Requirements {
     /** Power-chain feasibility (additive): the source's voltage description. Presence ENGAGES the
      *  deterministic chain assessment; absence keeps legacy behavior byte-identical. */
     sourceVolts?: SourceVolts;
+    /** Named physical source hardware (additive; operator root-cause fix): the holder's own home —
+     *  never a transition's part/inputPath. Does NOT engage the chain assessment by itself. */
+    sourceHardware?: SourceHardware[];
     /** Power-chain feasibility (additive): described source→rail conversion CLAIMS (never proof). */
     transitions?: PowerTransition[];
   };
@@ -197,6 +216,20 @@ export const requirementsSchema = {
             maxVolts: { type: 'number', minimum: 0 },
             chemistry: { type: 'string' },
             cellCount: { type: 'integer', minimum: 1 },
+          },
+        },
+        // Named physical source hardware (additive; operator root-cause fix): the battery holder's
+        // own home. A holder is NOT a conversion path — transitions keep converter identity only.
+        sourceHardware: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['role', 'part'],
+            properties: {
+              role: { enum: [...SOURCE_HARDWARE_ROLES] },
+              part: { type: 'string' },
+            },
           },
         },
         transitions: {

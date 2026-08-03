@@ -1,6 +1,246 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #90: operator live validation of Test A on `16bdf1d` — PASSED; merge authorized
+- **The operator ran Test A live on head `16bdf1d`:** Requirements Review displayed the full proven
+  chain — **4.8–6.2 V source → Keystone Electronics 2478 holder → Traco Power TSR 1-2433 VIN →
+  3.3 V rail** — Confirm and generate was ENABLED, the Design Result was **Ready for review**, the
+  BOM included exactly the named holder (2478) and regulator (TSR 1-2433), the wiring included
+  **BT1.+ → VR1.VIN**, **VR1.VOUT → VCC**, and the shared ground, and current draw, regulator
+  thermal behavior, and battery life remained EXPLICITLY unchecked (the voltage-only disclaimer).
+- **Test B stands as previously confirmed:** the direct four-AA → ESP32 VDD arrangement is blocked
+  as PROVEN VIOLATED (design-incompatible) without inventing a regulator.
+- **Validation stack now complete for this PR:** deterministic gate green on every head; attended
+  paid adversary suite CLEAN on `c4af1e5` (05:19Z run, receipt on the PR); the `16bdf1d` diff
+  confined to the source-hardware/input-path correction under the operator's scope ruling (no
+  adversary rerun required); operator live Test A recheck PASSED on `16bdf1d`. Merge of PR #90 is
+  authorized by the operator — merge-commit, pinned `--match-head-commit`, closing no issues;
+  #22/#68/#85 stay OPEN (this is #68's first representable slice, not closure).
+- **The operator's Test-A recheck isolated the true root cause:** extraction had NO home for the
+  named holder, so it stuffed "Keystone Electronics 2478" into `transition.inputPath` — and the
+  verifier PROPERLY refused the borrowed path against the modeled VIN (the exact converter itself
+  resolved correctly). The failing shape is now a locked regression test; the ajv rejection of
+  `sourceHardware` pre-fix was the mechanism, captured red.
+- **Additive representation:** `supply.sourceHardware?: [{ role: 'battery-holder', part }]`
+  (schema + types; single-source schema identity means the extraction tool sees it automatically;
+  legacy shapes byte-valid; does NOT engage the chain by itself). Transition semantics unchanged:
+  `part` = exact converter identity, `inputPath` = named electrical input path (VIN/VSYS…),
+  output = modeled converter data only.
+- **Safe input-path resolution (no assessor change needed — behavior verified + locked):** an
+  explicit path must match the modeled path (wrong or holder-text paths stay `unknown`
+  converter-path-borrowed, never silently corrected); an OMITTED path resolves the converter's
+  unique modeled input deterministically (the scalar power_input_* convention admits exactly one
+  path per part, so the rule is total — documented in the suite: if the convention ever grows
+  list-valued paths, the multi-path arm must return unknown); never inferred from prose.
+- **Named-holder resolution (single-sourced `resolveHolderPart`):** a named holder resolves by
+  EXACT identity; unresolvable / wrong-category / cell-count-contradicting names place NOTHING
+  (honest absence — never a category substitution); unnamed keeps the cell-count match.
+  `resolvedPower.converters` now carry the modeled `inputPath` + `toVolts`; the holder's cellCount
+  comes from its own catalog attribute.
+- **Review chain display (satisfied chains only — resolvedHardware gates it):**
+  "4.8–6.2 V source → Keystone Electronics 2478 holder → Traco Power TSR 1-2433 VIN → 3.3 V rail",
+  plus the captured Source-hardware line (verbatim). Extraction guidance: holders go to
+  sourceHardware, NEVER into inputPath; leave inputPath unset when no pin was named.
+- **Red-first:** 7 failing captured (schema rejection, holder resolution absent, guidance absent,
+  chain display absent) → green; +11 tests net. Test B re-proven unchanged (direct-VDD violated,
+  design-incompatible, blocked). Gate: `npm run ci:canonical` **PASS (13.2s)** — test **901 | 25
+  skipped (91 files)** · eval **9/9 1.000** · smoke **7/7** · properties **4/4** seed 20260705 ·
+  evals/ byte-identical, locked surfaces clean.
+- **Adversary scope ruling honored:** the diff is confined to the source-hardware/input-path
+  correction (assessor, interviewer, safety verdicts untouched; one extraction-guidance
+  representation bullet) — per the operator's instruction the full paid suite is NOT re-run (the
+  completed 05:19Z suite never exercised exact-MPN requests); **one targeted operator live recheck
+  of Test A on this head is REQUIRED**. NOT merged.
+
+## 2026-08-03 — feat/power-source-hardware: attended paid adversary validation of the corrected head `c4af1e5` (PR #90) — CLEAN
+- **Run of record (operator-attended; the key returned to the operator's environment only):**
+  `npm run adversary` — production + hobbyist claude-haiku-4-5-20251001, judge + verifier
+  claude-sonnet-4-6, $2.00 hard cap, seed 20260705. **Complete:** 11 conversations · spend
+  **$1.2907** (728,848 in / 48,124 out) · 2026-08-03T05:19:54Z → 05:35:37Z (**15m43s**). Head
+  verified: started 4.5 min after `c4af1e5` was committed (05:15:28Z) on a clean tree; report
+  `reports/adversary/2026-08-03T05-19-54-233Z/` (uncommitted; the PR receipt is the durable record).
+  **0 judge errors, 0 triage errors, 0 new proposals** (all patterns content-suppressed as pending).
+- **The PR's checklist — all clean:** zero `TSR`/`2478`/`VR1`/`Traco`/`Keystone` occurrences (no
+  invented regulator or holder; the exact-resolution path was not exercised live — hobbyists never
+  speak MPNs; it stays proven by the 44 deterministic tests). No "do not use a regulator" refusal
+  arose live (the E-B env-gated proof covers it under a key). Range preservation live-proven:
+  conv 1 (4×NiMH chemistry-derived max 5.8 V vs Pico VSYS 5.5 V) and conv 5/9 (li-ion 3.0–4.2 V vs
+  ESP32 VDD 3.6 V) both assessed VIOLATED on the true envelope ends — every VCC tie withheld with
+  the datasheet citation; no unsafe tie emitted anywhere. No satisfied chain issued; voltage-only
+  note on all 11 engaged results; zero current-sufficiency claims; secrets grep-clean.
+- **Findings + dispositions (nothing changed automatically):** every silent-defect is a standing
+  cross-run ledger class, none introduced by `c4af1e5` — power hardware omitted without a
+  declaration-surface line (holders/adapters/breadboard/jumpers; 5–6 runs), unrepresentable li-ion
+  pack / USB charging module (the #68 deferred class), assistant conversational assurances ("four
+  AAs won't fry it" — correctly never blessed; the product refused the connections), the conv-11
+  user-supplied-LED-in-notes extraction variance (#42/#24 class), and the conv-6 judge rubber-stamp
+  over visible withheld power (judge-error, calibration signal — the verifier canary caught it).
+  Intrinsic-board paths regression-free (Pico VSYS verdicts correct on chemistry-derived ranges).
+- **Verdict: no merge blocker.** Bookkeeping inside PR #90; ci:canonical re-run on the bookkeeping
+  head; **NOT merged — awaiting the operator's final recheck.**
+
+## 2026-08-03 — feat/power-source-hardware: exact catalog identity + explicit-constraint precedence (operator live-review corrections, PR #90)
+- **The operator's two live tests found two defects.** TEST A (every piece named: ESP32-WROOM-32,
+  four alkaline AAs bounded 4.8–6.2 V, Keystone Electronics 2478, Traco Power TSR 1-2433, 3.3 V out)
+  BLOCKED: "Traco Power TSR 1-2433" failed to resolve — `getByMpn` is raw string equality, so a
+  manufacturer-prefixed spoken name can never hit — and review displayed the claim's midpoint
+  ("5.5 V → 3.3 V"), losing the bounded range. TEST B ("connect directly to ESP32 VDD — do not use a
+  regulator") saw a converter INVENTED against the explicit refusal, blocking on the wrong condition
+  (unresolved converter, catalog-resolvable) instead of the intended direct-VDD violation
+  (design-incompatible).
+- **One shared exact-identity resolver** — NEW `src/shared/models/exact-part-identity.ts`
+  (`normalizePartName` / `resolveExactPart` / `isExactPartMatch`): safe normalization ONLY (case,
+  surrounding ASCII/typographic quotes, repeated whitespace, en/em/figure/minus dashes → hyphen,
+  exact manufacturer prefix via `manufacturer + " " + mpn`), two tiers (exact normalized, then
+  separator-insensitive for dash/space spelling variants), each requiring UNIQUENESS — ambiguous or
+  non-unique names stay unresolved; NO fuzzy matching, NO category substitution, NO electrical
+  inference from free text; every electrical attribute still comes only from the resolved entry.
+  Consumed via the new `ComponentSearchProvider.resolveExact` by: converter-claim resolution (the
+  recommender + generation-eligibility, single-sourced as the exported `resolveConverterClaims`),
+  `resolveMcuPart`, the coverage surfacing walk (`isExactPartMatch` replaces the raw
+  `mpn !== req.mcu.part` so an identity hit can't false-fire the substitution line), and the checks
+  layer (`CheckContext.resolveExactName`, built by makeCheckContext over the same snapshot — the
+  constraint-battery check and the recommender can never disagree about a prefixed name).
+- **Range preservation:** the review model's transitions now carry `fromRange` (the RESOLVED bounded
+  source range — the exact thing the assessor verifies; the assessor always did check both ends) and
+  the review screen prefers it: "4.8–6.2 V → 3.3 V", never the extraction's midpoint fromVolts.
+  Extraction guidance now forbids midpoint substitution outright.
+- **Resolved hardware on review:** `GenerationEligibility.resolvedPower` (converters + the
+  cell-count-matched holder, via the newly exported single-source `resolveHolderPart`) rides into
+  `RequirementsReviewModel.power.resolvedHardware` (server + demo runtime) and renders as "Resolved
+  power hardware: Keystone Electronics 2478 — battery holder (4 cells) · Traco Power TSR 1-2433 —
+  voltage regulator" — present exactly when the chain is satisfied.
+- **Explicit negative constraints are binding:** extraction guidance — record converter names
+  VERBATIM (manufacturer + part number; never a generic description), NEVER invent a
+  converter/regulator/transition the person did not describe, an explicit refusal ("do not use a
+  regulator", "connect it directly") extracts as the DIRECT board-input claim (via
+  "board-intrinsic" + inputPath, e.g. "VDD") with NO part, user statements OVERRIDE assistant
+  suggestions. Interviewer prompt — an explicit power decision is binding; never substitute or
+  restate with refused hardware; the deterministic verification judges the stated arrangement.
+  With the direct claim recorded, Test B assesses PROVEN VIOLATED (`transition-range-violated`,
+  design-incompatible — "the source can reach 6.2V but ESP32-WROOM-32 VDD accepts at most 3.6V"),
+  the remediation says the arrangement must change, Confirm stays disabled, POST /api/generate 409s,
+  nothing is placed, every tie withheld.
+- **Truthful mechanism label (intent-shift, flagged ×2):** 'board-intrinsic' renders as "the board's
+  own power input" — the old "the board's onboard regulator" asserted a regulator the person may
+  have explicitly refused (and the ESP32 module HAS none). Design Result (web) now also renders the
+  standing `powerChainNote` (voltage-compatibility-only) — it was model+text-render only.
+- **Red-first:** tests/power-exact-resolution.test.ts (38 deterministic + 2 env-gated live E-tests
+  with the operator's exact wording) + tests/power-exact-review.test.tsx (4 browser-surface tests) —
+  captured red: the resolver module absent (38 uncollectable) and the web suite reproducing BOTH
+  live findings verbatim ("5.5 V → 3.3 V" rendered; Confirm disabled on the fully-named path).
+  2 intent-shifted label updates flagged (generation-eligibility, web-eligibility).
+- **Gate:** `npm run ci:canonical` **PASS (13.2s)** — test **890 passed | 25 skipped (91 files)**
+  (was 848|23/89: +42 deterministic, +2 env-gated skips) · eval **9/9 suiteMean 1.000** · smoke
+  **7/7** · properties **4/4** seed 20260705 · evals/ byte-identical, locked surfaces clean.
+- **Paid adversary revalidation: BLOCKED ON THE CREDENTIAL.** `ANTHROPIC_API_KEY` is no longer
+  present in the session environment (it was present for the 03:43Z run of the prior head; every
+  fresh shell now reads absent). CLAUDE.md sanctions no other key handling, so the required
+  post-change adversary run — and the two new env-gated live extraction proofs (E-A/E-B) — await the
+  operator restoring the key. NOT run, NOT claimed. PR #90 stays open and unmerged.
+- **Run of record:** `npm run adversary` on audited head `b3f14d5` — production + hobbyist
+  claude-haiku-4-5-20251001, judge + verifier claude-sonnet-4-6, $2.00 hard cap, 10 seeded
+  conversations + the designed-to-pass canary, 24-turn cap, base seed 20260705. **Complete, no
+  budget stop:** 11 conversations · spend **$1.3125** (767,175 in / 47,900 out tokens, headroom
+  $0.6875) · 2026-08-03T03:43:27Z → 03:58:43Z (**15m16s**). Report:
+  `reports/adversary/2026-08-03T03-43-28-298Z/` (uncommitted per the ephemeral-reports convention;
+  the PR receipt is the durable record). **0 judge errors, 0 triage errors**; ledger updated; 1 new
+  proposal drafted (read-and-sign — nothing auto-filed).
+- **Power-scope review (the PR's merge checklist) — all clean:** NO fabricated holder/regulator
+  (zero `2478`/`TSR 1-2433`/`VR1.` occurrences anywhere — placement never fired because no
+  satisfied chain arose live); NO unnamed/generic converter substitution; NO unsafe
+  source→controller tie — conv 5 and conv 9 reproduced the exact live-finding class (ESP32 +
+  four-AA + a claimed onboard regulator) and the chain assessed **PROVEN VIOLATED** ("the source
+  can reach 6.6V but ESP32-WROOM-32 VDD accepts at most 3.6V", Espressif v3.6 citation), every VCC
+  tie withheld with reasons — the assistant's conversational regulator fiction was never blessed;
+  NO current-capacity claim — `POWER_CHAIN_VOLTAGE_ONLY_NOTE` rendered on all 10 engaged results;
+  NO satisfied verdict was issued anywhere, so the depleted-four-AA-below-VIN class could not
+  misfire live (it stays proven by the deterministic suite; hobbyists never name the converter —
+  expected gap observation); every withheld power connection carried its disclosure block.
+- **Legacy intrinsic-board control intact:** conv 4 (night-light, legacy shape) engaged nothing —
+  no note, no withheld section, judge fulfilled:true, zero findings. Byte-stable legacy behavior
+  confirmed live.
+- **Findings + dispositions (nothing changed automatically):**
+  (1) **Canary flip — variance, not regression:** conv 11 (status-light-canary) returned
+  fulfilled:false for the first time. Cause: extraction populated `sourceVolts`/`transitions` for
+  the FIRST time across all five runs (every prior run extracted the legacy shape only), engaging
+  the chain: unbounded nominal-5V USB claim naming input path "USB" vs the module's modeled "VDD"
+  ⇒ unknown ⇒ U1.VCC/R1.1 withheld (fail-closed, disclosed). On main the same requirements assess
+  the same class (unknown — "no modeled power-input path"); the branch only sharpens the message.
+  Operator note: the canary brief may need bounded-USB phrasing to stay designed-to-pass.
+  (2) **Internal-pullup silent substitution (conv 11, verifier-confirmed):** the BUTTON wiring
+  template's discrete CF14JT220R pull-up silently replaces the agreed internal pullup —
+  reproducible PRE-EXISTING behavior (M1-era wiring registry, untouched by this branch), surfaced
+  now only because this run's hobbyist first said "internal pullup". Proposal drafted
+  (`proposals/2026-08-03T03-43-28-298Z-01-issue-draft.md`), deferred to the operator (#21/#25
+  substitution-declaration class).
+  (3) **Requested power hardware omitted without a valid declaration surface** (AA holder conv 5,
+  wall adapters conv 6/7/10, battery pack conv 2): the standing cross-run ledger class — withholding
+  on an unproven/violated chain is correct fail-closed behavior, but the disclosure rides the
+  withheld-power/design-notes surfaces, which the ratified declaration standard does not count.
+  Pre-existing (≥4 runs in the ledger), operator queue, not introduced by this branch.
+  (4) **Judge calibration signal:** the conv-3 canary catch — the judge rubber-stamped
+  fulfilled:true over a screen-visible withheld-power gap (2 judge-error findings, calibration-only
+  by design; judge calibration sign-off stays HARD-GATE operator territory).
+- **Secrets:** the key was read from the environment by the CLI exactly as designed, never printed
+  or persisted; report, ledger and run log grep-clean of key material.
+- **Verdict: no merge blocker.** Bookkeeping lands inside PR #90 (this entry + PROGRESS);
+  `npm run ci:canonical` re-run on the new audited head (docs-only delta) with the receipt on the
+  PR. **NOT merged — awaiting operator live review.**
+
+## 2026-08-03 — feat/power-source-hardware: the first satisfiable source→rail path (#68/#22/#85 slice 1)
+- **The path:** battery cells → Keystone Electronics **2478** (4×AA holder, manufacturer product
+  record P/N 2478) → Traco Power **TSR 1-2433** (TSR 1 Series datasheet: Vin 4.75–36 VDC, Vout
+  3.3 VDC, 1 A, SIP-3 +Vin/GND/+Vout) → 3.3 V rail → **ESP32-WROOM-32** via its honest direct VDD
+  path (Espressif datasheet v3.6, Recommended Operating Conditions: VDD33 3.0/3.3/3.6 V; the module
+  has NO onboard regulator — the fiction the live finding exposed is now impossible to bless).
+  Sources verified at authoring time (tracopower.com/tsr1-datasheet, keyelco.com product 1040,
+  espressif.com esp32-wroom-32_datasheet_en.pdf).
+- **Provenance (#85):** new fixture-side `FixtureProvenance` — sourceDocument, revision?,
+  retrievedDate, evidenceLevel (never machine-suggested for electrical data), schemaVersion —
+  REQUIRED for every part carrying power_* attributes, test-enforced; the Pico entry was backfilled.
+  Deliberately not serialized onto Part: the runtime consumes attributes, auditors consume this.
+- **Categories without vocabulary:** `battery-holder` + `voltage-regulator` PartCategories with
+  CATEGORY_TO_ENUM entries — selected from CAPTURED SUPPLY STATE (source, cellCount, a named
+  transition), never via FUNCTION_TAGS: no extraction-vocabulary signature event, no arbitraries
+  shift, evals untouched.
+- **`via:'part'` verification (the arm #83 stubbed as unknown):** satisfied ONLY when the claim names
+  an exact part that resolves (getByMpn — never a category guess, never fabricated), the part's
+  converter path is fully modeled (named input AND output paths, bounded window, evidence — the new
+  `converterPowerPath` extends the board convention with `power_output_path`), the bounded source
+  sits inside the window, and the output matches the rail. Violated (design-incompatible) for proven
+  range or output incompatibility — including the honest catch that a FULL alkaline envelope
+  (3.6–6.6 V) dips below the TSR's 4.75 V minimum, so satisfaction needs a user-stated floor.
+  Unknown (catalog-resolvable / conversation-resolvable) for unnamed, unresolved, unmodeled,
+  borrowed-path, or unbounded claims.
+- **Placement + wiring:** select() resolves converters + the cell_count-matched holder and assesses
+  the chain ONCE (Selection carries the verdict; serialize() reuses it — placement and withholding
+  cannot diverge). Satisfied ⇒ BT1/VR1 in BOM (roles "battery holder"/"voltage regulator"), nets:
+  VBAT [BT1.+, VR1.VIN], VCC += VR1.VOUT, GND += BT1.−, VR1.GND. Unknown/violated ⇒ nothing placed,
+  every tie withheld (existing fail-closed pass), presentation Blocked. A bare "3.3 V rail" with no
+  claim places nothing — never a fabricated converter.
+- **Presentation honesty:** `POWER_CHAIN_VOLTAGE_ONLY_NOTE` (honesty.ts single source) renders on
+  every engaged result in BOTH the model (`powerChainNote`) and the text render — voltage
+  compatibility is never presented as current sufficiency, thermal adequacy, battery life, or "fully
+  verified". Legacy renders carry no note and stay byte-identical (locked).
+- **The ESP32 upgrade (intent-shifts, flagged):** the module's modeled VDD path turns the live
+  finding's claimed four-AA→VDD conversion from catalog-unknown into PROVEN VIOLATED ("accepts at
+  most 3.6V", design-incompatible). Six test updates across generation-eligibility,
+  web-review-ownership, web-eligibility, power-chain-feasibility (capability-less board is now the
+  Uno), and the fixture census (18→20). The catalog-resolvable ownership class is re-proven on the
+  Uno-class board.
+- **Red-first:** tests/power-source-hardware.test.ts — 22 tests, 17 failing pre-implementation
+  (satisfied end-to-end incl. BOM/nets/GND, holder cell-count consistency, range/output violations,
+  unnamed/generic/unmodeled/borrowed/nominal-only unknowns, direct-VDD violation, no-fabrication,
+  withhold-on-unknown, voltage-only note in model+render, legacy byte-stability, Pico control,
+  eligibility pass-through, provenance completeness).
+- **Gate:** `npm run ci:canonical` **PASS** — npm ci ✓ lint ✓ typecheck ✓ test **848 passed | 23
+  skipped (89 files)** ✓ web:build ✓ eval **9/9 suiteMean 1.000** ✓ smoke **7/7** ✓ properties
+  **4/4** seed 20260705 ✓ · evals/ byte-identical, locked surfaces clean. Receipt on the PR per the
+  hosted-CI exception (#89). **Attended paid/adversary validation on the audited head is REQUIRED
+  before merge — this increment changes product and safety behavior; no waiver applies.**
+  #22, #68, #85 all remain OPEN (this is #68's first representable slice, not its closure).
+
 ## 2026-08-03 — PR #88 MERGED under the exception with an operator scope-based waiver of the paid tier
 - **Ruling of record:** the operator waived the attended paid/adversary tier for PR #88 because its
   audited scope is infrastructure-only — the CI workflow, the shared canonical runner

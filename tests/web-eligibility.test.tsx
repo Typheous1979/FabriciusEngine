@@ -102,7 +102,9 @@ describe('the captured power facts are VISIBLE on Requirements Review', () => {
     expect(text).toMatch(/4\s*[×x]\s*alkaline|cell count:?\s*4|4 cells/i);
     expect(text).toMatch(/4\.5/);
     expect(text).toMatch(/6\s*V|6V|\b6\b/);
-    expect(text).toMatch(/onboard regulator/i);
+    // Intent-shift (operator Test B, flagged): the mechanism label no longer asserts a regulator —
+    // 'board-intrinsic' also covers a direct feed into a named board pin the person insisted on.
+    expect(text).toMatch(/board's own power input/i);
     expect(text).toMatch(/3\.3/);
     expect(text).toMatch(/not .*verified|unverified/i);
   });
@@ -112,8 +114,8 @@ describe('the captured power facts are VISIBLE on Requirements Review', () => {
     const generate = screen.getByRole('button', { name: /confirm and generate/i }) as HTMLButtonElement;
     expect(generate.disabled).toBe(true);
     const unresolved = screen.getByRole('list', { name: /unresolved items/i });
-    expect(unresolved.textContent).toMatch(/cannot be verified/i);
-    expect(unresolved.textContent).toMatch(/no modeled power-input path/i);
+    // intent-shift (flagged): the modeled VDD path upgrades this to the proven violation wording
+    expect(unresolved.textContent).toMatch(/accepts at most 3\.6\s?V/i);
     expect(unresolved.textContent).toContain('ESP32-WROOM-32');
     // clicking the disabled control creates no design and no route
     fireEvent.click(generate);

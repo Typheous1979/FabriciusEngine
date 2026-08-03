@@ -71,13 +71,16 @@ const emptyResult: RecommendationResult = {
 // ---- the preflight itself --------------------------------------------------------------------------
 
 describe('assessGenerationEligibility — deterministic, catalog-backed, designs nothing', () => {
-  it('EXACT SCENARIO: bounded four-AA source + claimed ESP32 conversion => critically unknown, blocked', async () => {
+  it('EXACT SCENARIO: bounded four-AA source + claimed ESP32 conversion => PROVEN violated, blocked', async () => {
+    // Intent-shift (power-source-hardware slice, flagged): the ESP32-WROOM-32 module now carries its
+    // honest VDD path (3.0-3.6 V, Espressif datasheet), so the claimed conversion is PROVEN
+    // incompatible — a STRONGER verdict than the old "no modeled path" unknown. Still blocked.
     const elig = await assessGenerationEligibility(espFourAa(), provider);
     expect(elig.eligible).toBe(false);
     const joined = elig.blockers.map((b) => b.message).join(' ');
-    expect(joined).toMatch(/cannot be verified/i);
-    expect(joined).toContain('ESP32-WROOM-32'); // the resolved board, named — no modeled input path
-    expect(joined).toMatch(/no modeled power-input path/i);
+    expect(joined).toContain('ESP32-WROOM-32');
+    expect(joined).toMatch(/accepts at most 3\.6\s?V/i);
+    expect(elig.blockers.some((b) => b.ownership === 'design-incompatible')).toBe(true);
   });
 
   it('the catalog-proven bounded transition IS eligible (Pico VSYS control)', async () => {
@@ -157,7 +160,8 @@ describe('handleExtract — the review model carries the catalog verdict', () =>
     const body = result.body as { ok: true; review: { unresolved: string[]; blocking: boolean } };
     expect(body.ok).toBe(true);
     expect(body.review.blocking).toBe(true);
-    expect(body.review.unresolved.join(' ')).toMatch(/no modeled power-input path/i);
+    // intent-shift (flagged): the modeled VDD path upgrades the blocker to the proven violation
+    expect(body.review.unresolved.join(' ')).toMatch(/accepts at most 3\.6\s?V/i);
   });
 
   it('displays the captured power facts: chemistry, cell count, bounded range, claimed mechanism, unverified', async () => {
@@ -168,7 +172,9 @@ describe('handleExtract — the review model carries the catalog verdict', () =>
     expect(model.power?.source.range).toMatchObject({ minVolts: 4.5, maxVolts: 6.0 });
     expect(model.power?.transitions).toHaveLength(1);
     expect(model.power?.transitions[0]?.toVolts).toBe(3.3);
-    expect(model.power?.transitions[0]?.mechanism).toMatch(/onboard regulator/i);
+    // Intent-shift (operator Test B, flagged): 'board-intrinsic' also covers a DIRECT feed into a
+    // named board pin, so the label may not assert a regulator the person may have refused.
+    expect(model.power?.transitions[0]?.mechanism).toMatch(/board's own power input/i);
     expect(model.power?.transitions[0]?.note).toMatch(/not .*verified|unverified/i);
   });
 
@@ -189,7 +195,7 @@ describe('POST /api/generate — recomputes eligibility, refuses without designi
       state: initialContinuationState(),
     });
     expect(result.body).toMatchObject({ ok: false, error: { code: 'generation-blocked' } });
-    expect((result.body as { error: { message: string } }).error.message).toMatch(/cannot be verified|power/i);
+    expect((result.body as { error: { message: string } }).error.message).toMatch(/accepts at most 3\.6\s?V/i);
     expect(result.body).not.toHaveProperty('design');
     expect(recommend).not.toHaveBeenCalled(); // no hidden design was constructed
   });

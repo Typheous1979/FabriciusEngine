@@ -153,10 +153,11 @@ describe('board power-path capability (catalog data)', () => {
   });
 
   it('a part with no power-path attributes has NO capability — never a default one', async () => {
-    const hits = await provider.search('esp32');
-    const esp = hits.find((p) => p.description.toLowerCase().includes('esp32'));
-    expect(esp).toBeDefined();
-    expect(boardPowerPath(esp as Part)).toBeUndefined();
+    // (the ESP32 module gained its honest VDD path in the power-source-hardware slice; the Uno-class
+    // board remains capability-less and keeps this rule locked)
+    const uno = await provider.getByMpn('ARDUINO-UNO-R3');
+    expect(uno).toBeDefined();
+    expect(boardPowerPath(uno as Part)).toBeUndefined();
   });
 });
 

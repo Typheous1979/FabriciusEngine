@@ -36,6 +36,7 @@ import {
   POWER_WITHHELD_HEADING,
   NOT_CHECKED_HEADING,
   NOT_CHECKED_NOTE,
+  POWER_CHAIN_VOLTAGE_ONLY_NOTE,
 } from './honesty';
 
 // ---- novice-first labels (presentation vocabulary; the enum stays as secondary technical detail) --
@@ -97,11 +98,25 @@ export interface ReviewPowerModel {
   transitions: {
     toVolts: number;
     fromVolts?: number;
+    /** The BOUNDED source range feeding this transition (operator finding: review displayed the
+     *  claim's midpoint fromVolts, losing the range). Present exactly when the source is bounded;
+     *  display MUST prefer it — the assessor verifies the whole range, never a midpoint. */
+    fromRange?: { minVolts: number; maxVolts: number };
     mechanism: string;
     part?: string;
     inputPath?: string;
     note: string;
   }[];
+  /** Named physical source hardware, verbatim as captured (operator root-cause fix): a holder is
+   *  representation, never a conversion path. */
+  sourceHardware?: { role: string; part: string }[];
+  /** The RESOLVED holder/regulator identities for a satisfied chain (from the eligibility layer —
+   *  the same shared resolvers the recommender places from), the converter carrying its MODELED
+   *  input path and output rail. Absent while anything is unproven. */
+  resolvedHardware?: {
+    converters: { claim: string; mpn: string; manufacturer: string; inputPath: string; toVolts: number }[];
+    holder?: { mpn: string; manufacturer: string; cellCount: number };
+  };
 }
 
 /** The ownership-specific remediation wording (final operator review). The catalog wording MUST NOT
@@ -175,41 +190,56 @@ function constraintLine(c: Requirements['constraints'][number]): string {
 export const TRANSITION_UNVERIFIED_NOTE =
   'claimed in conversation — not yet verified against catalog data';
 
+// 'board-intrinsic' covers BOTH an onboard-regulator claim and a direct feed into a named board
+// power input ("straight to VDD") — the label must not assert a regulator the person may have
+// explicitly refused (operator Test B: "do not use a regulator").
 const TRANSITION_MECHANISM_LABEL: Record<'part' | 'board-intrinsic', string> = {
-  'board-intrinsic': "the board's onboard regulator",
+  'board-intrinsic': "the board's own power input",
   part: 'a separate converter part',
 };
 
-function reviewPowerModel(req: Requirements): ReviewPowerModel | undefined {
-  const { sourceVolts, transitions } = req.supply;
-  if (sourceVolts === undefined && (transitions?.length ?? 0) === 0) {
+function reviewPowerModel(req: Requirements, resolvedPower?: ReviewPowerModel['resolvedHardware']): ReviewPowerModel | undefined {
+  const { sourceVolts, sourceHardware, transitions } = req.supply;
+  if (sourceVolts === undefined && (transitions?.length ?? 0) === 0 && (sourceHardware?.length ?? 0) === 0) {
     return undefined;
   }
   const range = resolveSourceRange(sourceVolts);
+  const bounded =
+    range.bounded && range.minVolts !== undefined && range.maxVolts !== undefined
+      ? { minVolts: range.minVolts, maxVolts: range.maxVolts }
+      : undefined;
   return {
     source: {
       chemistry: sourceVolts?.chemistry,
       cellCount: sourceVolts?.cellCount,
       nominalVolts: sourceVolts?.nominalVolts,
-      range:
-        range.bounded && range.minVolts !== undefined && range.maxVolts !== undefined
-          ? { minVolts: range.minVolts, maxVolts: range.maxVolts, basis: range.detail }
-          : undefined,
+      range: bounded !== undefined ? { ...bounded, basis: range.detail } : undefined,
     },
     transitions: (transitions ?? []).map((t) => ({
       toVolts: t.toVolts,
       fromVolts: t.fromVolts,
+      // The bounded source range is what the assessor verifies — display it whole, never a midpoint.
+      fromRange: bounded,
       mechanism: TRANSITION_MECHANISM_LABEL[t.via],
       part: t.part,
       inputPath: t.inputPath,
       note: TRANSITION_UNVERIFIED_NOTE,
     })),
+    ...(sourceHardware !== undefined && sourceHardware.length > 0
+      ? { sourceHardware: sourceHardware.map((h) => ({ role: h.role, part: h.part })) }
+      : {}),
+    ...(resolvedPower !== undefined ? { resolvedHardware: resolvedPower } : {}),
   };
 }
 
 export function requirementsReviewModel(
   req: Requirements,
-  opts: { yourWords?: string[]; extraUnresolvedItems?: PowerBlocker[] } = {},
+  opts: {
+    yourWords?: string[];
+    extraUnresolvedItems?: PowerBlocker[];
+    /** The satisfied chain's resolved holder/regulator identities (generation-eligibility layer). */
+    resolvedPower?: ReviewPowerModel['resolvedHardware'];
+  } = {},
 ): RequirementsReviewModel {
   // Every unresolved condition is a structured blocker: stable code (deduplication identity),
   // ownership (who can actually resolve it), root-cause message. The requirements-decidable ones are
@@ -272,7 +302,7 @@ export function requirementsReviewModel(
       count: req.functionCounts?.[tag],
     })),
     constraints: req.constraints.map(constraintLine),
-    power: reviewPowerModel(req),
+    power: reviewPowerModel(req, opts.resolvedPower),
     unresolved,
     unresolvedItems,
     blocking: unresolved.length > 0,
@@ -339,6 +369,9 @@ export interface DesignPresentationModel {
   /** #56 dedup applied: values already surfaced as coverage lines render exactly once. */
   unrepresentable: string[];
   designNotes?: string;
+  /** Present exactly when the result carries a power-chain verdict (engaged shapes): voltage
+   *  compatibility is NEVER presented as current sufficiency or full power verification. */
+  powerChainNote?: string;
   checks: PresentedCheck[];
   notChecked: string;
   headings: {
@@ -455,6 +488,7 @@ export function designPresentationModel(result: RecommendationResult): DesignPre
     unaccountedIo: unaccountedIo.map((l) => ({ field: l.field, request: l.request, reason: l.reason })),
     unrepresentable,
     designNotes: result.designNotes,
+    powerChainNote: result.powerChain !== undefined ? POWER_CHAIN_VOLTAGE_ONLY_NOTE : undefined,
     checks: claims.map((c) => ({
       id: c.verifierId,
       tierLabel: STRUCTURAL_TIER_LABEL,

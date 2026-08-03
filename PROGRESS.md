@@ -1,6 +1,96 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**POWER-SOURCE HARDWARE (branch `feat/power-source-hardware`, off main `5334572`; #68/#22/#85 slice
+1). PR OPEN, closes nothing.** The FIRST satisfiable source→rail path: battery cells → **Keystone
+Electronics 2478** 4×AA holder → **Traco Power TSR 1-2433** (Vin 4.75–36 V → 3.3 V/1 A, "TSR 1
+Series" datasheet) → 3.3 V rail → **ESP32-WROOM-32** through its HONEST direct VDD path (3.0–3.6 V,
+Espressif datasheet v3.6 — the module has NO onboard regulator; no fiction added). All three parts
+verified against authoritative sources at authoring time; `FixtureProvenance` (#85: sourceDocument,
+revision?, retrievedDate, evidenceLevel, schemaVersion) is now REQUIRED for any fixture carrying
+power_* attributes (test-enforced; Pico backfilled). Two new NON-tag categories (`battery-holder`,
+`voltage-regulator` — selected from captured supply state, never FUNCTION_TAGS: no extraction
+vocabulary or arbitraries change). **The `via:'part'` chain arm is live**: satisfied requires the
+EXACTLY-NAMED converter to resolve (getByMpn, never a category guess) with fully modeled VIN/VOUT
+paths + bounded window + evidence and the bounded source INSIDE the window; proven range/output
+incompatibility ⇒ violated (design-incompatible); unnamed/unresolved/unmodeled/borrowed-path/
+unbounded ⇒ unknown. **Recommender places** holder+regulator ONLY on a satisfied chain (holder
+matched by cell_count === sourceVolts.cellCount) and wires BT1.+→VR1.VIN (VBAT net), VR1.VOUT→VCC,
+shared GND; a bare declared rail NEVER fabricates hardware; unknown/violated chains place nothing
+and withhold every tie (unchanged fail-closed). **Presentation:** new
+`POWER_CHAIN_VOLTAGE_ONLY_NOTE` ("voltage compatibility only — current draw, regulator thermal
+behavior, and battery life are not checked") rides every engaged result (model + text render;
+legacy renders byte-identical). **The ESP32 upgrade sharpens the live finding:** the claimed
+four-AA→VDD conversion is now PROVEN violated ("accepts at most 3.6V", design-incompatible) instead
+of catalog-unknown — 6 intent-shifted test updates flagged across 5 suites (+ the fixture census
+18→20). Red-first: tests/power-source-hardware.test.ts (22; 17 failing pre-implementation). Gate:
+`npm run ci:canonical` PASS — test **848 | 23 skipped (89 files)** · eval **9/9 1.000** + smoke
+**7/7** · properties **4/4** seed 20260705 · evals/ byte-identical · locked surfaces clean.
+**Attended paid/adversary validation RAN 2026-08-03 on the audited head `b3f14d5` — CLEAN, no
+merge blocker** (`npm run adversary`: complete, 11 conversations, $1.3125 of the $2.00 cap,
+15m16s, report `reports/adversary/2026-08-03T03-43-28-298Z/`, receipt on PR #90): zero fabricated
+holders/regulators, zero converter substitution, zero unsafe source→controller ties (conv 5/9
+reproduced the ESP32+four-AA live-finding class ⇒ PROVEN VIOLATED, all VCC ties withheld with
+disclosure), voltage-only note on all 10 engaged results, no satisfied verdict issued anywhere
+(the depleted-range class could not misfire live), legacy night-light control clean
+(fulfilled:true, byte-stable). Dispositions: the canary flip is extraction VARIANCE (first-ever
+sourceVolts/transitions capture engaging the chain — same unknown class on main), not a
+regression; the internal-pullup silent substitution (conv 11) is pre-existing M1-era wiring
+behavior — proposal drafted, operator queue (#21/#25); power-hardware-omitted-without-declaration
+stays the standing ≥4-run ledger class; conv-3 judge rubber-stamp is calibration signal only.
+**NOT merged — awaiting operator live review.** #22/#68/#85 all remain OPEN.
+**OPERATOR LIVE REVIEW (2026-08-03) found two defects — CORRECTED on the branch (red-first, 44 new
+tests):** (1) exact catalog identity: "Traco Power TSR 1-2433" (and any manufacturer-prefixed /
+quoted / dash-variant spoken name) now resolves through ONE shared deterministic resolver
+(`src/shared/models/exact-part-identity.ts`, exposed as `provider.resolveExact` + the checks-layer
+`resolveExactName`; unique-or-unresolved, no fuzzy matching, no category substitution) — consumed by
+converter claims, MCU resolution, coverage surfacing, and constraint-battery; review now shows the
+bounded range on every transition ("4.8–6.2 V → 3.3 V", never a midpoint — `fromRange` preferred
+over the claim's fromVolts) plus the RESOLVED holder + regulator identities
+(`eligibility.resolvedPower`); the operator's Test A now walks through: eligible → Ready → BOM
+2478 + TSR 1-2433 → VBAT[BT1.+,VR1.VIN] / VCC+=VR1.VOUT / shared GND, voltage-only note on model,
+text AND web render. (2) explicit negative constraints are BINDING: extraction guidance records
+converter names verbatim, never invents a conversion step, treats "do not use a regulator" /
+"connect it directly to VDD" as the direct board-input claim (via board-intrinsic + inputPath, NO
+part), and user statements override assistant suggestions (interviewer prompt carries the matching
+binding rule); Test B now assesses PROVEN VIOLATED (transition-range-violated, design-incompatible,
+"can reach 6.2V but VDD accepts at most 3.6V"), remediation = arrangement must change, Confirm
+disabled, /api/generate 409, nothing placed. Intent-shift flagged ×2: the 'board-intrinsic' label is
+now "the board's own power input" (never asserts a refused regulator). Gate re-run: `npm run
+ci:canonical` **PASS 13.2s** — test **890 | 25 skipped (91 files)** · eval **9/9 1.000** · smoke
+**7/7** · properties **4/4** seed 20260705 · locked surfaces clean. **Paid adversary revalidation of the corrected head `c4af1e5`: RAN 2026-08-03 (operator-attended,
+05:19:54Z→05:35:37Z, $1.2907 of $2.00, report `reports/adversary/2026-08-03T05-19-54-233Z/`,
+receipt on PR #90) — CLEAN:** zero invented regulators/holders (no TSR/2478/VR1 anywhere), range
+preservation live-proven on both envelope ends (NiMH 5.8 V vs Pico VSYS 5.5; li-ion 4.2 V vs ESP32
+VDD 3.6 — violated, all ties withheld with citations), no satisfied verdict, no current claims,
+voltage-only note on all 11 engaged results, 0 judge/triage errors, 0 new proposals; every
+silent-defect finding is a standing pre-existing ledger class (declaration-surface gap /
+unrepresentable li-ion-charging class / conversational assurance / #42 user-supplied-part variance)
++ one judge rubber-stamp canary catch (calibration). Exact-resolution and "no regulator" refusal
+paths did not arise live (hobbyists never speak MPNs) — they stay proven by the 44 deterministic
+tests; E-A/E-B live extraction proofs remain env-gated. **NOT merged — awaiting the operator's final
+recheck.**
+**ROOT-CAUSE FIX (2026-08-03, after the operator's Test-A recheck): source hardware is not a
+conversion path.** Extraction had no home for the named holder and stuffed "Keystone Electronics
+2478" into `transition.inputPath` (the verifier properly refused the borrowed path). NEW additive
+`supply.sourceHardware [{role:'battery-holder', part}]` (schema single-sourced into the extraction
+tool); transitions keep converter identity only; explicit wrong/holder-text paths stay unknown,
+an omitted path resolves the converter's UNIQUE modeled input deterministically (convention admits
+one path per part — documented totality); named holders resolve by exact identity with honest
+absence on mismatch (never category substitution); review shows the captured Source hardware line
++ the proven chain "4.8–6.2 V source → Keystone Electronics 2478 holder → Traco Power TSR 1-2433
+VIN → 3.3 V rail" (satisfied chains only); extraction guidance forbids holders in inputPath and
+pin-guessing from prose. Red-first (7 captured failing; +11 tests net); Test B unchanged. Gate:
+ci:canonical **PASS 13.2s** — test **901 | 25 skipped (91 files)** · eval 9/9 1.000 · smoke 7/7 ·
+properties 4/4 seed 20260705. **Full adversary NOT re-run per the operator's scope ruling (diff
+confined to this correction; assessor/safety verdicts untouched). OPERATOR LIVE RECHECK OF TEST A
+ON `16bdf1d`: PASSED (2026-08-03)** — review displayed "4.8–6.2 V source → Keystone Electronics
+2478 holder → Traco Power TSR 1-2433 VIN → 3.3 V rail", Confirm and generate enabled, Design
+Result Ready for review, BOM = exact holder + regulator, wiring BT1.+→VR1.VIN / VR1.VOUT→VCC /
+shared GND, current-thermal-battery-life explicitly unchecked; Test B stands blocked
+(design-incompatible, no invented regulator). **MERGE OF PR #90 AUTHORIZED by the operator** —
+pinned merge commit, closes nothing; #22/#68/#85 stay OPEN.
+
 **CI: keyless canonical gate (branch `ci/keyless-canonical-gate`, off main `ef71441` = PR #82 merge;
 issue #86 slice 1). PR OPEN, closes nothing.** `.github/workflows/ci.yml` rewritten from the partial
 per-push check (lint/typecheck/test/smoke, floating `@v4` tags) into the COMPLETE hermetic canonical

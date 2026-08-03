@@ -78,7 +78,22 @@ describe('blocker ownership classification', () => {
   });
 
   it('catalog-resolvable items NEVER claim conversation can verify catalog evidence', async () => {
-    const model = await reviewModelWithEligibility(espFourAa());
+    // (intent-shift, flagged: ESP32 now has a modeled VDD path, so the capability-less board here is
+    // the Uno-class fixture — the catalog-resolvable class itself is unchanged)
+    const unoClaim = applyRequirementsDefaults({
+      projectType: 'other',
+      mcu: { family: 'atmega328-arduino' },
+      supply: {
+        railVolts: 5,
+        source: 'battery',
+        sourceVolts: { chemistry: 'alkaline', cellCount: 4, minVolts: 4.5, maxVolts: 6.0 },
+        transitions: [{ toVolts: 5, via: 'board-intrinsic' }],
+      },
+      io: { ...DEFAULT_IO, digitalIn: 1 },
+      functions: ['button'],
+      constraints: [{ kind: 'battery-powered', value: true }],
+    });
+    const model = await reviewModelWithEligibility(unoClaim);
     const catalog = model.unresolvedItems.find((i) => i.ownership === 'catalog-resolvable');
     expect(catalog).toBeDefined();
     expect(catalog?.message).toMatch(/no modeled power-input path/i);
@@ -217,7 +232,10 @@ async function driveToReview(extracted: unknown) {
 }
 
 describe('the completed four-AA/ESP32 scenario', () => {
-  it('stays blocked with ONE catalog-resolvable blocker; source and claim stay visible', async () => {
+  it('stays blocked — now with ONE design-incompatible blocker (proven VDD violation); source and claim stay visible', async () => {
+    // Intent-shift (power-source-hardware slice, flagged): the ESP32 module's honest VDD path makes
+    // the claimed conversion PROVEN incompatible — the blocker upgrades catalog-resolvable → design-
+    // incompatible. Blocking, dedup, and visibility semantics are unchanged.
     await driveToReview({ ...espFourAa(), notes: 'esp32 clock' });
 
     // source details remain visible, the conversion remains a labeled claim
@@ -226,12 +244,12 @@ describe('the completed four-AA/ESP32 scenario', () => {
     expect(power.textContent).toMatch(/4\.5/);
     expect(power.textContent).toMatch(/not .*verified|unverified/i);
 
-    // exactly one blocker, catalog-resolvable, with its remediation — and no conversation claim
+    // exactly one blocker, design-incompatible, with its remediation — never the conversation claim
     const unresolved = screen.getByRole('list', { name: /unresolved items/i });
     const items = within(unresolved).getAllByRole('listitem');
     expect(items).toHaveLength(1);
-    expect(items[0]?.textContent).toMatch(/no modeled power-input path/i);
-    expect(items[0]?.textContent).toContain(CATALOG_RESOLVABLE_REMEDIATION);
+    expect(items[0]?.textContent).toMatch(/accepts at most 3\.6\s?V/i);
+    expect(items[0]?.textContent).toContain(DESIGN_INCOMPATIBLE_REMEDIATION);
     expect(items[0]?.textContent).not.toContain(CONVERSATION_RESOLVABLE_REMEDIATION);
 
     const generate = screen.getByRole('button', { name: /confirm and generate/i }) as HTMLButtonElement;

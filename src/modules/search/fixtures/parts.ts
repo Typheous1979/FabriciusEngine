@@ -10,6 +10,25 @@ export interface RawAttribute {
   displayValue?: string;
 }
 
+/**
+ * Catalog provenance (#85): retained FIXTURE-SIDE (the catalog source of record), deliberately not
+ * serialized onto Part — the runtime consumes attributes; auditors consume this. REQUIRED (test-
+ * enforced) for every part carrying power_* capability attributes: electrical evidence without
+ * traceable provenance is not evidence.
+ */
+export interface FixtureProvenance {
+  /** The authoritative source document identifier (manufacturer datasheet / product page). */
+  sourceDocument: string;
+  /** Document revision or version, where the source states one. */
+  revision?: string;
+  /** When the source was consulted (YYYY-MM-DD). */
+  retrievedDate: string;
+  /** Never 'machine-suggested' for promoted electrical data (#85 safety rules). */
+  evidenceLevel: 'datasheet-verified' | 'manufacturer-documentation' | 'machine-suggested';
+  /** The catalog schema version this entry was authored against. */
+  schemaVersion: number;
+}
+
 export interface RawPart {
   mpn: string;
   manufacturer: string;
@@ -18,6 +37,7 @@ export interface RawPart {
   datasheetUrl?: string;
   providerPartId: string;
   attributes: RawAttribute[];
+  provenance?: FixtureProvenance;
 }
 
 export const FIXTURE_PARTS: RawPart[] = [
@@ -41,9 +61,31 @@ export const FIXTURE_PARTS: RawPart[] = [
     providerPartId: 'fx-esp32',
     attributes: [
       { key: 'supply_voltage', label: 'Voltage - Supply', rawValue: '3.3 V' },
+      // Power-source hardware slice (#68): the module's HONEST direct power-input path. The
+      // ESP32-WROOM-32 is a MODULE with NO onboard regulator — VDD accepts 3.0–3.6 V, full stop
+      // (recommended operating conditions, Espressif datasheet). A claimed "onboard conversion" from
+      // any higher source is therefore PROVEN incompatible, never merely unknown. Output rail equals
+      // the input rail: this is a direct path, not regulation.
+      { key: 'power_input_path', label: 'Power Input Path', rawValue: 'VDD' },
+      { key: 'power_input_min', label: 'VDD Input Minimum', rawValue: '3.0 V' },
+      { key: 'power_input_max', label: 'VDD Input Maximum', rawValue: '3.6 V' },
+      { key: 'power_output_rail', label: 'Supplied Rail', rawValue: '3.3 V' },
+      {
+        key: 'power_path_evidence',
+        label: 'Power Path Evidence',
+        rawValue: 'Espressif ESP32-WROOM-32 Datasheet (esp32-wroom-32_datasheet_en, v3.6), Recommended Operating Conditions: VDD33 min 3.0 V / typ 3.3 V / max 3.6 V; direct supply pin 2 (3V3) — the module has no onboard regulator',
+      },
       { key: 'wifi', label: 'Wi-Fi', rawValue: 'Yes' },
       { key: 'package', label: 'Package / Case', rawValue: 'Module' },
     ],
+    provenance: {
+      sourceDocument:
+        'Espressif ESP32-WROOM-32 Datasheet, espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf',
+      revision: 'v3.6',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'datasheet-verified',
+      schemaVersion: 1,
+    },
   },
   {
     mpn: 'CF14JT220R',
@@ -204,6 +246,13 @@ export const FIXTURE_PARTS: RawPart[] = [
         rawValue: 'Raspberry Pi Pico datasheet, "Powering Pico": VSYS accepts 1.8-5.5 V; onboard buck-boost SMPS generates the 3.3 V rail',
       },
     ],
+    provenance: {
+      sourceDocument:
+        'Raspberry Pi Pico Datasheet, datasheets.raspberrypi.com/pico/pico-datasheet.pdf, "Powering Pico"',
+      retrievedDate: '2026-08-02',
+      evidenceLevel: 'datasheet-verified',
+      schemaVersion: 1,
+    },
   },
   {
     // Increment C (#25 evidence): EC11-class quadrature rotary encoder. A passive electromechanical
@@ -299,5 +348,58 @@ export const FIXTURE_PARTS: RawPart[] = [
       { key: 'type', label: 'Type', rawValue: 'Reed, Normally Open, with magnet' },
       { key: 'package', label: 'Package / Case', rawValue: 'Through Hole / Set' },
     ],
+  },
+  {
+    // Power-source hardware slice (#68/#85): a REAL, exactly-identified 4xAA holder. Passive — no
+    // supply_voltage of its own (the tactile-switch/reed-switch precedent); cell_count/cell_size are
+    // the selection data (matched against sourceVolts.cellCount, never guessed).
+    mpn: '2478',
+    manufacturer: 'Keystone Electronics',
+    description: 'Battery holder, open frame, 4 x AA cells in series, 6 inch (152.4 mm) wire leads',
+    category: 'Battery Holders',
+    providerPartId: 'fx-keystone-2478',
+    attributes: [
+      { key: 'cell_count', label: 'Number of Cells', rawValue: '4' },
+      { key: 'cell_size', label: 'Battery Cell Size', rawValue: 'AA' },
+      { key: 'termination', label: 'Termination', rawValue: 'Wire Leads' },
+    ],
+    provenance: {
+      sourceDocument:
+        'Keystone Electronics product record: 4 AA Cell Holder with 6 inch wires, P/N 2478, keyelco.com/product.cfm/product_id/1040',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'manufacturer-documentation',
+      schemaVersion: 1,
+    },
+  },
+  {
+    // Power-source hardware slice (#68/#85): a REAL, exactly-identified fixed 3.3 V step-down
+    // switching regulator with a datasheet-bounded input window and named VIN/GND/VOUT paths — the
+    // first catalog part that can PROVE a via:'part' source-to-rail transition. Values from the Traco
+    // Power "TSR 1 Series" datasheet: Vin 4.75-36 VDC, Vout 3.3 VDC (TSR 1-2433), Iout 1 A, SIP-3.
+    mpn: 'TSR 1-2433',
+    manufacturer: 'Traco Power',
+    description: 'TSR 1 series step-down switching regulator module, 3.3 V / 1 A output, SIP-3 through-hole',
+    category: 'DC DC Converters',
+    providerPartId: 'fx-tsr1-2433',
+    attributes: [
+      { key: 'power_input_path', label: 'Input Path (+Vin, pin 1)', rawValue: 'VIN' },
+      { key: 'power_input_min', label: 'VIN Input Minimum', rawValue: '4.75 V' },
+      { key: 'power_input_max', label: 'VIN Input Maximum', rawValue: '36 V' },
+      { key: 'power_output_rail', label: 'Regulated Output', rawValue: '3.3 V' },
+      { key: 'power_output_path', label: 'Output Path (+Vout, pin 3)', rawValue: 'VOUT' },
+      { key: 'power_ground_path', label: 'Ground Path (GND, pin 2)', rawValue: 'GND' },
+      { key: 'output_current', label: 'Output Current Max', rawValue: '1 A' },
+      {
+        key: 'power_path_evidence',
+        label: 'Power Path Evidence',
+        rawValue: 'Traco Power "TSR 1 Series" datasheet: TSR 1-2433 Vin 4.75-36 VDC, Vout 3.3 VDC, Iout 1 A, SIP-3 pinout +Vin / GND / +Vout',
+      },
+    ],
+    provenance: {
+      sourceDocument: 'Traco Power TSR 1 Series datasheet, tracopower.com/tsr1-datasheet (model TSR 1-2433)',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'datasheet-verified',
+      schemaVersion: 1,
+    },
   },
 ];
