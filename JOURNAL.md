@@ -1,6 +1,59 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — feat/power-source-hardware: the first satisfiable source→rail path (#68/#22/#85 slice 1)
+- **The path:** battery cells → Keystone Electronics **2478** (4×AA holder, manufacturer product
+  record P/N 2478) → Traco Power **TSR 1-2433** (TSR 1 Series datasheet: Vin 4.75–36 VDC, Vout
+  3.3 VDC, 1 A, SIP-3 +Vin/GND/+Vout) → 3.3 V rail → **ESP32-WROOM-32** via its honest direct VDD
+  path (Espressif datasheet v3.6, Recommended Operating Conditions: VDD33 3.0/3.3/3.6 V; the module
+  has NO onboard regulator — the fiction the live finding exposed is now impossible to bless).
+  Sources verified at authoring time (tracopower.com/tsr1-datasheet, keyelco.com product 1040,
+  espressif.com esp32-wroom-32_datasheet_en.pdf).
+- **Provenance (#85):** new fixture-side `FixtureProvenance` — sourceDocument, revision?,
+  retrievedDate, evidenceLevel (never machine-suggested for electrical data), schemaVersion —
+  REQUIRED for every part carrying power_* attributes, test-enforced; the Pico entry was backfilled.
+  Deliberately not serialized onto Part: the runtime consumes attributes, auditors consume this.
+- **Categories without vocabulary:** `battery-holder` + `voltage-regulator` PartCategories with
+  CATEGORY_TO_ENUM entries — selected from CAPTURED SUPPLY STATE (source, cellCount, a named
+  transition), never via FUNCTION_TAGS: no extraction-vocabulary signature event, no arbitraries
+  shift, evals untouched.
+- **`via:'part'` verification (the arm #83 stubbed as unknown):** satisfied ONLY when the claim names
+  an exact part that resolves (getByMpn — never a category guess, never fabricated), the part's
+  converter path is fully modeled (named input AND output paths, bounded window, evidence — the new
+  `converterPowerPath` extends the board convention with `power_output_path`), the bounded source
+  sits inside the window, and the output matches the rail. Violated (design-incompatible) for proven
+  range or output incompatibility — including the honest catch that a FULL alkaline envelope
+  (3.6–6.6 V) dips below the TSR's 4.75 V minimum, so satisfaction needs a user-stated floor.
+  Unknown (catalog-resolvable / conversation-resolvable) for unnamed, unresolved, unmodeled,
+  borrowed-path, or unbounded claims.
+- **Placement + wiring:** select() resolves converters + the cell_count-matched holder and assesses
+  the chain ONCE (Selection carries the verdict; serialize() reuses it — placement and withholding
+  cannot diverge). Satisfied ⇒ BT1/VR1 in BOM (roles "battery holder"/"voltage regulator"), nets:
+  VBAT [BT1.+, VR1.VIN], VCC += VR1.VOUT, GND += BT1.−, VR1.GND. Unknown/violated ⇒ nothing placed,
+  every tie withheld (existing fail-closed pass), presentation Blocked. A bare "3.3 V rail" with no
+  claim places nothing — never a fabricated converter.
+- **Presentation honesty:** `POWER_CHAIN_VOLTAGE_ONLY_NOTE` (honesty.ts single source) renders on
+  every engaged result in BOTH the model (`powerChainNote`) and the text render — voltage
+  compatibility is never presented as current sufficiency, thermal adequacy, battery life, or "fully
+  verified". Legacy renders carry no note and stay byte-identical (locked).
+- **The ESP32 upgrade (intent-shifts, flagged):** the module's modeled VDD path turns the live
+  finding's claimed four-AA→VDD conversion from catalog-unknown into PROVEN VIOLATED ("accepts at
+  most 3.6V", design-incompatible). Six test updates across generation-eligibility,
+  web-review-ownership, web-eligibility, power-chain-feasibility (capability-less board is now the
+  Uno), and the fixture census (18→20). The catalog-resolvable ownership class is re-proven on the
+  Uno-class board.
+- **Red-first:** tests/power-source-hardware.test.ts — 22 tests, 17 failing pre-implementation
+  (satisfied end-to-end incl. BOM/nets/GND, holder cell-count consistency, range/output violations,
+  unnamed/generic/unmodeled/borrowed/nominal-only unknowns, direct-VDD violation, no-fabrication,
+  withhold-on-unknown, voltage-only note in model+render, legacy byte-stability, Pico control,
+  eligibility pass-through, provenance completeness).
+- **Gate:** `npm run ci:canonical` **PASS** — npm ci ✓ lint ✓ typecheck ✓ test **848 passed | 23
+  skipped (89 files)** ✓ web:build ✓ eval **9/9 suiteMean 1.000** ✓ smoke **7/7** ✓ properties
+  **4/4** seed 20260705 ✓ · evals/ byte-identical, locked surfaces clean. Receipt on the PR per the
+  hosted-CI exception (#89). **Attended paid/adversary validation on the audited head is REQUIRED
+  before merge — this increment changes product and safety behavior; no waiver applies.**
+  #22, #68, #85 all remain OPEN (this is #68's first representable slice, not its closure).
+
 ## 2026-08-03 — PR #88 MERGED under the exception with an operator scope-based waiver of the paid tier
 - **Ruling of record:** the operator waived the attended paid/adversary tier for PR #88 because its
   audited scope is infrastructure-only — the CI workflow, the shared canonical runner

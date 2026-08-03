@@ -1,6 +1,34 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**POWER-SOURCE HARDWARE (branch `feat/power-source-hardware`, off main `5334572`; #68/#22/#85 slice
+1). PR OPEN, closes nothing.** The FIRST satisfiable source→rail path: battery cells → **Keystone
+Electronics 2478** 4×AA holder → **Traco Power TSR 1-2433** (Vin 4.75–36 V → 3.3 V/1 A, "TSR 1
+Series" datasheet) → 3.3 V rail → **ESP32-WROOM-32** through its HONEST direct VDD path (3.0–3.6 V,
+Espressif datasheet v3.6 — the module has NO onboard regulator; no fiction added). All three parts
+verified against authoritative sources at authoring time; `FixtureProvenance` (#85: sourceDocument,
+revision?, retrievedDate, evidenceLevel, schemaVersion) is now REQUIRED for any fixture carrying
+power_* attributes (test-enforced; Pico backfilled). Two new NON-tag categories (`battery-holder`,
+`voltage-regulator` — selected from captured supply state, never FUNCTION_TAGS: no extraction
+vocabulary or arbitraries change). **The `via:'part'` chain arm is live**: satisfied requires the
+EXACTLY-NAMED converter to resolve (getByMpn, never a category guess) with fully modeled VIN/VOUT
+paths + bounded window + evidence and the bounded source INSIDE the window; proven range/output
+incompatibility ⇒ violated (design-incompatible); unnamed/unresolved/unmodeled/borrowed-path/
+unbounded ⇒ unknown. **Recommender places** holder+regulator ONLY on a satisfied chain (holder
+matched by cell_count === sourceVolts.cellCount) and wires BT1.+→VR1.VIN (VBAT net), VR1.VOUT→VCC,
+shared GND; a bare declared rail NEVER fabricates hardware; unknown/violated chains place nothing
+and withhold every tie (unchanged fail-closed). **Presentation:** new
+`POWER_CHAIN_VOLTAGE_ONLY_NOTE` ("voltage compatibility only — current draw, regulator thermal
+behavior, and battery life are not checked") rides every engaged result (model + text render;
+legacy renders byte-identical). **The ESP32 upgrade sharpens the live finding:** the claimed
+four-AA→VDD conversion is now PROVEN violated ("accepts at most 3.6V", design-incompatible) instead
+of catalog-unknown — 6 intent-shifted test updates flagged across 5 suites (+ the fixture census
+18→20). Red-first: tests/power-source-hardware.test.ts (22; 17 failing pre-implementation). Gate:
+`npm run ci:canonical` PASS — test **848 | 23 skipped (89 files)** · eval **9/9 1.000** + smoke
+**7/7** · properties **4/4** seed 20260705 · evals/ byte-identical · locked surfaces clean.
+**Attended paid/adversary validation REQUIRED on the audited head before merge (product/safety
+scope — no waiver).** #22/#68/#85 all remain OPEN.
+
 **CI: keyless canonical gate (branch `ci/keyless-canonical-gate`, off main `ef71441` = PR #82 merge;
 issue #86 slice 1). PR OPEN, closes nothing.** `.github/workflows/ci.yml` rewritten from the partial
 per-push check (lint/typecheck/test/smoke, floating `@v4` tags) into the COMPLETE hermetic canonical

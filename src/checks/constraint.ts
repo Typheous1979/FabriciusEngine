@@ -144,7 +144,12 @@ export const constraintBattery: Check = (ctx): CheckResult => {
   }
   if (powerChainEngaged(ctx.requirements.supply)) {
     const board = boardPartOf(ctx);
-    const chain = assessPowerChain(ctx.requirements, board);
+    // A named converter resolves through the SAME parts map the checks already use: when the
+    // recommender placed it, it is in the BOM and resolves; when it did not, the claim stays unknown
+    // — the check and the recommender cannot disagree.
+    const chain = assessPowerChain(ctx.requirements, board, {
+      converterFor: (claim) => (claim.part !== undefined ? ctx.resolve(claim.part) : undefined),
+    });
     if (chain.status === 'satisfied') {
       const src = chain.source;
       return mk(

@@ -87,6 +87,10 @@ export const NOT_CHECKED_HEADING = 'What was not checked';
  * Rendered so "the checks are green" can never be read as more than it means. This names the bound —
  * it is not a disclaimer replacement; the standing unverified-suggestion line still accompanies wiring.
  */
+/** Power-source hardware (#68 slice 1): a SATISFIED chain is a VOLTAGE claim only — say so. */
+export const POWER_CHAIN_VOLTAGE_ONLY_NOTE =
+  'Power path checked for voltage compatibility only — current draw, regulator thermal behavior, and battery life are not checked.';
+
 export const NOT_CHECKED_NOTE =
   'Not checked in this suggestion: electrical correctness and safety, current draw and power sufficiency, ' +
   'whether each part actually fits your purpose beyond its category, signal-level compatibility, and cost. ' +

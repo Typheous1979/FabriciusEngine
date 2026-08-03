@@ -19,6 +19,7 @@
 // shape, catalog capability attributes, and the shared assessor.
 
 import type { Requirements } from '../shared/models/requirements';
+import type { Part } from '../shared/models/part';
 import type { ComponentSearchProvider } from '../modules/search/component-search-provider';
 import { resolveMcuPart } from '../modules/recommend/trivial-recommender';
 import {
@@ -57,7 +58,18 @@ export async function assessGenerationEligibility(
   const catalogBlockers: PowerBlocker[] = [];
   if (powerChainEngaged(req.supply)) {
     const board = await resolveMcuPart(req, provider);
-    const chain = assessPowerChain(req, board ?? undefined);
+    // Resolve every EXACTLY-NAMED via:'part' converter (getByMpn — never a category guess). An
+    // unnamed or unresolvable claim stays unknown inside the assessor; nothing is fabricated here.
+    const converters = new Map<string, Part>();
+    for (const claim of req.supply.transitions ?? []) {
+      if (claim.via === 'part' && claim.part !== undefined && !converters.has(claim.part)) {
+        const exact = await provider.getByMpn(claim.part);
+        if (exact) converters.set(claim.part, exact);
+      }
+    }
+    const chain = assessPowerChain(req, board ?? undefined, {
+      converterFor: (claim) => (claim.part !== undefined ? converters.get(claim.part) : undefined),
+    });
     for (const blocker of chainVerdictBlockers(chain)) {
       // Dedup by stable reason code against the sync conditions (the source-range condition is the
       // known overlap); a code the review already carries is one root cause, not a second line.

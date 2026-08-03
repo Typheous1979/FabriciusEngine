@@ -31,7 +31,7 @@ import {
 import { MCU_QUERIES } from '../../shared/models/mcu-queries';
 import { numericAttr } from '../../checks/attr/attribute-access';
 import { candidateRails, assessPowerCompat } from '../../checks/power-compat';
-import { assessPowerChain } from '../../checks/power-chain';
+import { assessPowerChain, type PowerChainAssessment } from '../../checks/power-chain';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 import type { Recommender, RecommendationResult, UnmetRequest, WithheldPowerConnection } from './recommender';
 import { validateArtifact } from './validate';
@@ -103,6 +103,12 @@ interface Selection {
   i2cBuses: I2cBus[];
   coverage: UnmetRequest[];
   unaccountedIo: UnaccountedIo[];
+  /** Power-source hardware (#68 slice 1): holder + regulator, placed ONLY when the captured source
+   *  and an exactly-named transition claim PROVED the chain (never fabricated from a bare rail). */
+  powerHardware: Selected[];
+  /** The chain verdict computed at selection time (part resolution is async) — serialize() reuses it
+   *  so placement and withholding can never diverge from the assessment. */
+  powerChain: PowerChainAssessment;
 }
 
 function refAllocator() {
@@ -232,8 +238,66 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     }
   }
 
+  // ---- Power-source hardware (#68/#85 slice 1) -----------------------------------------------------
+  // Resolve every EXACTLY-NAMED via:'part' converter (getByMpn — never a category guess, never a
+  // fabricated part) and the matching battery holder (cell_count === sourceVolts.cellCount), then
+  // assess the chain ONCE. Hardware is placed only when the chain is SATISFIED and the pieces
+  // genuinely resolved; an unknown or violated chain places nothing (the fail-closed withhold pass in
+  // serialize() then withholds every power tie).
+  const converters = new Map<string, Part>();
+  for (const claim of req.supply.transitions ?? []) {
+    if (claim.via === 'part' && claim.part !== undefined && !converters.has(claim.part)) {
+      const exact = await provider.getByMpn(claim.part);
+      if (exact) converters.set(claim.part, exact);
+    }
+  }
+  const powerChain = assessPowerChain(req, mcuPart ?? undefined, {
+    converterFor: (claim) => (claim.part !== undefined ? converters.get(claim.part) : undefined),
+  });
+  const powerHardware: Selected[] = [];
+  if (powerChain.engaged && powerChain.status === 'satisfied') {
+    const satisfiedPartClaim = (req.supply.transitions ?? []).find(
+      (t) => t.via === 'part' && t.part !== undefined && converters.has(t.part),
+    );
+    const regulatorPart =
+      satisfiedPartClaim?.part !== undefined ? converters.get(satisfiedPartClaim.part) : undefined;
+    if (regulatorPart) {
+      // The matching holder: exact cell count from the CAPTURED source — never guessed. No match =>
+      // no holder (honest absence; the voltage chain is proven by the regulator either way).
+      let holderPart: Part | null = null;
+      if (req.supply.source === 'battery' && req.supply.sourceVolts?.cellCount !== undefined) {
+        const holders = await provider.searchByCategory('battery-holder');
+        holderPart =
+          holders.find((h) => numericAttr(h, 'cell_count') === req.supply.sourceVolts?.cellCount) ?? null;
+      }
+      if (holderPart) {
+        powerHardware.push({
+          ref: ref('BT'),
+          kind: 'battery-holder',
+          part: holderPart,
+          role: 'battery holder',
+          pins: () => [
+            { id: '+', name: 'positive', role: 'power' },
+            { id: '-', name: 'negative', role: 'GND' },
+          ],
+        });
+      }
+      powerHardware.push({
+        ref: ref('VR'),
+        kind: 'voltage-regulator',
+        part: regulatorPart,
+        role: 'voltage regulator',
+        pins: () => [
+          { id: 'VIN', name: 'VIN', role: 'power' },
+          { id: 'VOUT', name: 'VOUT', role: 'power' },
+          { id: 'GND', name: 'GND', role: 'GND' },
+        ],
+      });
+    }
+  }
+
   const { coverage, unaccountedIo } = detectCoverage(req, mcuPart, peripherals);
-  return { mcu, peripherals, i2cBuses, coverage, unaccountedIo };
+  return { mcu, peripherals, i2cBuses, coverage, unaccountedIo, powerHardware, powerChain };
 }
 
 /**
@@ -347,6 +411,7 @@ function flatten(sel: Selection): Selected[] {
   if (sel.mcu) {
     out.push(sel.mcu);
   }
+  out.push(...sel.powerHardware);
   for (const p of sel.peripherals) {
     out.push(p.main, ...p.support);
   }
@@ -539,7 +604,7 @@ function serialize(
   // direct power tie is withheld — no part may be tied to a rail whose existence is unproven — and
   // the verdict rides out on the result for the Blocked presentation. No board, battery, or part is
   // special-cased here: everything flows from schema + catalog capability data + the shared assessor.
-  const chain = assessPowerChain(req, sel.mcu?.part);
+  const chain = sel.powerChain;
   if (chain.engaged && chain.status !== 'satisfied') {
     const chainStatus: 'violated' | 'unknown' = chain.status === 'violated' ? 'violated' : 'unknown';
     const chainReason =
@@ -563,6 +628,23 @@ function serialize(
         resolutionKind: chainStatus === 'violated' ? 'compatible-rail-required' : 'voltage-data-required',
       });
     }
+  }
+
+  // Power-source hardware wiring (#68 slice 1): cells/holder -> regulator VIN (the VBAT net),
+  // regulator VOUT -> the VCC rail, shared ground. Present ONLY when the chain proved satisfied and
+  // the parts resolved (placement in select()) — a bare declared rail never fabricates any of this.
+  const holderSel = sel.powerHardware.find((h) => h.kind === 'battery-holder');
+  const regulatorSel = sel.powerHardware.find((h) => h.kind === 'voltage-regulator');
+  if (regulatorSel) {
+    const vbat: NetConnection[] = [];
+    if (holderSel) {
+      vbat.push({ component: holderSel.ref, pin: '+' });
+      gnd.push({ component: holderSel.ref, pin: '-' });
+    }
+    vbat.push({ component: regulatorSel.ref, pin: 'VIN' });
+    nets.unshift({ name: 'VBAT', connections: vbat });
+    vcc.push({ component: regulatorSel.ref, pin: 'VOUT' });
+    gnd.push({ component: regulatorSel.ref, pin: 'GND' });
   }
 
   if (vcc.length > 0) {

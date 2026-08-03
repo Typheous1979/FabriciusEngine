@@ -36,6 +36,7 @@ import {
   POWER_WITHHELD_HEADING,
   NOT_CHECKED_HEADING,
   NOT_CHECKED_NOTE,
+  POWER_CHAIN_VOLTAGE_ONLY_NOTE,
 } from './honesty';
 
 // ---- novice-first labels (presentation vocabulary; the enum stays as secondary technical detail) --
@@ -339,6 +340,9 @@ export interface DesignPresentationModel {
   /** #56 dedup applied: values already surfaced as coverage lines render exactly once. */
   unrepresentable: string[];
   designNotes?: string;
+  /** Present exactly when the result carries a power-chain verdict (engaged shapes): voltage
+   *  compatibility is NEVER presented as current sufficiency or full power verification. */
+  powerChainNote?: string;
   checks: PresentedCheck[];
   notChecked: string;
   headings: {
@@ -455,6 +459,7 @@ export function designPresentationModel(result: RecommendationResult): DesignPre
     unaccountedIo: unaccountedIo.map((l) => ({ field: l.field, request: l.request, reason: l.reason })),
     unrepresentable,
     designNotes: result.designNotes,
+    powerChainNote: result.powerChain !== undefined ? POWER_CHAIN_VOLTAGE_ONLY_NOTE : undefined,
     checks: claims.map((c) => ({
       id: c.verifierId,
       tierLabel: STRUCTURAL_TIER_LABEL,
