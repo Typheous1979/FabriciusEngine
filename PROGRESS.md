@@ -74,6 +74,31 @@ generic-holder fuzzy-name refusal [designed #90 behavior], RC-capacitor conversa
 EC11 internal-pullup/firmware assurance). Judge errors: 1 conflated declared-vs-silent + 1
 count-mismatch downgraded (multi-unit disclosure on-screen) — calibration only. **NOT merged —
 awaiting operator browser validation (valid tone / incompatible pair / music-stays-incomplete).**
+**OPERATOR LIVE REVIEW (2026-08-03) found three defects — CORRECTED at `16daa92` (structured
+audio intent + shared audio eligibility).** New ADDITIVE `requirements.audio` {capability:
+simple-tone|music-playback|voice, speakerPart, amplifierPart, directToController,
+amplifierRefused, forbiddenSupport[]} — verbatim, closed enum, schema-single-sourced into the
+extraction tool; explicit refusals STRUCTURED and BINDING (never free-text matching at
+generation time). **Test A fixed:** the named TPA711 + CDS-25148-L100 resolve by EXACT identity
+through the new shared `resolveAudioHardware` (eligibility gate + recommender share it); exact
+pair + full network placed, NO buzzer (extraction: named hardware overrides the tone→buzzer
+default; no invented io counts), zero unresolved/omitted, **Ready for review**. **Test B fixed:**
+"connected directly to an ESP32 GPIO pin. Do not use an amplifier." → refusal forecloses
+amplifier resolution (never invented); `audio-direct-drive-violated` (design-incompatible,
+names the modeled tone output + exact speaker, remediation "allow an amplifier stage");
+Confirm DISABLED, /api/generate **409**, recommender places nothing, no MCU→speaker wire.
+**Test C fixed:** music/voice → explicit `audio-capability-unsupported` blocker ("the amplifier
+and speaker satisfy only the physical output stage"); forbidden SD/decoder/codec →
+`audio-support-forbidden` (design-incompatible, "change to simple tones or allow a supported
+playback architecture"); forbidden hardware never invented; **eligibility collects EVERY
+distinct root cause** (missing power + capability + forbidden, stable-code dedup) — one blocker
+never hides another. Gating is intent-classes ONLY: generic catalog gaps stay non-blocking
+honest omissions (existing tone flows locked unchanged). Red-first: tests/audio-intent.test.ts
+(24 + 3 env-gated live E-AA/E-BB/E-CC with exact operator wording) + 3 browser tests. Gate:
+**PASS 13.6s** — test **964 | 28 skipped (95 files)** · eval **9/9 1.000** · smoke **7/7** ·
+properties **4/4** seed 20260705 · locked surfaces clean. **OWED: full paid adversary rerun on
+`16daa92` (extraction + safety gating changed — operator-attended terminal, key outside this
+process), then the operator's final audio recheck. NOT merged.**
 
 **POWER-SOURCE HARDWARE (branch `feat/power-source-hardware`, off main `5334572`; #68/#22/#85 slice
 1). PR OPEN, closes nothing.** The FIRST satisfiable source→rail path: battery cells → **Keystone

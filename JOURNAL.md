@@ -1,6 +1,53 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #91: operator live review (Tests A/B/C) → structured audio intent + shared audio eligibility
+- **The three findings, accepted in full:** (A) the valid named-tone request placed a BUZZER
+  beside the requested pair, showed a spurious unused digital-input line, and landed on
+  Requires-attention; (B) a direct-GPIO speaker request with the amplifier explicitly refused
+  sailed through review with no safety blocker; (C) an MP3 request with SD/decoder/codec
+  explicitly forbidden was blocked only by missing power — the capability gap never surfaced.
+  Root cause common to all three: audio intent lived ONLY in tags + free-text notes, so the
+  gates had nothing structured to assess. Corrected at `16daa92`.
+- **The smallest additive representation:** `requirements.audio` — capability (closed enum:
+  simple-tone / music-playback / voice), named speakerPart/amplifierPart (verbatim),
+  directToController, amplifierRefused, forbiddenSupport[] (verbatim). No verified flag by
+  design; extraction records, checks/audio-chain.ts judges. The schema single-source means the
+  extraction tool sees it without further wiring; legacy shapes stay byte-valid (absence is
+  meaningful, like functionCounts).
+- **One shared audio eligibility path:** `resolveAudioHardware` (exported, intent-honoring:
+  refusals foreclose resolution; named parts exact-or-nothing via the shared resolver; unnamed
+  fall back to the controlled categories) + `assessAudioChain` now emitting structured BLOCKERS
+  for the intent classes — consumed identically by Requirements Review (sync capability layer in
+  the review model + catalog layer via eligibility extras), Confirm-and-generate, POST
+  /api/generate (409), and the recommender as defence in depth. Deliberate scope line: ONLY the
+  intent-derived classes gate (capability-unsupported / support-forbidden / direct-drive) —
+  generic catalog gaps (missing parts, unmodeled tone output) remain non-blocking honest
+  omissions, so the prior slice's flows are byte-stable (locked by the untouched suites).
+- **Test B semantics:** an explicit refusal + direct claim makes the arrangement PROVEN
+  incompatible (violated, design-incompatible), not merely unknown — the person pinned the
+  topology, no catalog evidence models a direct drive, and the refusal forecloses the only
+  supported alternative. The blocker names the modeled tone-signal output (GPIO) and the exact
+  resolved speaker; remediation says to allow an amplifier stage — never adds one.
+- **Test C semantics:** capability blockers are requirements-decidable and live in the review
+  model's sync layer (the powerChainReviewBlockers pattern), so review shows them with or
+  without a catalog roundtrip; the forbidden-support class is design-incompatible with the
+  change-to-simple-tones remediation. Blockers carry optional condition-specific remediation on
+  PowerBlocker (ownership defaults otherwise) — the power wording no longer misdirects audio.
+- **Multi-blocker guarantee:** eligibility never stops at the first blocker; Test C shows
+  power-source-unspecified + audio-capability-unsupported + audio-support-forbidden
+  simultaneously, deduplicated by stable code (locked at unit and browser level).
+- **Prompts:** extraction gained the audio-intent block (capability honesty — never downgrade
+  music to simple-tone; named hardware verbatim; tone-through-named-hardware is NOT a buzzer;
+  refusals binding; forbidden hardware recorded, never invented; no invented io counts) and the
+  interviewer carries the matching binding rule (never add a refused amplifier; never promise
+  music/voice playback). Live E-AA/E-BB/E-CC proofs are env-gated on the exact operator wording.
+- **Gate:** keyless ci:canonical PASS 13.6 s — 964 | 28 skipped (95 files); eval 9/9 1.000
+  byte-identical; smoke 7/7; properties 4/4 seed 20260705; `evals/` and every locked surface
+  untouched. **Owed:** the full paid adversary rerun on `16daa92` (extraction + safety gating
+  changed) from the operator's attended terminal, then the operator's final audio recheck.
+  NOT merged.
+
 ## 2026-08-03 — PR #91: attended paid adversary validation of `a38756c` — CLEAN; browser validation owed
 - **Provenance verified:** report `reports/adversary/2026-08-03T13-15-50-851Z/` started 13:15:50Z,
   8 minutes after the audited head `a38756c` (13:07:40Z) on a clean tree; stopReason `complete`,
