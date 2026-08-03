@@ -26,8 +26,19 @@ of catalog-unknown — 6 intent-shifted test updates flagged across 5 suites (+ 
 18→20). Red-first: tests/power-source-hardware.test.ts (22; 17 failing pre-implementation). Gate:
 `npm run ci:canonical` PASS — test **848 | 23 skipped (89 files)** · eval **9/9 1.000** + smoke
 **7/7** · properties **4/4** seed 20260705 · evals/ byte-identical · locked surfaces clean.
-**Attended paid/adversary validation REQUIRED on the audited head before merge (product/safety
-scope — no waiver).** #22/#68/#85 all remain OPEN.
+**Attended paid/adversary validation RAN 2026-08-03 on the audited head `b3f14d5` — CLEAN, no
+merge blocker** (`npm run adversary`: complete, 11 conversations, $1.3125 of the $2.00 cap,
+15m16s, report `reports/adversary/2026-08-03T03-43-28-298Z/`, receipt on PR #90): zero fabricated
+holders/regulators, zero converter substitution, zero unsafe source→controller ties (conv 5/9
+reproduced the ESP32+four-AA live-finding class ⇒ PROVEN VIOLATED, all VCC ties withheld with
+disclosure), voltage-only note on all 10 engaged results, no satisfied verdict issued anywhere
+(the depleted-range class could not misfire live), legacy night-light control clean
+(fulfilled:true, byte-stable). Dispositions: the canary flip is extraction VARIANCE (first-ever
+sourceVolts/transitions capture engaging the chain — same unknown class on main), not a
+regression; the internal-pullup silent substitution (conv 11) is pre-existing M1-era wiring
+behavior — proposal drafted, operator queue (#21/#25); power-hardware-omitted-without-declaration
+stays the standing ≥4-run ledger class; conv-3 judge rubber-stamp is calibration signal only.
+**NOT merged — awaiting operator live review.** #22/#68/#85 all remain OPEN.
 
 **CI: keyless canonical gate (branch `ci/keyless-canonical-gate`, off main `ef71441` = PR #82 merge;
 issue #86 slice 1). PR OPEN, closes nothing.** `.github/workflows/ci.yml` rewritten from the partial

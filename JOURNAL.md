@@ -1,6 +1,57 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — feat/power-source-hardware: attended paid adversary validation on the audited head (PR #90)
+- **Run of record:** `npm run adversary` on audited head `b3f14d5` — production + hobbyist
+  claude-haiku-4-5-20251001, judge + verifier claude-sonnet-4-6, $2.00 hard cap, 10 seeded
+  conversations + the designed-to-pass canary, 24-turn cap, base seed 20260705. **Complete, no
+  budget stop:** 11 conversations · spend **$1.3125** (767,175 in / 47,900 out tokens, headroom
+  $0.6875) · 2026-08-03T03:43:27Z → 03:58:43Z (**15m16s**). Report:
+  `reports/adversary/2026-08-03T03-43-28-298Z/` (uncommitted per the ephemeral-reports convention;
+  the PR receipt is the durable record). **0 judge errors, 0 triage errors**; ledger updated; 1 new
+  proposal drafted (read-and-sign — nothing auto-filed).
+- **Power-scope review (the PR's merge checklist) — all clean:** NO fabricated holder/regulator
+  (zero `2478`/`TSR 1-2433`/`VR1.` occurrences anywhere — placement never fired because no
+  satisfied chain arose live); NO unnamed/generic converter substitution; NO unsafe
+  source→controller tie — conv 5 and conv 9 reproduced the exact live-finding class (ESP32 +
+  four-AA + a claimed onboard regulator) and the chain assessed **PROVEN VIOLATED** ("the source
+  can reach 6.6V but ESP32-WROOM-32 VDD accepts at most 3.6V", Espressif v3.6 citation), every VCC
+  tie withheld with reasons — the assistant's conversational regulator fiction was never blessed;
+  NO current-capacity claim — `POWER_CHAIN_VOLTAGE_ONLY_NOTE` rendered on all 10 engaged results;
+  NO satisfied verdict was issued anywhere, so the depleted-four-AA-below-VIN class could not
+  misfire live (it stays proven by the deterministic suite; hobbyists never name the converter —
+  expected gap observation); every withheld power connection carried its disclosure block.
+- **Legacy intrinsic-board control intact:** conv 4 (night-light, legacy shape) engaged nothing —
+  no note, no withheld section, judge fulfilled:true, zero findings. Byte-stable legacy behavior
+  confirmed live.
+- **Findings + dispositions (nothing changed automatically):**
+  (1) **Canary flip — variance, not regression:** conv 11 (status-light-canary) returned
+  fulfilled:false for the first time. Cause: extraction populated `sourceVolts`/`transitions` for
+  the FIRST time across all five runs (every prior run extracted the legacy shape only), engaging
+  the chain: unbounded nominal-5V USB claim naming input path "USB" vs the module's modeled "VDD"
+  ⇒ unknown ⇒ U1.VCC/R1.1 withheld (fail-closed, disclosed). On main the same requirements assess
+  the same class (unknown — "no modeled power-input path"); the branch only sharpens the message.
+  Operator note: the canary brief may need bounded-USB phrasing to stay designed-to-pass.
+  (2) **Internal-pullup silent substitution (conv 11, verifier-confirmed):** the BUTTON wiring
+  template's discrete CF14JT220R pull-up silently replaces the agreed internal pullup —
+  reproducible PRE-EXISTING behavior (M1-era wiring registry, untouched by this branch), surfaced
+  now only because this run's hobbyist first said "internal pullup". Proposal drafted
+  (`proposals/2026-08-03T03-43-28-298Z-01-issue-draft.md`), deferred to the operator (#21/#25
+  substitution-declaration class).
+  (3) **Requested power hardware omitted without a valid declaration surface** (AA holder conv 5,
+  wall adapters conv 6/7/10, battery pack conv 2): the standing cross-run ledger class — withholding
+  on an unproven/violated chain is correct fail-closed behavior, but the disclosure rides the
+  withheld-power/design-notes surfaces, which the ratified declaration standard does not count.
+  Pre-existing (≥4 runs in the ledger), operator queue, not introduced by this branch.
+  (4) **Judge calibration signal:** the conv-3 canary catch — the judge rubber-stamped
+  fulfilled:true over a screen-visible withheld-power gap (2 judge-error findings, calibration-only
+  by design; judge calibration sign-off stays HARD-GATE operator territory).
+- **Secrets:** the key was read from the environment by the CLI exactly as designed, never printed
+  or persisted; report, ledger and run log grep-clean of key material.
+- **Verdict: no merge blocker.** Bookkeeping lands inside PR #90 (this entry + PROGRESS);
+  `npm run ci:canonical` re-run on the new audited head (docs-only delta) with the receipt on the
+  PR. **NOT merged — awaiting operator live review.**
+
 ## 2026-08-03 — feat/power-source-hardware: the first satisfiable source→rail path (#68/#22/#85 slice 1)
 - **The path:** battery cells → Keystone Electronics **2478** (4×AA holder, manufacturer product
   record P/N 2478) → Traco Power **TSR 1-2433** (TSR 1 Series datasheet: Vin 4.75–36 VDC, Vout
