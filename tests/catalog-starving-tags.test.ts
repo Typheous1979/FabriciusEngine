@@ -193,14 +193,20 @@ describe('the deferred tags — wording locks UNCHANGED (ratified split)', () =>
     }
   });
 
-  it('speaker stays mapped-but-fixtureless ("no part available in its category")', async () => {
+  // Intent-shift (audio-output slice, flagged): this WAS the "speaker stays mapped-but-fixtureless"
+  // lock — that deferral explicitly named "the audio-chain session", which is this slice. The tag is
+  // now SERVED through the audio subsystem: on the ESP shape's 3.3 V rail with a tone-capable
+  // controller the exact TPA711 + CDS-25148-L100 pair places through the deterministic audio chain
+  // (never a template walk, never an MCU-direct wire). The never-silent guarantee is unchanged in
+  // direction: the tag either places or gets its honest disclosure line — the unsatisfied paths are
+  // locked exhaustively in audio-output-chain.test.ts.
+  it('speaker is now SERVED via the audio chain: the exact pair places, no omission line', async () => {
     const req = applyRequirementsDefaults({ projectType: 'other', ...ESP, functions: ['speaker'] });
     const result = await recommender.recommend(req, provider);
-    expect(result.coverage).toContainEqual({
-      request: 'speaker (function)',
-      reason: 'no part available in its category',
-    });
-    expect(result.bom.lines.length).toBe(1);
+    expect(result.audioChain?.status).toBe('satisfied');
+    expect(result.bom.lines.some((l) => l.mpn === 'TPA711' && l.role === 'audio amplifier')).toBe(true);
+    expect(result.bom.lines.some((l) => l.mpn === 'CDS-25148-L100' && l.role === 'speaker')).toBe(true);
+    expect(result.coverage).toEqual([]);
   });
 });
 

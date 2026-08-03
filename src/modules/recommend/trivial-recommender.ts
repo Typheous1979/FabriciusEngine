@@ -32,6 +32,13 @@ import { MCU_QUERIES } from '../../shared/models/mcu-queries';
 import { numericAttr } from '../../checks/attr/attribute-access';
 import { candidateRails, assessPowerCompat } from '../../checks/power-compat';
 import { assessPowerChain, type PowerChainAssessment } from '../../checks/power-chain';
+import {
+  assessAudioChain,
+  audioChainEngaged,
+  ampAudioPath,
+  speakerAudioData,
+  type AudioChainAssessment,
+} from '../../checks/audio-chain';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 import { isExactPartMatch } from '../../shared/models/exact-part-identity';
 import type { Recommender, RecommendationResult, UnmetRequest, WithheldPowerConnection } from './recommender';
@@ -110,6 +117,15 @@ interface Selection {
   /** The chain verdict computed at selection time (part resolution is async) — serialize() reuses it
    *  so placement and withholding can never diverge from the assessment. */
   powerChain: PowerChainAssessment;
+  /** Audio-output hardware (#68/#85 slice 2): amplifier + speaker, placed ONLY when the audio chain
+   *  proved SATISFIED (checks/audio-chain.ts) — a speaker is never wired without its proven
+   *  amplifier path, and never directly to a controller pin. */
+  audioHardware: Selected[];
+  /** The audio-chain verdict computed at selection time — serialize() and coverage reuse it so
+   *  placement, omission, and the disclosure can never diverge from the assessment. */
+  audioChain: AudioChainAssessment;
+  /** The resolved-but-not-necessarily-placed audio candidates, for the honest coverage reasons. */
+  audioParts: { amplifier: Part | null; speaker: Part | null };
 }
 
 function refAllocator() {
@@ -338,8 +354,74 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     }
   }
 
-  const { coverage, unaccountedIo } = detectCoverage(req, mcuPart, peripherals);
-  return { mcu, peripherals, i2cBuses, coverage, unaccountedIo, powerHardware, powerChain };
+  // ---- Audio-output hardware (#68/#85 slice 2) -----------------------------------------------------
+  // Resolve the amplifier + speaker candidates through the controlled categories, then assess the
+  // whole controller→amplifier→speaker chain ONCE (checks/audio-chain.ts). Hardware is placed only
+  // when the chain is SATISFIED — an unknown or violated chain places nothing (no unsafe connection
+  // exists to withhold; the omission surface + the audioChain disclosure carry the honesty). The
+  // chain rides the PROVEN rail: an engaged-but-unsatisfied power chain keeps audio unknown.
+  const audioParts: Selection['audioParts'] = { amplifier: null, speaker: null };
+  let audioChain: AudioChainAssessment = { engaged: false, status: 'satisfied', unresolved: [] };
+  const audioHardware: Selected[] = [];
+  if (audioChainEngaged(req)) {
+    audioParts.amplifier = await firstInCategory(provider, ['audio-amplifier']);
+    audioParts.speaker = await firstInCategory(provider, ['speaker']);
+    audioChain = assessAudioChain(req, {
+      mcuPart: mcuPart ?? undefined,
+      amplifier: audioParts.amplifier ?? undefined,
+      speaker: audioParts.speaker ?? undefined,
+      railProven: !powerChain.engaged || powerChain.status === 'satisfied',
+    });
+    if (audioChain.status === 'satisfied' && audioParts.amplifier && audioParts.speaker) {
+      const ap = ampAudioPath(audioParts.amplifier);
+      const sd = speakerAudioData(audioParts.speaker);
+      if (ap && sd) {
+        // Pins come from the MODELED paths (catalog data), never a hardcoded pin table.
+        audioHardware.push({
+          ref: ref('U'),
+          kind: 'audio-amplifier',
+          part: audioParts.amplifier,
+          role: 'audio amplifier',
+          pins: () => [
+            { id: ap.powerPath, name: ap.powerPath, role: 'power' },
+            { id: ap.groundPath, name: ap.groundPath, role: 'GND' },
+            { id: ap.inputPath, name: ap.inputPath, role: 'signal' },
+            { id: ap.outputPosPath, name: ap.outputPosPath, role: 'signal' },
+            { id: ap.outputNegPath, name: ap.outputNegPath, role: 'signal' },
+          ],
+        });
+        audioHardware.push({
+          ref: ref('LS'), // LS = loudspeaker refdes (EE convention)
+          kind: 'speaker',
+          part: audioParts.speaker,
+          role: 'speaker',
+          pins: () => [
+            { id: sd.terminalPosPath, name: 'positive terminal', role: 'signal' },
+            { id: sd.terminalNegPath, name: 'negative terminal', role: 'passive' },
+          ],
+        });
+      }
+    }
+  }
+
+  const { coverage, unaccountedIo } = detectCoverage(req, mcuPart, peripherals, {
+    placed: audioHardware.length > 0,
+    ampPart: audioParts.amplifier,
+    speakerPart: audioParts.speaker,
+    chain: audioChain,
+  });
+  return {
+    mcu,
+    peripherals,
+    i2cBuses,
+    coverage,
+    unaccountedIo,
+    powerHardware,
+    powerChain,
+    audioHardware,
+    audioChain,
+    audioParts,
+  };
 }
 
 /**
@@ -355,6 +437,12 @@ function detectCoverage(
   req: Requirements,
   mcuPart: Part | null,
   peripherals: Peripheral[],
+  audio: {
+    placed: boolean;
+    ampPart: Part | null;
+    speakerPart: Part | null;
+    chain: AudioChainAssessment;
+  },
 ): { coverage: UnmetRequest[]; unaccountedIo: UnaccountedIo[] } {
   const coverage: UnmetRequest[] = [];
   // A requested MCU family with no catalog part ('none' is a requested absence, never an omission).
@@ -390,6 +478,28 @@ function detectCoverage(
     if (mcuIntrinsicReason(fn, req.mcu.family) !== undefined) {
       continue;
     }
+    // Audio tags are AUDIO-SUBSYSTEM-owned (#68/#85 slice 2): placement happens only when the whole
+    // controller→amplifier→speaker chain proved satisfied, so coverage must not read them through
+    // the generic category walk. Placed = covered. Not placed: a genuinely partless category keeps
+    // the legacy empty-category wording; a resolvable part that the chain kept out gets the honest
+    // chain-based reason (the parts exist — saying "no part available" would be false).
+    if (fn === 'speaker' || fn === 'audio-amplifier') {
+      if (audio.placed) {
+        continue;
+      }
+      const candidate = fn === 'speaker' ? audio.speakerPart : audio.ampPart;
+      coverage.push({
+        request: `${fn} (function)`,
+        reason:
+          candidate === null
+            ? 'no part available in its category'
+            : audio.chain.status === 'violated'
+              ? 'the catalog evidence shows this audio arrangement cannot work — the part was not placed (see the audio output disclosure)'
+              : 'the audio output path could not be verified against the catalog — the part was not placed (see the audio output disclosure)',
+      });
+      unfulfilledMappedTags.push(fn);
+      continue;
+    }
     const allowed = FUNCTION_ALLOWED_CATEGORIES[fn];
     if (!allowed) {
       coverage.push({ request: `${fn} (function)`, reason: 'no matching part category in the catalog' });
@@ -404,7 +514,17 @@ function detectCoverage(
   // are the peripheral mains with their ×N quantity — the BOM-walk equivalent (BOM lines are flatten(sel)
   // aggregated, and every consumption-bearing line IS a peripheral main); the MCU and support parts are
   // absent from CATEGORY_IO_CONSUMPTION by design, so they can never account for io.
-  const consumers = peripherals.map((p) => ({ category: p.category, quantity: p.main.quantity ?? 1 }));
+  const consumers: { category: PartCategory; quantity: number }[] = [
+    ...peripherals.map((p) => ({ category: p.category, quantity: p.main.quantity ?? 1 })),
+    // Placed audio hardware consumes like any peripheral: the amplifier is the MCU-facing consumer
+    // (CATEGORY_IO_CONSUMPTION: pwmOut 1); the speaker is explicit-empty (hangs off the amp).
+    ...(audio.placed
+      ? [
+          { category: 'audio-amplifier' as PartCategory, quantity: 1 },
+          { category: 'speaker' as PartCategory, quantity: 1 },
+        ]
+      : []),
+  ];
   const unaccountedIo = auditUnaccountedIo(req.io, consumers, unfulfilledMappedTags);
 
   // #50 — the attribution-remainder check (the GUARANTEE; the extraction guidance is the ergonomics).
@@ -458,6 +578,7 @@ function flatten(sel: Selection): Selected[] {
   for (const p of sel.peripherals) {
     out.push(p.main, ...p.support);
   }
+  out.push(...sel.audioHardware);
   for (const bus of sel.i2cBuses) {
     out.push(bus.sdaPullup, bus.sclPullup);
   }
@@ -572,6 +693,45 @@ function serialize(
       .map((s) => componentByRef.get(s.ref))
       .filter((c): c is NetlistComponent => c !== undefined);
     template.wire(mainComp, supportComps, ctx);
+  }
+
+  // Audio-output wiring (#68/#85 slice 2): controller tone signal → amplifier input; amplifier
+  // outputs → speaker terminals; amplifier power/ground on the rails. Present ONLY when the audio
+  // chain proved satisfied (placement in select()) — the speaker touches ONLY the amplifier, never
+  // an MCU pin and never a rail (the operator safety rule, structural here by construction).
+  const ampSel = sel.audioHardware.find((a) => a.kind === 'audio-amplifier');
+  const spkSel = sel.audioHardware.find((a) => a.kind === 'speaker');
+  if (ampSel && spkSel) {
+    const ap = ampAudioPath(ampSel.part);
+    const sd = speakerAudioData(spkSel.part);
+    if (ap && sd) {
+      vcc.push({ component: ampSel.ref, pin: ap.powerPath });
+      gnd.push({ component: ampSel.ref, pin: ap.groundPath });
+      const gpio = allocGpio();
+      if (gpio && sel.mcu) {
+        nets.push({
+          name: `${ampSel.ref}_${ap.inputPath}`,
+          connections: [
+            { component: sel.mcu.ref, pin: gpio },
+            { component: ampSel.ref, pin: ap.inputPath },
+          ],
+        });
+      }
+      nets.push({
+        name: `${spkSel.ref}_POS`,
+        connections: [
+          { component: ampSel.ref, pin: ap.outputPosPath },
+          { component: spkSel.ref, pin: sd.terminalPosPath },
+        ],
+      });
+      nets.push({
+        name: `${spkSel.ref}_NEG`,
+        connections: [
+          { component: ampSel.ref, pin: ap.outputNegPath },
+          { component: spkSel.ref, pin: sd.terminalNegPath },
+        ],
+      });
+    }
   }
 
   for (const bus of sel.i2cBuses) {
@@ -699,17 +859,30 @@ function serialize(
 
   // The verdict rides out ONLY when engaged — a legacy artifact carries no powerChain key at all.
   const powerChain = chain.engaged ? { status: chain.status, unresolved: chain.unresolved } : undefined;
-  return { bom, netlist: { components, nets }, withheldPower, powerChain };
+  // Same discipline for the audio chain (#68/#85 slice 2): only audio-engaged shapes carry the key.
+  const audioChain = sel.audioChain.engaged
+    ? {
+        status: sel.audioChain.status,
+        unresolved: sel.audioChain.unresolved,
+        ...(sel.audioChain.resolved !== undefined ? { resolved: sel.audioChain.resolved } : {}),
+      }
+    : undefined;
+  return { bom, netlist: { components, nets }, withheldPower, powerChain, audioChain };
 }
 
 export class TrivialRecommender implements Recommender {
   async recommend(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationResult> {
-    const { bom, netlist, claims, coverage, unaccountedIo, withheldPower, powerChain } = await this.plan(req, provider);
+    const { bom, netlist, claims, coverage, unaccountedIo, withheldPower, powerChain, audioChain } =
+      await this.plan(req, provider);
     let base: RecommendationResult = { bom, netlist, claims, coverage, unaccountedIo };
     // Power-chain feasibility: the verdict rides out ONLY when the Requirements engaged the chain
     // assessment — a legacy artifact carries no powerChain key and serializes byte-identically.
     if (powerChain !== undefined) {
       base = { ...base, powerChain };
+    }
+    // Audio-chain feasibility (#68/#85 slice 2): same engagement discipline as powerChain.
+    if (audioChain !== undefined) {
+      base = { ...base, audioChain };
     }
     // #22: OMIT withheldPower when empty so an artifact with no withheld tie serializes byte-identically
     // to the pre-#22 output (minimizes serialized-artifact drift).
@@ -726,7 +899,7 @@ export class TrivialRecommender implements Recommender {
   async plan(req: Requirements, provider: ComponentSearchProvider): Promise<RecommendationPlan> {
     const sel = await select(req, provider);
     const rationale = reason(req, sel);
-    const { bom, netlist, withheldPower, powerChain } = serialize(req, sel);
+    const { bom, netlist, withheldPower, powerChain, audioChain } = serialize(req, sel);
     // #22: the withheld pins let netlist-graph skip an intentionally-unpowered pin (validate.ts).
     const withheldPins = (withheldPower ?? []).map((w) => ({ component: w.destComponent, pin: w.destPin }));
     const claims = await validateArtifact(req, bom, netlist, provider, withheldPins);
@@ -739,6 +912,7 @@ export class TrivialRecommender implements Recommender {
       rationale,
       withheldPower,
       powerChain,
+      audioChain,
     };
   }
 }

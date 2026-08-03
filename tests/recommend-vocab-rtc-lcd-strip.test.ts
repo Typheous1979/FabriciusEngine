@@ -113,7 +113,10 @@ describe('schema — the extraction enum accepts the new tags and stays closed',
 describe('#42 Part 1 — part-class tags surface honestly (fixtureless, the strip pattern)', () => {
   // Increment C (intent-preserving): rotary-encoder left this list when its EC11 fixture landed
   // (served, locked in catalog-starving-tags.test.ts) — the loop locks the still-fixtureless tags.
-  const NEW_TAGS = ['potentiometer', 'speaker', 'audio-amplifier'] as const;
+  // Intent-shift (audio-output slice, flagged): speaker + audio-amplifier left the list the same way
+  // when their exact fixtures (TPA711 / CDS-25148-L100) landed — served via the deterministic audio
+  // chain, locked in audio-output-chain.test.ts; the never-silent direction is unchanged.
+  const NEW_TAGS = ['potentiometer'] as const;
 
   for (const tag of NEW_TAGS) {
     it(`${tag}: no part in the BOM, the empty-category coverage line, and a job-fitness violation naming it`, async () => {

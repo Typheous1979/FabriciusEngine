@@ -93,6 +93,28 @@ export function renderArtifactText(result: RecommendationResult): string {
     lines.push(m.powerChainNote);
   }
 
+  // 3d. Audio output (#68/#85 slice 2) — present ONLY on audio-engaged shapes (legacy renders stay
+  //     byte-identical). The resolved relationships are catalog comparisons; the capability boundary
+  //     and the audio not-checked ceiling render unconditionally with the block.
+  if (m.audio !== undefined) {
+    lines.push('');
+    lines.push(m.audio.heading);
+    if (m.audio.resolved !== undefined) {
+      lines.push(`${INDENT}${m.audio.resolved.amplifier}`);
+      lines.push(`${INDENT}${m.audio.resolved.speaker}`);
+      lines.push(`${INDENT}Signal path: ${m.audio.resolved.signalPath}`);
+      lines.push(`${INDENT}${m.audio.resolved.speakerImpedance}`);
+      lines.push(`${INDENT}${m.audio.resolved.supplyRelationship}`);
+      lines.push(`${INDENT}${m.audio.resolved.outputPowerRelationship}`);
+    } else {
+      for (const line of m.audio.unresolved) {
+        lines.push(`${INDENT}- ${line}`);
+      }
+    }
+    lines.push(`${INDENT}${m.audio.capabilityNote}`);
+    lines.push(`${INDENT}${m.audio.notCheckedNote}`);
+  }
+
   // 3(final). Structural checks — tier-labeled verdicts in the shared honesty wording (ADR-0014),
   //    rendered LAST so the wiring above is never read as the output of these checks.
   lines.push('');

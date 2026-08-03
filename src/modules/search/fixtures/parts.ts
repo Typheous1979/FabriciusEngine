@@ -76,6 +76,17 @@ export const FIXTURE_PARTS: RawPart[] = [
         rawValue: 'Espressif ESP32-WROOM-32 Datasheet (esp32-wroom-32_datasheet_en, v3.6), Recommended Operating Conditions: VDD33 min 3.0 V / typ 3.3 V / max 3.6 V; direct supply pin 2 (3V3) — the module has no onboard regulator',
       },
       { key: 'wifi', label: 'Wi-Fi', rawValue: 'Yes' },
+      // Audio-output slice (#68/#85 slice 2): the module's modeled tone-signal capability. The
+      // audio chain requires a controller signal the catalog REPRESENTS — never inferred from the
+      // family name. The ESP32 documents a LED PWM peripheral routable to GPIOs: a controller-
+      // generated square-wave tone source. This asserts a TONE signal only — no music, clip, or
+      // codec capability is modeled (storage/decoding are unrepresented on purpose).
+      { key: 'audio_tone_out', label: 'Tone Signal Output', rawValue: 'GPIO' },
+      {
+        key: 'audio_tone_out_evidence',
+        label: 'Tone Signal Evidence',
+        rawValue: 'Espressif ESP32-WROOM-32 Datasheet (esp32-wroom-32_datasheet_en, v3.6), peripheral list: LED PWM (16 channels), routable to GPIOs — a controller-generated square-wave tone source',
+      },
       { key: 'package', label: 'Package / Case', rawValue: 'Module' },
     ],
     provenance: {
@@ -397,6 +408,84 @@ export const FIXTURE_PARTS: RawPart[] = [
     ],
     provenance: {
       sourceDocument: 'Traco Power TSR 1 Series datasheet, tracopower.com/tsr1-datasheet (model TSR 1-2433)',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'datasheet-verified',
+      schemaVersion: 1,
+    },
+  },
+  {
+    // Audio-output slice (#68/#85 slice 2): a REAL, exactly-identified mono audio power amplifier
+    // "fully specified for 3.3-V and 5-V operation" — the first amplifier that can PROVE a
+    // controller→amplifier→speaker tone path on the 3.3 V rail. All values from TI datasheet
+    // SLOS230D: supply 2.5–5.5 V; documented output-power operating condition 250 mW at VDD = 3.3 V
+    // into an 8 Ω BTL load (front-page spec + Figures 8/12); documented BTL load range 8–64 Ω
+    // (Figure 10, "Output Power vs Load Resistance", 8–64 Ω at 3.3 V and 5 V); terminal functions
+    // IN (pin 4), VO+ (5), VO− (8), VDD (6), GND (7). Modeled paths cover the tone chain only —
+    // the SHUTDOWN/SE-BTL straps, BYPASS capacitor, and input coupling/gain network from the
+    // datasheet application circuit are NOT modeled (documented simplification, the module-fixture
+    // convention; the standing unverified-suggestion + not-checked ceilings state the bound).
+    mpn: 'TPA711',
+    manufacturer: 'Texas Instruments',
+    description: 'TPA711 700-mW mono low-voltage audio power amplifier, BTL, fully specified for 3.3 V and 5 V',
+    category: 'Audio Amplifiers',
+    providerPartId: 'fx-tpa711',
+    attributes: [
+      { key: 'audio_supply_min', label: 'Supply Voltage Minimum', rawValue: '2.5 V' },
+      { key: 'audio_supply_max', label: 'Supply Voltage Maximum', rawValue: '5.5 V' },
+      { key: 'audio_load_min', label: 'Speaker Load Minimum (BTL)', rawValue: '8 Ohms' },
+      { key: 'audio_load_max', label: 'Speaker Load Maximum (BTL, documented)', rawValue: '64 Ohms' },
+      { key: 'audio_input_path', label: 'Signal Input (IN, pin 4)', rawValue: 'IN' },
+      { key: 'audio_output_pos', label: 'Speaker Output + (VO+, pin 5)', rawValue: 'VO+' },
+      { key: 'audio_output_neg', label: 'Speaker Output − (VO−, pin 8)', rawValue: 'VO-' },
+      { key: 'audio_power_path', label: 'Supply Pin (VDD, pin 6)', rawValue: 'VDD' },
+      { key: 'audio_ground_path', label: 'Ground Pin (GND, pin 7)', rawValue: 'GND' },
+      { key: 'audio_output_power', label: 'Documented Output Power', rawValue: '0.25 W' },
+      { key: 'audio_output_power_supply', label: 'Output Power Condition: Supply', rawValue: '3.3 V' },
+      { key: 'audio_output_power_load', label: 'Output Power Condition: Load', rawValue: '8 Ohms' },
+      {
+        key: 'audio_path_evidence',
+        label: 'Audio Path Evidence',
+        rawValue: 'TI TPA711 datasheet (SLOS230D, Nov 1998 rev Oct 2002): supply 2.5-5.5 V, fully specified for 3.3-V and 5-V operation; output power 250 mW at VDD = 3.3 V, BTL, RL = 8 Ohm; BTL load documented 8-64 Ohm (Figure 10); terminals IN pin 4, VO+ pin 5, VO- pin 8, VDD pin 6, GND pin 7',
+      },
+      { key: 'package', label: 'Package / Case', rawValue: 'SOIC-8 / MSOP-8 (PowerPAD)' },
+    ],
+    provenance: {
+      sourceDocument: 'Texas Instruments TPA711 datasheet, ti.com/lit/ds/symlink/tpa711.pdf',
+      revision: 'SLOS230D (November 1998, revised October 2002)',
+      retrievedDate: '2026-08-03',
+      evidenceLevel: 'datasheet-verified',
+      schemaVersion: 1,
+    },
+  },
+  {
+    // Audio-output slice (#68/#85 slice 2): a REAL, exactly-identified 8 Ω micro speaker with a
+    // datasheet-bounded rated input power — the load the TPA711's documented 3.3 V / 8 Ω condition
+    // can be compared against deterministically. All values from the Same Sky (formerly CUI
+    // Devices) CDS-25148-L100 datasheet rev 1.08: impedance 8 Ω (6.8–9.2 Ω at 1.4 kHz), input
+    // power rated 1.5 W / maximum 2.0 W (IEC 60268-5), wire-lead terminals with documented "+"
+    // polarity ("cone will move forward with positive dc current to + terminal").
+    mpn: 'CDS-25148-L100',
+    manufacturer: 'Same Sky',
+    description: 'CDS-25148-L100 micro speaker, 8 ohm, 1.5 W rated, wire leads (formerly CUI Devices)',
+    category: 'Speakers',
+    providerPartId: 'fx-cds-25148',
+    attributes: [
+      { key: 'impedance', label: 'Impedance (nominal, at 1.4 kHz)', rawValue: '8 Ohms' },
+      { key: 'audio_rated_power', label: 'Rated Input Power', rawValue: '1.5 W' },
+      { key: 'audio_max_power', label: 'Maximum Input Power (IEC 60268-5)', rawValue: '2 W' },
+      { key: 'audio_terminal_pos', label: 'Terminal + (wire lead, marked polarity)', rawValue: '+' },
+      { key: 'audio_terminal_neg', label: 'Terminal − (wire lead)', rawValue: '-' },
+      {
+        key: 'audio_path_evidence',
+        label: 'Audio Path Evidence',
+        rawValue: 'Same Sky CDS-25148-L100 datasheet (rev 1.08, 2025-02-26): impedance 8 Ohm nominal (6.8-9.2 Ohm at 1.4 kHz, 1.0 V); input power 1.5 W rated / 2.0 W maximum (IEC 60268-5); wire-lead terminals, "+" polarity documented',
+      },
+      { key: 'package', label: 'Package / Case', rawValue: '25.0 x 14.0 x 4.5 mm, wire leads' },
+    ],
+    provenance: {
+      sourceDocument:
+        'Same Sky (formerly CUI Devices) CDS-25148-L100 datasheet, sameskydevices.com/product/resource/cds-25148-l100.pdf',
+      revision: 'rev 1.08, 2025-02-26',
       retrievedDate: '2026-08-03',
       evidenceLevel: 'datasheet-verified',
       schemaVersion: 1,

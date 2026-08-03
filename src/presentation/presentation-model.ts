@@ -37,6 +37,9 @@ import {
   NOT_CHECKED_HEADING,
   NOT_CHECKED_NOTE,
   POWER_CHAIN_VOLTAGE_ONLY_NOTE,
+  AUDIO_HEADING,
+  AUDIO_CAPABILITY_NOTE,
+  AUDIO_NOT_CHECKED_NOTE,
 } from './honesty';
 
 // ---- novice-first labels (presentation vocabulary; the enum stays as secondary technical detail) --
@@ -328,6 +331,34 @@ export interface PresentedWithheldPower {
   status: 'violated' | 'unknown';
 }
 
+/**
+ * The audio-output block (#68/#85 slice 2) — present exactly when the result carries an audioChain
+ * (audio-engaged shapes only). `resolved` mirrors the satisfied chain: exact identities, the signal
+ * path, and the VERIFIED relationships stated as catalog comparisons — never as loudness, fidelity,
+ * or playback capability. The capability boundary and the audio not-checked ceiling accompany the
+ * block unconditionally (a satisfied chain is where overclaiming is most tempting).
+ */
+export interface PresentedAudio {
+  heading: string;
+  status: 'satisfied' | 'violated' | 'unknown';
+  /** The honesty verdict word (met / not met / not determined). */
+  statusWord: string;
+  /** Unresolved chain lines, verbatim from the assessor (empty when satisfied). */
+  unresolved: string[];
+  resolved?: {
+    amplifier: string;
+    speaker: string;
+    signalPath: string;
+    speakerImpedance: string;
+    supplyRelationship: string;
+    outputPowerRelationship: string;
+  };
+  /** Tone-only boundary: music/voice/recorded audio is never claimed. */
+  capabilityNote: string;
+  /** What no audio check examined (loudness, fidelity, enclosure, current, battery life). */
+  notCheckedNote: string;
+}
+
 export interface PresentedCheck {
   id: string;
   tierLabel: string;
@@ -372,6 +403,8 @@ export interface DesignPresentationModel {
   /** Present exactly when the result carries a power-chain verdict (engaged shapes): voltage
    *  compatibility is NEVER presented as current sufficiency or full power verification. */
   powerChainNote?: string;
+  /** Present exactly when the result carries an audio-chain verdict (audio-engaged shapes). */
+  audio?: PresentedAudio;
   checks: PresentedCheck[];
   notChecked: string;
   headings: {
@@ -452,6 +485,35 @@ export function designPresentationModel(result: RecommendationResult): DesignPre
     })),
   ];
 
+  // The audio-output block (#68/#85 slice 2): derived exactly when the result carries an audioChain.
+  // Every relationship is stated as the catalog comparison it is; the capability boundary and the
+  // audio not-checked ceiling ride along unconditionally.
+  let audio: PresentedAudio | undefined;
+  if (result.audioChain !== undefined) {
+    const a = result.audioChain;
+    const r = a.resolved;
+    audio = {
+      heading: AUDIO_HEADING,
+      status: a.status,
+      statusWord: CLAIM_STATUS_WORD[a.status],
+      unresolved: [...a.unresolved],
+      ...(r !== undefined
+        ? {
+            resolved: {
+              amplifier: `${r.amplifier.manufacturer} ${r.amplifier.mpn} — audio amplifier`,
+              speaker: `${r.speaker.manufacturer} ${r.speaker.mpn} — speaker, ${r.speaker.impedanceOhms} Ω`,
+              signalPath: `controller tone signal (${r.controllerSignal.path}) → ${r.amplifier.mpn} ${r.amplifier.inputPath}; ${r.amplifier.outputPosPath}/${r.amplifier.outputNegPath} → speaker ${r.speaker.terminalPosPath}/${r.speaker.terminalNegPath}`,
+              speakerImpedance: `${r.speaker.impedanceOhms} Ω speaker load — within ${r.amplifier.mpn}'s documented ${r.amplifier.loadMinOhms}–${r.amplifier.loadMaxOhms} Ω range`,
+              supplyRelationship: `${r.railVolts} V rail — inside ${r.amplifier.mpn}'s documented ${r.amplifier.supplyMinVolts}–${r.amplifier.supplyMaxVolts} V supply range`,
+              outputPowerRelationship: `documented ${r.outputPower.watts} W at ${r.outputPower.atSupplyVolts} V into ${r.outputPower.atLoadOhms} Ω — at or below the speaker's ${r.speaker.ratedPowerWatts} W rated input power`,
+            },
+          }
+        : {}),
+      capabilityNote: AUDIO_CAPABILITY_NOTE,
+      notCheckedNote: AUDIO_NOT_CHECKED_NOTE,
+    };
+  }
+
   const omittedOrUnresolved = coverage.length + unaccountedIo.length + unrepresentable.length;
   const requiresAttention =
     withheldPower.length > 0 || omittedOrUnresolved > 0 || claims.some((c) => c.status === 'violated');
@@ -489,6 +551,7 @@ export function designPresentationModel(result: RecommendationResult): DesignPre
     unrepresentable,
     designNotes: result.designNotes,
     powerChainNote: result.powerChain !== undefined ? POWER_CHAIN_VOLTAGE_ONLY_NOTE : undefined,
+    audio,
     checks: claims.map((c) => ({
       id: c.verifierId,
       tierLabel: STRUCTURAL_TIER_LABEL,
