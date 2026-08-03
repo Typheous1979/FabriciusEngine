@@ -117,6 +117,25 @@ I²C). Non-blocking observation: named-but-unresolvable audio parts reuse the em
 coverage wording (the Audio-output disclosure names them exactly — dual-surfaced; wording
 touch-up candidate). **NOT merged — awaiting the operator's FINAL AUDIO RECHECK (Tests A/B/C in
 the browser on this head).**
+**OPERATOR TEST A RECHECK (2026-08-03) FAILED at `c88d4b9`: "TI TPA711" did not resolve — the
+alias correction was ABSENT from committed code. CORRECTED (narrow):** the shared resolver
+(`src/shared/models/exact-part-identity.ts`) gains a FINITE catalog-owned alias table
+`MANUFACTURER_ALIASES = { TI: 'Texas Instruments' }` — one more EXACT spelling of a part's own
+manufacturer-prefixed identity (never fuzzy, never cross-manufacturer), with resolution still
+unique-or-unresolved (an alias-created collision test-proven unresolved). Preflight/recommender
+parity was already single-sourced (`resolveAudioHardware` shared by
+`generation-eligibility.ts:143` + `select()`), and the false-unused-digital-input reconciliation
+already committed (extraction rule `conversation-module.ts:120` + the declared-count-only
+`auditUnaccountedIo`) — both now test-locked. Red-first: +6 tests in tests/audio-intent.test.ts
+(alias-table finiteness lock; "TI TPA711" → canonical TPA711; case/whitespace variants; alias
+alone + cross-manufacturer + collision unresolved; the full "TI TPA711" Test A wording →
+satisfied chain, no buzzer, `unaccountedIo` [] , coverage [], Ready; prompt lock on the
+no-invented-io rule). Gate: **PASS 13.8s** — test **970 | 28 skipped (95 files)** · eval **9/9
+1.000** · smoke **7/7** · properties **4/4** seed 20260705 · locked surfaces clean. The
+2026-08-03T14-07-38 adversary report does NOT cover this head (product code changed:
+shared-resolver alias tier) — the change is confined to the requested exact-alias scope; a rerun
+is operator-attended and owed before merge. **NOT merged — awaiting the operator's Test A
+recheck.**
 
 **POWER-SOURCE HARDWARE (branch `feat/power-source-hardware`, off main `5334572`; #68/#22/#85 slice
 1). PR OPEN, closes nothing.** The FIRST satisfiable source→rail path: battery cells → **Keystone

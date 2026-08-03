@@ -1,6 +1,35 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #91: operator Test A recheck failure ("TI TPA711" unresolved) — catalog-owned manufacturer alias correction
+- **Verified the repo, not the prior summary:** at `c88d4b9` the alias correction was ABSENT —
+  `identityNames` addressed a part only as `mpn` / `manufacturer mpn`, so "TI TPA711" could never
+  hit "Texas Instruments TPA711" and Test A stayed unresolved live. (The other audited items were
+  present: `resolveAudioHardware` is the single source shared by the eligibility preflight
+  [generation-eligibility.ts:143] and the recommender's `select()`; the false-unused-digital-input
+  reconciliation is the committed extraction rule [conversation-module.ts:120, "never add
+  digitalIn/digitalOut counts for the controller's own internal capabilities"] over the
+  declared-count-only `auditUnaccountedIo`.)
+- **The narrow correction:** `MANUFACTURER_ALIASES = { TI: 'Texas Instruments' }` — a FINITE exact
+  catalog-owned table in `src/shared/models/exact-part-identity.ts`, expanding `identityNames`
+  with each alias of the part's OWN manufacturer only. No fuzzy tier added: an alias is one more
+  exact spelling, resolution stays unique-or-unresolved, and an alias-created collision
+  (synthetic 'Q7'/Texas Instruments vs literal mpn 'TI Q7') is test-proven unresolved. The alias
+  benefits every named-part surface sharing the resolver (audio, converter, holder, MCU).
+- **Red-first (+6, tests/audio-intent.test.ts):** alias-table finiteness lock (exactly
+  {TI: 'Texas Instruments'}); "TI TPA711" → canonical part; case/whitespace variants; "TI" alone
+  and cross-manufacturer "TI CDS-25148-L100" unresolved; the FULL Test A wording with
+  amplifierPart "TI TPA711" → preflight zero blockers + eligible, recommender satisfied chain,
+  exact pair + network, NO buzzer, `unaccountedIo: []` (no unused digital-input declaration),
+  `coverage: []`, Ready with omittedOrUnresolved 0; prompt lock on the no-invented-io rule.
+  All 5 new behavioral tests failed before the fix; green after.
+- **Gate:** keyless `ci:canonical` **PASS 13.8s** — test **970 passed | 28 skipped (95 files)** ·
+  eval 9/9 suiteMean 1.000 · smoke 7/7 · properties 4/4 seed 20260705 · locked surfaces clean.
+- **Adversary status:** the 2026-08-03T14-07-38 report does NOT validate this head (product code
+  changed). The change is confined to the operator's exact alias/parity/declaration scope; no
+  paid calls were run this turn (per instruction). An operator-attended rerun is owed before any
+  merge. NOT merged.
+
 ## 2026-08-03 — PR #91: attended paid adversary rerun of `1cccd28` (structured audio intent) — CLEAN; final audio recheck owed
 - **Provenance verified:** report `reports/adversary/2026-08-03T14-07-38-222Z/` started 3 minutes
   after head `1cccd28` (14:04:29Z → 14:07:38Z) on a clean tree; product commit `16daa92` is an

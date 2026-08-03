@@ -24,6 +24,8 @@ import { assessGenerationEligibility } from '../src/application/generation-eligi
 import { applyRequirementsDefaults, DEFAULT_IO, type Requirements } from '../src/shared/models';
 import { validateRequirements } from '../src/shared/models/validate';
 import { assessAudioChain, audioChainEngaged } from '../src/checks/audio-chain';
+import { resolveExactPart, MANUFACTURER_ALIASES } from '../src/shared/models/exact-part-identity';
+import type { Part } from '../src/shared/models/part';
 import { designPresentationModel, requirementsReviewModel } from '../src/presentation/presentation-model';
 import { renderArtifactText } from '../src/presentation/render-text';
 import { buildExtractionPrompt } from '../src/modules/conversation/conversation-module';
@@ -142,6 +144,68 @@ describe('TEST A — exact named pair, simple tone: clean Ready result, no buzze
     expect(m.unresolvedItems).toEqual([]);
     // no internal controller capability leaks into the user-facing function list
     expect(m.functions.map((f) => f.tag)).toEqual(['speaker', 'audio-amplifier']);
+  });
+});
+
+// ---- 1b. operator Test A recheck — "TI TPA711" resolves via the catalog-owned alias ----------------
+
+describe('manufacturer aliases — "TI TPA711" (operator Test A recheck)', () => {
+  it('the alias table is finite and exact: TI → Texas Instruments, nothing else', () => {
+    expect(MANUFACTURER_ALIASES).toEqual({ TI: 'Texas Instruments' });
+  });
+
+  it('resolves "TI TPA711" to the canonical Texas Instruments TPA711', async () => {
+    const hit = await fixtures.resolveExact('TI TPA711');
+    expect(hit?.mpn).toBe('TPA711');
+    expect(hit?.manufacturer).toBe('Texas Instruments');
+  });
+
+  it('case/whitespace variants resolve; the alias alone or across manufacturers stays unresolved', async () => {
+    expect((await fixtures.resolveExact('ti tpa711'))?.mpn).toBe('TPA711');
+    expect((await fixtures.resolveExact('TI  TPA711'))?.mpn).toBe('TPA711');
+    expect(await fixtures.resolveExact('TI')).toBeNull(); // an alias is not a part
+    expect(await fixtures.resolveExact('TI CDS-25148-L100')).toBeNull(); // Same Sky part: no cross-manufacturer alias
+  });
+
+  it('an alias-created collision stays unresolved (unique-or-unresolved)', () => {
+    const synthetic = (mpn: string, manufacturer: string): Part => ({
+      mpn,
+      manufacturer,
+      description: 'synthetic',
+      category: 'Test',
+      provider: 'fixture',
+      providerPartId: `syn-${mpn}`,
+      attributes: [],
+    });
+    const a = synthetic('Q7', 'Texas Instruments'); // "TI Q7" via the alias
+    const b = synthetic('TI Q7', 'Other Co'); // "TI Q7" as its literal mpn
+    expect(resolveExactPart('TI Q7', [a, b])).toBeUndefined();
+    expect(resolveExactPart('Q7', [a, b])?.manufacturer).toBe('Texas Instruments');
+  });
+
+  it('the "TI TPA711" wording yields the SAME clean Ready result (preflight/recommender parity)', async () => {
+    const req: Requirements = {
+      ...TEST_A,
+      audio: { ...TEST_A.audio, amplifierPart: 'TI TPA711' },
+    };
+    // parity: the shared resolver the preflight and recommender both call
+    const pair = await resolveAudioHardware(req, fixtures);
+    expect(pair.amplifier?.mpn).toBe('TPA711');
+    expect(pair.speaker?.mpn).toBe('CDS-25148-L100');
+    const e = await assessGenerationEligibility(req, fixtures);
+    expect(e.blockers).toEqual([]);
+    expect(e.eligible).toBe(true);
+    const result = await recommender.recommend(req, fixtures);
+    expect(result.audioChain?.status).toBe('satisfied');
+    expect(result.bom.lines.some((l) => l.mpn === 'TPA711')).toBe(true);
+    expect(result.bom.lines.some((l) => l.mpn === 'CDS-25148-L100')).toBe(true);
+    expect(result.bom.lines.some((l) => l.mpn === 'BUZZER-3V3-ACT')).toBe(false);
+    // no false unused digital-input declaration, zero unresolved/omitted
+    expect(result.unaccountedIo).toEqual([]);
+    expect(result.coverage).toEqual([]);
+    const m = designPresentationModel(result);
+    expect(m.status.overall).toBe('ready-for-review');
+    expect(m.status.omittedOrUnresolved).toBe(0);
   });
 });
 
@@ -306,6 +370,11 @@ describe('regression guards + prompt rules', () => {
     expect(prompt).toMatch(/directToController/);
     expect(prompt).toMatch(/forbiddenSupport/);
     expect(prompt).toMatch(/never invent an amplifier/i);
+    // the false-unused-digital-input reconciliation: io counts are never invented for the
+    // controller's own internal capabilities (the tone line is the amplifier's pwmOut at most)
+    expect(prompt).toContain(
+      "never add digitalIn/digitalOut counts for the controller's own internal capabilities",
+    );
   });
 });
 
