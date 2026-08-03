@@ -35,6 +35,28 @@ ci:canonical` (keyless) **PASS** — test **935 | 25 skipped (93 files)** · eva
 untouched · locked surfaces clean. **OWED (operator-attended): the complete paid adversary suite on
 the final head (key stays outside this process — separate terminal) + browser validation (valid
 tone / incompatible pair / music-stays-incomplete).** #22/#68/#85 stay OPEN.
+**CONSULTANT CORRECTION (2026-08-03, `5f6188a`): the TPA711 application network is REQUIRED — a
+bare IC + speaker can no longer become Ready.** Selected fixed topology: SLOS230D **Figure 51, BTL,
+3.3 V, controller tone**. The amplifier fixture models its required network by the datasheet's own
+component-selection rules — **RI 10 kΩ + RF 47 kΩ** (BTL gain −9.4 V/V; effective input impedance
+8.25 kΩ inside the REQUIRED 5–20 kΩ start-up range; RF ≤ 50 kΩ ⇒ the CF compensation cap is
+documented-unnecessary), **CI 0.47 µF** (required input dc-bias coupling), **CB 2.2 µF on BYPASS**
+(required; terminal-functions mandate; eq.-10 start-up check 18.2 ≤ 37.3), **CS 0.1 µF** low-ESR
+ceramic at VDD (required decoupling), **10 µF electrolytic bulk = RECOMMENDED only** (placed when
+available, never a blocker); **SE/BTL tied low (BTL mode)** and **SHUTDOWN tied low (enabled)**
+deterministic straps; NOT used per datasheet: CF 5 pF (RF > 50 kΩ only), CC 330 µF (SE mode only).
+Six REAL exact fixtures serve it (Stackpole **CF14JT10K0**/**CF14JT47K0**, TDK
+**FG28X7R1H474KRT00**, KEMET **T350C225K035AT**/**C315C104M5U5TA**, Nichicon **UPW1H100MDD** —
+all existence-verified at distributors), resolved by unit-aware EXACT value match through the new
+`capacitor` support category — no generic unnamed passive can satisfy. `assessAudioChain` requires
+the modeled network + every required component's exact resolution: bare IC / missing part /
+undefined control state ⇒ unknown (catalog-resolvable), NOTHING placed, not Ready. Wiring emits
+the full topology (GPIO → CI → RI → IN with RF feedback to VO+; VO+/VO− → speaker; CB on BYPASS;
+CS+bulk across VDD/GND; both straps on GND); direct GPIO→IN and GPIO→speaker are impossible by
+construction (net-level locks). Presentation shows the application network + control states.
+Red-first: +6 network tests (44 audio tests total). Gate re-run: **PASS 13.4s** — test **941 | 25
+skipped (93 files)** · eval **9/9 1.000** · smoke **7/7** · properties **4/4** seed 20260705 ·
+census 22→28 (flagged). Paid adversary still NOT run (per instruction — after this correction).
 
 **POWER-SOURCE HARDWARE (branch `feat/power-source-hardware`, off main `5334572`; #68/#22/#85 slice
 1). PR OPEN, closes nothing.** The FIRST satisfiable source→rail path: battery cells → **Keystone

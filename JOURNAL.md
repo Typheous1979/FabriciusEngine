@@ -1,6 +1,51 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #91 consultant correction: the TPA711 application network is modeled, placed, and REQUIRED
+- **The finding, accepted in full:** journaling the application passives as an "unmodeled
+  simplification" was not sufficient for a Ready, buildable design. The selected topology must
+  include every component and control state the authoritative application circuit requires, or
+  generation must remain incomplete. Implemented at `5f6188a` on `feat/audio-output-hardware`.
+- **Selected topology (one, fixed):** SLOS230D Figure 51 — BTL speaker operation, 3.3 V supply,
+  controller-generated tone. The SE-mode machinery (CC 330 µF output coupling, the HP-jack
+  100k/100k/1k divider) is a documented not-used feature; SE/BTL is a deterministic low strap.
+- **Required vs recommended vs not-used, each with datasheet backing:** REQUIRED — RI/RF gain
+  network (gain eq. 5; the 5–20 kΩ effective-impedance range is required "for proper start-up");
+  CI input coupling ("an input capacitor is required to allow the amplifier to bias the input");
+  CB on BYPASS (terminal functions: "should be connected to a 0.1-µF to 2.2-µF capacitor when used
+  as an audio amplifier"; eq.-10 start-up relationship verified: 18.2 ≤ 37.3); CS supply decoupling
+  ("requires adequate power supply decoupling"; 0.1 µF low-ESR ceramic at VDD "works best");
+  SE/BTL low = BTL and SHUTDOWN low = enabled (logic-level control documented). RECOMMENDED ONLY —
+  the ≥10 µF aluminum electrolytic bulk ("is recommended"): placed when available, never promoted
+  to a blocker. NOT USED — CF 5 pF (required only when RF > 50 kΩ; RF is 47 kΩ) and CC (SE only).
+- **The one value deviation, stated plainly:** Figure 51's worked example uses RF = 50 kΩ, which is
+  not a real E-series value. RF is the adjacent E24 47 kΩ chosen BY the datasheet's own selection
+  rules (gain −9.4 V/V; effective impedance 8.25 kΩ within 5–20 kΩ; ≤ 50 kΩ keeps CF unnecessary).
+  RI and every capacitor value match the datasheet text/figure exactly.
+- **Exact parts, existence-verified at distributors before authoring:** Stackpole CF14JT10K0 (RI),
+  Stackpole CF14JT47K0 (RF), TDK FG28X7R1H474KRT00 (CI, X7R 50 V radial), KEMET T350C225K035AT
+  (CB, tantalum 35 V), KEMET C315C104M5U5TA (CS), Nichicon UPW1H100MDD (bulk). Resolution is a
+  unit-aware EXACT value match (Ω/kΩ, µF/nF/pF scaled to base units) through the new `capacitor`
+  support category + the existing `resistor` category — first-match in append-only fixture order,
+  so the 220 Ω LED/pull-up resistor remains firstInCategory (locked by the untouched selection
+  suites). No generic unnamed passive can silently satisfy the circuit.
+- **Fail-closed gating:** `assessAudioChain` now also requires (a) the amplifier's modeled support
+  network (a bare IC without one is unknown — "cannot be placed"), and (b) every REQUIRED
+  component's exact catalog resolution ("the datasheet-required X does not resolve to an exact
+  catalog part"). Undefined SE/BTL or SHUTDOWN state kills the network model itself (all-or-
+  nothing attributes). Ready therefore requires: pair compatibility + proven power chain + full
+  network resolution + established control states + representable controller signal — locked at
+  unit and browser level; the music boundary and the not-checked ceilings are unchanged.
+- **Netlist now emits the full buildable topology** (GPIO → CI → RI → IN, RF closing feedback on
+  VO+; VO+/VO− → speaker terminals; CB BYPASS→GND; CS and bulk across VDD/GND; SHUTDOWN and
+  SE/BTL on the GND net) — and the direct GPIO→IN / GPIO→speaker wires are structurally impossible
+  (net-level assertions over every net).
+- **Gate:** keyless `npm run ci:canonical` **PASS 13.4 s** — 941 | 25 skipped (93 files); eval 9/9
+  suiteMean 1.000 (frozen byte-identical); smoke 7/7; properties 4/4 seed 20260705. Fixture census
+  22→28 with the flagged free-text-imprecision updates ('resistor'/'led' substring hits). Locked
+  surfaces untouched. Paid adversary deliberately NOT run yet (per the correction's instruction);
+  merge remains blocked on the operator.
+
 ## 2026-08-03 — Audio-output hardware (#68/#85 slice 2): PR #91 opened — deterministic slice complete, operator validation owed
 - **Scope executed exactly as briefed:** the first catalog-backed controller→amplifier→speaker path
   for a simple alarm tone, off main `78286cc`, branch `feat/audio-output-hardware`, implementation
