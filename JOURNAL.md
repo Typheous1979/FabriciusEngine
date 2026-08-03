@@ -1,6 +1,37 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #91: attended paid adversary validation of `a38756c` — CLEAN; browser validation owed
+- **Provenance verified:** report `reports/adversary/2026-08-03T13-15-50-851Z/` started 13:15:50Z,
+  8 minutes after the audited head `a38756c` (13:07:40Z) on a clean tree; stopReason `complete`,
+  evidence intact, no secrets in the report. Haiku 4.5 production+hobbyist, Sonnet 4.6 judge;
+  11/10 conversations (incl. canary), seed base 20260705; ≈15m23s; **$1.0795 of the $2.00 cap**.
+- **The audio checklist came back clean.** No fabricated or generic speaker/amplifier anywhere; no
+  speaker-to-MCU wire; no amplifier power tie (audio hardware was never placed live — no
+  conversation produced the ESP32 simple-tone shape, so the satisfied path, support values,
+  RI/RF/CI/CB/CS and strap proofs remain carried by the 44 deterministic tests); no loudness,
+  fidelity, current, or thermal claims; no music/clip marked fulfilled. Conv 10 (speaker-doorbell,
+  Uno + powered 3.5mm speaker) produced exactly the designed honest shape: declared
+  `speaker (function)` omission with the chain-based reason, the Audio output disclosure block
+  ("ARDUINO-UNO-R3 has no modeled tone-signal output"; rail unproven), the tone-only boundary and
+  the audio not-checked ceiling on the judged surface, fulfilled:false.
+- **Power-source path unregressed:** the canary reproduced its standing dev-board-belief class with
+  the correct outcome (chain PROVEN violated, every tie withheld, datasheet citation shown); conv 6
+  captured a GENERIC "4x AA battery holder" into sourceHardware verbatim and the exact resolver
+  properly refused the fuzzy name (honest absence — the operator-ruled #90 behavior, feeding the
+  standing declaration-surface ledger class, not a regression).
+- **Dispositions:** every silent-defect finding maps to a standing pre-existing cross-run ledger
+  class (motor/servo vocabulary gaps; MKR-Zero built-in-SD substitution-declaration; lithium
+  pack + charging unrepresentable; door-alarm holder declaration surface; speaker-doorbell
+  RC-capacitor conversational assurance; EC11 internal-pullup + firmware assurance). Judge errors:
+  1 (conv 10 conflated a DECLARED omission with a silent drop — caught by triage) + 1
+  count-mismatch downgraded to honest-limitation (the multi-unit disclosure is on-screen).
+  Advisory only; no catalog/rule/issue mutations from judge output.
+- **Gate re-run on the same head after the review: PASS** (keyless ci:canonical — 941 | 25 skipped,
+  eval 9/9 1.000, smoke 7/7, properties 4/4 seed 20260705). **NOT merged** — remaining step is the
+  operator's browser validation: one valid simple-tone design, one incompatible speaker/amplifier
+  design, one music/audio-clip request that stays incomplete.
+
 ## 2026-08-03 — PR #91 consultant correction: the TPA711 application network is modeled, placed, and REQUIRED
 - **The finding, accepted in full:** journaling the application passives as an "unmodeled
   simplification" was not sufficient for a Ready, buildable design. The selected topology must

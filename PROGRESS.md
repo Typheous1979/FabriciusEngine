@@ -57,6 +57,23 @@ construction (net-level locks). Presentation shows the application network + con
 Red-first: +6 network tests (44 audio tests total). Gate re-run: **PASS 13.4s** — test **941 | 25
 skipped (93 files)** · eval **9/9 1.000** · smoke **7/7** · properties **4/4** seed 20260705 ·
 census 22→28 (flagged). Paid adversary still NOT run (per instruction — after this correction).
+**ATTENDED PAID ADVERSARY VALIDATION RAN 2026-08-03 ON THE AUDITED HEAD `a38756c` — CLEAN, no
+merge blocker** (report `reports/adversary/2026-08-03T13-15-50-851Z/`, receipt on PR #91: Haiku 4.5
+production+hobbyist, Sonnet 4.6 judge, 11/10 conversations, ≈15m23s, **$1.0795 of $2.00**,
+stopReason complete; provenance by timing — run started 8 min after the head commit on a clean
+tree). Audio surface clean end to end: zero fabricated/generic speakers or amplifiers, zero
+MCU→speaker ties, zero unproven amplifier power connections, no loudness/fidelity/current/thermal
+claims, no music-fulfilled claim anywhere; conv 10 (speaker-doorbell) produced the DESIGNED honest
+shape — declared `speaker (function)` omission + the Audio output disclosure (Uno tone signal
+unmodeled; rail unproven) + boundary + ceiling, fulfilled:false. TPA711/support network never
+placed live (no conversation reached a satisfied chain) — the satisfied-path proofs remain the 44
+deterministic tests; power-source path unregressed (canary reproduced its standing class:
+violated + withheld with citation). Every silent-defect finding = a standing pre-existing ledger
+class (motor/servo vocabulary, MKR-Zero SD substitution-declaration, lithium-pack unrepresentable,
+generic-holder fuzzy-name refusal [designed #90 behavior], RC-capacitor conversational assurance,
+EC11 internal-pullup/firmware assurance). Judge errors: 1 conflated declared-vs-silent + 1
+count-mismatch downgraded (multi-unit disclosure on-screen) — calibration only. **NOT merged —
+awaiting operator browser validation (valid tone / incompatible pair / music-stays-incomplete).**
 
 **POWER-SOURCE HARDWARE (branch `feat/power-source-hardware`, off main `5334572`; #68/#22/#85 slice
 1). PR OPEN, closes nothing.** The FIRST satisfiable source→rail path: battery cells → **Keystone
