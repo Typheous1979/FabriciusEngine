@@ -50,3 +50,26 @@ presentation models — over reviewed replay fixtures. It is keyless and network
 10. Never weaken a product gate to make a scenario pass — no test-mode bypasses in product code. If
     a scenario can only pass by changing product behavior, prompts, catalog data, safety logic, or
     API semantics, STOP and report the conflict to the operator instead of changing them.
+
+## Conversation-efficiency invariants (feat/conversation-efficiency — binding for future work)
+
+11. **No repeated semantic questions.** A topic the decision ledger records as decided or
+    constrained is settled — conversation changes must keep the efficiency-fixture regression
+    ceilings (tests/conversation-efficiency.test.ts) green: repeated-question count stays ZERO and
+    question counts stay at or under the reviewed per-fixture ceilings. Raising a ceiling is a
+    reviewed decision recorded in the PR, never a silent edit.
+12. **Suggestions are provisional until accepted.** An assistant suggestion is a `proposal` in the
+    carried ledger, promoted to a `decision` only by the person (a bare "yes"/"sounds good"
+    resolves the most recent proposal deterministically — never by model interpretation alone).
+13. **Explicit constraints take precedence.** User corrections and refusals override earlier
+    suggestions, inferred defaults, and provisional values; superseded values must not reach
+    Requirements Review. An active contradiction blocks ready-for-review until ONE targeted
+    clarification resolves it — never a guessed resolution.
+14. **No placeholder leakage.** Literal <UNKNOWN>/UNKNOWN/N/A/TBD must never be user-visible as a
+    part name, requirement, note, omission entry, or reply (scrub + reply guard are product code;
+    scenario m locks it end-to-end). Uncertainty is an absent optional value or a typed unresolved
+    condition, never a placeholder and never a silent default.
+15. **Automated replay evidence before manual review.** Any conversation/extraction change runs
+    `npm run acceptance:keyless` (scenarios i–n cover the efficiency contract) and the unit suite
+    BEFORE requesting a manual walk, and — because prompts/extraction are safety surfaces — a
+    complete attended paid adversary run on the final head before merge.

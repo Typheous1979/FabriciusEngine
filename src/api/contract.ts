@@ -15,6 +15,7 @@
 
 import type { TranscriptTurn } from '../modules/conversation/conversation-module';
 import type { Requirements } from '../shared/models/requirements';
+import type { DecisionRecord } from '../shared/models/conversation-decisions';
 import type {
   RequirementsReviewModel,
   DesignPresentationModel,
@@ -154,6 +155,11 @@ export interface ContinuationState {
    *  the web emphasizes Review requirements; no typed command, no extra provider call. Recomputed on
    *  every turn. */
   readyForReview: boolean;
+  /** Decision continuity (feat/conversation-efficiency): the CURRENT accepted decisions, pending
+   *  proposals, rejections, binding constraints, and unresolved contradictions — browser-carried
+   *  like everything else here, merged deterministically per turn, validated on every arrival.
+   *  Absent on legacy states (means: empty). */
+  decisions?: DecisionRecord[];
 }
 
 export const initialContinuationState = (): ContinuationState => ({
@@ -229,6 +235,24 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const isStringArray = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((e) => typeof e === 'string');
 
+// Decision-continuity validation — hand-written like every validator in this module (types-only
+// import discipline: the value-level vocabulary lives in shared/models/conversation-decisions, and
+// tests/conversation-decisions.test.ts asserts the two stay in lockstep behaviorally).
+const DECISION_KIND_VALUES = ['decision', 'proposal', 'rejection', 'constraint', 'contradiction'];
+const MAX_STATE_DECISIONS = 40;
+const MAX_STATE_DECISION_CHARS = 300;
+
+const isDecisionRecordShape = (v: unknown): v is DecisionRecord =>
+  isRecord(v) &&
+  typeof v.topic === 'string' &&
+  v.topic.length > 0 &&
+  v.topic.length <= MAX_STATE_DECISION_CHARS &&
+  typeof v.detail === 'string' &&
+  v.detail.length > 0 &&
+  v.detail.length <= MAX_STATE_DECISION_CHARS &&
+  typeof v.kind === 'string' &&
+  DECISION_KIND_VALUES.includes(v.kind);
+
 function validateTurns(v: unknown): Validated<TranscriptTurn[]> {
   if (!Array.isArray(v)) return fail('bad-request', 'state.transcript.turns must be an array.');
   if (v.length > MAX_TRANSCRIPT_TURNS) {
@@ -271,6 +295,20 @@ export function validateContinuationState(v: unknown): Validated<ContinuationSta
   if (v.readyForReview !== undefined && typeof v.readyForReview !== 'boolean') {
     return fail('bad-request', 'state.readyForReview must be a boolean when present.');
   }
+  if (v.decisions !== undefined) {
+    if (!Array.isArray(v.decisions) || v.decisions.length > MAX_STATE_DECISIONS) {
+      return fail(
+        'bad-request',
+        `state.decisions must be an array of at most ${MAX_STATE_DECISIONS} records.`,
+      );
+    }
+    if (!v.decisions.every(isDecisionRecordShape)) {
+      return fail(
+        'bad-request',
+        'Each decision record must be {topic: string, kind: decision|proposal|rejection|constraint|contradiction, detail: string}.',
+      );
+    }
+  }
   const state: ContinuationState = {
     transcript: { turns: turns.value },
     invalidTags: [...v.invalidTags],
@@ -281,6 +319,13 @@ export function validateContinuationState(v: unknown): Validated<ContinuationSta
     readyForReview: v.readyForReview === true,
   };
   if (typeof v.missing === 'string') state.missing = v.missing;
+  if (v.decisions !== undefined) {
+    state.decisions = (v.decisions as DecisionRecord[]).map((d) => ({
+      topic: d.topic,
+      kind: d.kind,
+      detail: d.detail,
+    }));
+  }
   return { ok: true, value: state };
 }
 

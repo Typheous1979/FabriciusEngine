@@ -1,0 +1,17 @@
+{
+  "description": "Scenario L close: the user resolves the contradiction; the same-topic decision retires it and the interview may finish.",
+  "key": "USB only please.",
+  "judge": {
+    "done": true,
+    "sufficient": true,
+    "decisions": [{ "topic": "power source", "kind": "decision", "detail": "USB power" }]
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": { "railVolts": 3.3, "source": "usb" },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 1, "spi": 0, "uart": 0 },
+    "functions": ["display-oled", "rtc"],
+    "notes": "USB-powered desk clock (the battery/USB contradiction was resolved to USB only)."
+  }
+}

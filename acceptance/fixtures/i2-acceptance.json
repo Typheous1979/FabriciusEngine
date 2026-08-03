@@ -1,0 +1,13 @@
+{
+  "description": "Scenario I close: a bare affirmation. The REAL handler promotes the carried display proposal to a decision deterministically, the judge terminates, and the authored concise handoff appears — no repeated display question.",
+  "key": "Sounds good.",
+  "judge": { "done": true, "sufficient": true },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": { "railVolts": 3.3, "source": "usb" },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 1, "spi": 0, "uart": 0 },
+    "functions": ["display-oled", "rtc"],
+    "notes": "Small USB desk clock with the accepted 0.96-inch OLED display."
+  }
+}

@@ -15,7 +15,16 @@
 import type { Transcript } from '../modules/conversation/conversation-module';
 import { ExtractionValidationError } from '../modules/conversation/conversation-module';
 import { READY_FOR_REVIEW_MESSAGE, resolveCompletionAction } from '../modules/conversation/completion-judgment';
-import { containsPromptScaffolding } from '../modules/conversation/interviewer';
+import { containsPlaceholderLeak, containsPromptScaffolding } from '../modules/conversation/interviewer';
+import {
+  activeContradictions,
+  mergeDecisions,
+  resolveAffirmations,
+} from '../modules/conversation/decision-ledger';
+import {
+  sanitizeDecisionRecords,
+  type DecisionRecord,
+} from '../shared/models/conversation-decisions';
 import type { GenerationEligibility } from '../application/generation-eligibility';
 import type { CompletionJudgment, Requirements } from '../shared/models';
 import { validateRequirements } from '../shared/models';
@@ -39,12 +48,23 @@ import {
 
 /** The application seams a live handler needs — wired in runtime-deps.ts, stubbed in tests. */
 export interface ApiSessionDeps {
-  /** The interviewer turn (missing = the #39 prompt-back; extractionFailed = the #49 grounded note). */
-  nextTurn(transcript: Transcript, missing?: string, extractionFailed?: string[]): Promise<string>;
+  /** The interviewer turn (missing = the #39 prompt-back; extractionFailed = the #49 grounded note;
+   *  decisions = the carried decision ledger the prompt renders). */
+  nextTurn(
+    transcript: Transcript,
+    missing?: string,
+    extractionFailed?: string[],
+    decisions?: readonly DecisionRecord[],
+  ): Promise<string>;
   /** The per-turn completion + sufficiency judgment (#39). It NEVER triggers generation here. */
   judge(transcript: Transcript): Promise<CompletionJudgment>;
-  /** Extraction with the #49 recovery pre-seed. Throws ExtractionValidationError on a recoverable fail. */
-  extract(transcript: Transcript, priorInvalidTags: string[]): Promise<Requirements>;
+  /** Extraction with the #49 recovery pre-seed and the accepted-decision ledger. Throws
+   *  ExtractionValidationError on a recoverable fail. */
+  extract(
+    transcript: Transcript,
+    priorInvalidTags: string[],
+    decisions?: readonly DecisionRecord[],
+  ): Promise<Requirements>;
   /** The recommender over the reviewed Requirements. */
   recommend(requirements: Requirements): Promise<RecommendationResult>;
   /** The generation-eligibility preflight (application/generation-eligibility): deterministic,
@@ -140,7 +160,26 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
   } catch (err) {
     return errorResult(classifyProviderError(err));
   }
-  const action = resolveCompletionAction(judgment, state.promptedBack);
+
+  // Decision continuity (feat/conversation-efficiency), all deterministic: merge the judgment's
+  // sanitized per-turn delta into the carried ledger, then resolve a bare affirmation ("yes",
+  // "sounds good", "use your recommendation") into acceptance of the MOST RECENT pending proposal —
+  // acceptance never depends on model behavior.
+  const lastUser = [...transcript.turns].reverse().find((t) => t.role === 'user')?.content ?? '';
+  let decisions: DecisionRecord[] = mergeDecisions(
+    state.decisions ?? [],
+    sanitizeDecisionRecords(judgment.decisions),
+  );
+  decisions = resolveAffirmations(decisions, lastUser);
+
+  let action = resolveCompletionAction(judgment, state.promptedBack);
+  // The contradiction gate: an ACTIVE contradiction blocks ready-for-review no matter what the
+  // judgment said — the interviewer is asked for ONE targeted clarification instead (the ledger the
+  // prompt renders carries the contradiction). Deterministic, fail-closed; efficiency never
+  // overrides a required clarification.
+  if (action === 'terminate' && activeContradictions(decisions).length > 0) {
+    action = 'continue';
+  }
 
   // BLOCKER 1 — the structured completion handoff. When the SHARED judgment terminates, the answer is
   // the authored neutral message and readyForReview:true: no interviewer call (so the model never gets
@@ -154,6 +193,7 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
       },
       extractionFailed: false,
       readyForReview: true,
+      decisions,
     };
     delete ready.missing;
     const body: TurnResponse = { ok: true, reply: READY_FOR_REVIEW_MESSAGE, state: ready };
@@ -168,6 +208,7 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
       transcript,
       promptBack ? judgment.missing : undefined,
       state.extractionFailed ? state.invalidTags : undefined,
+      decisions,
     );
   } catch (err) {
     return errorResult(classifyProviderError(err));
@@ -176,8 +217,9 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
   // BLOCKER 2 — fail-closed scaffolding guard: a reply carrying recognizable internal scaffolding
   // (role labels, the folded prompt's closing instruction) is CORRUPTED MODEL OUTPUT. It is rejected
   // honestly — never sanitized-and-accepted, never committed, never rendered. The browser keeps the
-  // pending message as failed/retryable and the committed transcript does not move.
-  if (containsPromptScaffolding(reply)) {
+  // pending message as failed/retryable and the committed transcript does not move. A bracketed
+  // literal placeholder (<UNKNOWN>, [TBD]) is the same corrupted-output class.
+  if (containsPromptScaffolding(reply) || containsPlaceholderLeak(reply)) {
     return errorResult('model-output-invalid');
   }
 
@@ -189,6 +231,7 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
     extractionFailed: false,
     // A non-terminating turn is by definition not ready; the judgment re-decides every turn.
     readyForReview: false,
+    decisions,
   };
   if (promptBack && judgment.missing !== undefined) {
     next.missing = judgment.missing;
@@ -221,7 +264,7 @@ export async function handleExtract(deps: ApiDeps, rawBody: unknown): Promise<Ha
 
   let requirements: Requirements;
   try {
-    requirements = await deps.session.extract(transcript, state.invalidTags);
+    requirements = await deps.session.extract(transcript, state.invalidTags, state.decisions);
   } catch (err) {
     if (err instanceof ExtractionValidationError) {
       const invalidTags = [...new Set([...state.invalidTags, ...err.invalidTags])];

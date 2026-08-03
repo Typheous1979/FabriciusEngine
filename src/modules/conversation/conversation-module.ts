@@ -5,6 +5,8 @@
 
 import type { LlmClient } from '../../shared/llm/llm-client';
 import { applyRequirementsDefaults, validateRequirements, type Requirements } from '../../shared/models';
+import type { DecisionRecord } from '../../shared/models/conversation-decisions';
+import { renderDecisionLedger } from './decision-ledger';
 
 export interface TranscriptTurn {
   role: 'user' | 'assistant';
@@ -63,8 +65,73 @@ function invalidFunctionTags(errors: string[], req: Requirements): string[] {
   return [...tags];
 }
 
-export function buildExtractionPrompt(transcript: Transcript, invalidTags?: string[]): string {
+/**
+ * The deterministic placeholder scrub (feat/conversation-efficiency): literal placeholders —
+ * <UNKNOWN>, UNKNOWN, N/A, TBD, TODO, with or without brackets — must never survive extraction as
+ * part names, source hardware, audio identities, or notes, UNLESS the person literally typed that
+ * exact text (then it is a requested label, kept verbatim). A scrubbed optional field is simply
+ * ABSENT — honest unresolved, never silently converted into a default value. Pure; exported for
+ * tests and applied to every extraction attempt before defaults + validation.
+ */
+const PLACEHOLDER_VALUE_RE = /^[<[\s]*(unknown|n\/?a|tbd|todo)[>\]\s]*$/i;
+const PLACEHOLDER_TOKEN_RE = /[<[]\s*(unknown|n\/?a|tbd|todo)\s*[>\]]/gi;
+
+export function scrubPlaceholders(
+  raw: Partial<Requirements>,
+  userText: string,
+): Partial<Requirements> {
+  const isPlaceholder = (v: unknown): boolean =>
+    typeof v === 'string' && PLACEHOLDER_VALUE_RE.test(v.trim()) && !userText.includes(v.trim());
+  const out: Partial<Requirements> = structuredClone(raw);
+
+  if (out.mcu !== undefined && isPlaceholder(out.mcu.part)) delete out.mcu.part;
+  if (out.supply !== undefined) {
+    for (const t of out.supply.transitions ?? []) {
+      if (isPlaceholder(t.part)) delete t.part;
+      if (isPlaceholder(t.inputPath)) delete t.inputPath;
+    }
+    if (out.supply.sourceHardware !== undefined) {
+      out.supply.sourceHardware = out.supply.sourceHardware.filter((h) => !isPlaceholder(h.part));
+    }
+  }
+  if (out.audio !== undefined) {
+    if (isPlaceholder(out.audio.speakerPart)) delete out.audio.speakerPart;
+    if (isPlaceholder(out.audio.amplifierPart)) delete out.audio.amplifierPart;
+    if (out.audio.forbiddenSupport !== undefined) {
+      out.audio.forbiddenSupport = out.audio.forbiddenSupport.filter((f) => !isPlaceholder(f));
+    }
+  }
+  if (out.notes !== undefined) {
+    if (isPlaceholder(out.notes)) {
+      delete out.notes;
+    } else if (!userText.includes('<UNKNOWN>')) {
+      const cleaned = out.notes.replace(PLACEHOLDER_TOKEN_RE, '').replace(/ {2,}/g, ' ').trim();
+      if (cleaned === '') delete out.notes;
+      else out.notes = cleaned;
+    }
+  }
+  return out;
+}
+
+export function buildExtractionPrompt(
+  transcript: Transcript,
+  invalidTags?: string[],
+  decisions?: readonly DecisionRecord[],
+): string {
   const body = transcript.turns.map((t) => `${t.role}: ${t.content}`).join('\n');
+  // The decision ledger (feat/conversation-efficiency): the CURRENT accepted state, rendered by the
+  // same function the interviewer consumes. Absent/empty adds nothing — legacy prompts unchanged.
+  const ledger =
+    decisions === undefined || decisions.length === 0
+      ? ''
+      : `${renderDecisionLedger(decisions)}
+
+Extraction rules for the ledger:
+- Accepted decisions and BINDING constraints are the person's CURRENT requirements — extract them. An accepted assistant suggestion is the person's decision; apply it.
+- Corrections apply in chronological precedence: superseded values must NOT appear anywhere in the extraction — extract only the current accepted state.
+- A rejected suggestion is REJECTED information, not absent information: never re-add it. Information never discussed is simply absent.
+
+`;
   // #47 corrective retry — the HONESTY CONSTRAINT lives in this text: the failed part goes to notes,
   // VERBATIM, never a similar-looking stand-in tag. For the rejected part this deliberately overrides the
   // base guidance's nearest-honest-tag line (the model already tried a tag and validation said no; notes
@@ -120,20 +187,25 @@ Audio intent guidance (structured, BINDING where explicit):
 - Do not declare io counts the conversation did not establish: the tone line into an amplifier is covered by the audio-amplifier function (io.pwmOut at most) — never add digitalIn/digitalOut counts for the controller's own internal capabilities.
 - functionCounts: for every tag in functions[], record how many of THAT part the person asked for (for example {"button": 2}). Distinct part types sharing a pin type must never merge into one tag's count — the io counts may legitimately exceed the sum of functionCounts, and the difference is surfaced honestly downstream.
 - Do not drop a tag because you doubt the catalog has such a part — unavailable parts are reported honestly downstream; represent what was requested.
+- Never emit placeholder text: never write <UNKNOWN>, UNKNOWN, N/A, TBD, or TODO as a part name, value, or note. When something was not stated, leave the optional field unset entirely — absence is honest, a placeholder is not. The ONLY exception is text the person literally typed as a requested label.
 
-${correction}Conversation:
+${ledger}${correction}Conversation:
 ${body}`;
 }
 
 export class LlmConversationModule implements ConversationModule {
   constructor(private readonly llm: LlmClient) {}
 
-  async extract(transcript: Transcript, priorInvalidTags: string[] = []): Promise<Requirements> {
+  async extract(
+    transcript: Transcript,
+    priorInvalidTags: string[] = [],
+    decisions?: readonly DecisionRecord[],
+  ): Promise<Requirements> {
     // #49 pre-seed: known-bad values from EARLIER failed generations put the corrective guidance in
     // attempt 1 — the recovery message's "I'll keep them in the design notes" is mechanically honest
     // because the next /done extraction is ALREADY instructed to route those parts to notes.
     const prior = [...new Set(priorInvalidTags)];
-    const first = await this.attempt(buildExtractionPrompt(transcript, prior));
+    const first = await this.attempt(buildExtractionPrompt(transcript, prior, decisions), transcript);
     if (first.valid) {
       return first.req;
     }
@@ -147,7 +219,7 @@ export class LlmConversationModule implements ConversationModule {
     if (firstTags.length === 0) {
       throw new ExtractionValidationError(first.errors, known);
     }
-    const second = await this.attempt(buildExtractionPrompt(transcript, known));
+    const second = await this.attempt(buildExtractionPrompt(transcript, known, decisions), transcript);
     if (second.valid) {
       return second.req;
     }
@@ -157,10 +229,19 @@ export class LlmConversationModule implements ConversationModule {
     );
   }
 
-  /** One structured call + defaults + structural validation — the unit the retry repeats. */
-  private async attempt(prompt: string): Promise<{ valid: boolean; errors: string[]; req: Requirements }> {
+  /** One structured call + placeholder scrub + defaults + structural validation — the unit the
+   *  retry repeats. The scrub runs BEFORE defaults so a dropped placeholder field is honestly
+   *  absent, judged against the person's own words only. */
+  private async attempt(
+    prompt: string,
+    transcript: Transcript,
+  ): Promise<{ valid: boolean; errors: string[]; req: Requirements }> {
     const raw = await this.llm.extractStructured<Partial<Requirements>>(prompt, 'Requirements');
-    const req = applyRequirementsDefaults(raw);
+    const userText = transcript.turns
+      .filter((t) => t.role === 'user')
+      .map((t) => t.content)
+      .join('\n');
+    const req = applyRequirementsDefaults(scrubPlaceholders(raw, userText));
     const result = validateRequirements(req);
     return { valid: result.valid, errors: result.errors, req };
   }

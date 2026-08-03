@@ -308,7 +308,7 @@ describe('POST /api/turn', () => {
       }),
       { state: withTurns('that is everything') },
     );
-    expect(nextTurn).toHaveBeenCalledWith(expect.anything(), 'the supply voltage', undefined);
+    expect(nextTurn).toHaveBeenCalledWith(expect.anything(), 'the supply voltage', undefined, expect.anything());
     const body = result.body as { state: ContinuationState };
     expect(body.state.promptedBack).toBe(true);
     expect(body.state.missing).toBe('the supply voltage');
@@ -322,7 +322,7 @@ describe('POST /api/turn', () => {
       extractionFailed: true,
     });
     const result = await handleTurn(deps({ session: session({ nextTurn }) }), { state: carried });
-    expect(nextTurn).toHaveBeenCalledWith(expect.anything(), undefined, ['reed-switch']);
+    expect(nextTurn).toHaveBeenCalledWith(expect.anything(), undefined, ['reed-switch'], expect.anything());
     const body = result.body as { state: ContinuationState };
     expect(body.state.extractionFailed).toBe(false);
     expect(body.state.invalidTags).toEqual(['reed-switch']);
@@ -420,7 +420,7 @@ describe('POST /api/extract', () => {
         invalidTags: ['reed-switch'],
       }),
     });
-    expect(extract).toHaveBeenCalledWith(expect.anything(), ['reed-switch']);
+    expect(extract).toHaveBeenCalledWith(expect.anything(), ['reed-switch'], undefined);
   });
 });
 

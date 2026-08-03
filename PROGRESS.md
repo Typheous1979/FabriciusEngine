@@ -1,6 +1,40 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**CONVERSATION EFFICIENCY (branch `feat/conversation-efficiency`, off main `9034c20`; related
+#71/#72). PR OPEN, closes nothing. NOT merged — paid adversary run OWED (prompts/extraction
+changed).** Structured decision continuity: new `DecisionRecord` {topic, kind: decision|proposal|
+rejection|constraint|contradiction, detail} (shared/models/conversation-decisions.ts) carried in
+`ContinuationState.decisions` (browser-carried, contract-validated, ≤40 records, no server
+sessions); the per-turn DELTA rides the EXISTING completion judgment (schema extended — no new
+provider call), sanitized and merged by pure code (modules/conversation/decision-ledger.ts):
+corrections supersede same-topic, proposals never override the person, rejections retire
+proposals, a decision resolves its topic's contradiction. **Deterministic affirmation:** a bare
+"yes"/"sounds good"/"that works"/"use your recommendation" promotes the MOST RECENT pending
+proposal to a decision in handleTurn — never model-dependent. **Deterministic contradiction
+gate:** an active contradiction downgrades a terminate to continue (ONE targeted clarification;
+ready-for-review blocked until a same-topic decision resolves it). Both prompts consume ONE
+ledger rendering (renderDecisionLedger): interviewer gets do-not-re-ask/one-proposal/one-focused-
+decision/no-recap/safety-first rules (static) + the rendered ledger (dynamic); extraction gets
+the accepted state as BINDING with superseded-values-must-not-appear + rejected≠absent +
+chronological-precedence rules. **Placeholder leakage removed:** deterministic
+`scrubPlaceholders` in every extraction attempt (drops <UNKNOWN>/UNKNOWN/N-A/TBD/TODO from
+mcu.part, transition part/inputPath, sourceHardware, audio parts, forbiddenSupport, notes —
+UNLESS the person literally typed it; scrubbed = honestly absent, never defaulted) +
+`containsPlaceholderLeak` reply guard (bracketed forms → model-output-invalid, fail-closed) +
+prompt ban. Red-first: tests/conversation-decisions.test.ts (32) + tests/conversation-
+efficiency.test.ts (11: three reviewed scripted fixtures — simple-clock ≤3 q, battery-clock ≤4 q,
+alarm-tone-clock ≤4 q — through the REAL handleTurn; repeated-question count 0; conversation-
+critical eligibility blockers 0; dangling proposals 0; missing-power backstop still blocks).
+Acceptance: +7 fixtures/+6 scenarios i–n (suggestion→acceptance→no re-ask; correction supersedes;
+refusal binding; contradiction→one clarification→resolve; <UNKNOWN> never visible on any screen;
+exact authored concise handoff) — **14/14 PASS 9.2s**, existing 8 unaltered. Gate: keyless
+ci:canonical **PASS 14.6s** — test **1026 | 28 skipped (97 files)** · eval 9/9 1.000 · smoke 7/7
+· properties 4/4 seed 20260705 · `evals/`/CLAUDE.md/policy untouched. Skill: operator-acceptance
++5 binding efficiency invariants. **OWED: complete attended paid adversary run on the final
+product head (extraction + prompts + gating changed; key outside this process, separate
+terminal), then ONE targeted manual conversation. NOT merged.**
+
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**
 The deterministic Playwright tier that mechanizes the repeated manual operator checks: real

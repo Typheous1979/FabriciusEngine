@@ -1,0 +1,51 @@
+{
+  "name": "simple-clock",
+  "description": "A simple USB desk clock: three focused questions (display, power, controller), zero repeats.",
+  "maxQuestions": 3,
+  "turns": [
+    {
+      "user": "I want to build a simple desk clock.",
+      "judge": { "done": false, "sufficient": false },
+      "reply": "What should show the time — a small OLED display, or something else?",
+      "asksTopic": "display"
+    },
+    {
+      "user": "A small OLED is fine.",
+      "judge": {
+        "done": false,
+        "sufficient": false,
+        "decisions": [{ "topic": "display", "kind": "decision", "detail": "small OLED display" }]
+      },
+      "reply": "How will it be powered — plugged into USB, or batteries?",
+      "asksTopic": "power source"
+    },
+    {
+      "user": "USB.",
+      "judge": {
+        "done": false,
+        "sufficient": false,
+        "decisions": [{ "topic": "power source", "kind": "decision", "detail": "USB" }]
+      },
+      "reply": "Do you have a microcontroller in mind, or should I pick a sensible one?",
+      "asksTopic": "microcontroller"
+    },
+    {
+      "user": "You pick.",
+      "judge": {
+        "done": true,
+        "sufficient": true,
+        "decisions": [
+          { "topic": "microcontroller", "kind": "decision", "detail": "delegated — ESP32-WROOM-32" }
+        ]
+      }
+    }
+  ],
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": { "railVolts": 3.3, "source": "usb" },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 1, "spi": 0, "uart": 0 },
+    "functions": ["display-oled", "rtc"],
+    "notes": "Simple USB desk clock with a small OLED display."
+  }
+}

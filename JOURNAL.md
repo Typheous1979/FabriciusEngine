@@ -1,6 +1,52 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — feat/conversation-efficiency: structured decision continuity, dedup questions, placeholder removal (related #71/#72)
+- **Decision continuity, smallest-necessary:** `DecisionRecord` in shared/models (5 closed kinds),
+  carried as `ContinuationState.decisions` — browser-carried and contract-validated exactly like
+  the rest of the state (no hidden sessions, no mutable globals). The per-turn delta rides the
+  EXISTING completion judgment (completionJudgmentSchema extended, ≤12 per turn, malformed entries
+  sanitized away) — zero additional provider calls. Pure merge in decision-ledger.ts: corrections
+  supersede same-topic; a proposal never overrides a decision or constraint; rejections retire
+  proposals and are remembered; a decision retires its topic's contradiction.
+- **Deterministic where it matters:** bare affirmations (closed anchored phrase set incl. "use
+  your recommendation") promote the MOST RECENT pending proposal in handleTurn — acceptance can
+  never be lost to model variance; an ACTIVE contradiction deterministically downgrades terminate
+  → continue, so ready-for-review is impossible until one targeted clarification resolves it.
+  Efficiency never overrides safety: the missing-power backstop test proves conversation-critical
+  blockers still block.
+- **One ledger rendering feeds both prompts** (renderDecisionLedger): the interviewer prompt gains
+  static efficiency rules (never re-ask decided items; never re-suggest rejected options; never
+  ask for a delegated preference; ONE proposal with a one-sentence reason; ONE focused decision
+  per turn; no full-project recaps; contradictions get ONE targeted question; compact finishing
+  summary) + the dynamic ledger; the extraction prompt gains the accepted state as BINDING with
+  chronological precedence, superseded-values-must-not-appear, and rejected≠absent.
+- **Placeholder leakage removed at three layers:** (1) deterministic `scrubPlaceholders` on every
+  extraction attempt — <UNKNOWN>/UNKNOWN/N-A/TBD/TODO dropped from every optional name field and
+  notes unless the person literally typed the text (kept verbatim as a requested label); scrubbed
+  fields are honestly ABSENT, never silently defaulted (an unnamed speaker takes the existing
+  category-resolution path, still gated by the audio chain); (2) `containsPlaceholderLeak` reply
+  guard — a bracketed placeholder is the scaffolding-corruption class, 502 fail-closed, transcript
+  unmoved; (3) prompt ban. This retires the adversary-observed `speakerPart "<UNKNOWN>"` class.
+- **Red-first:** 32 tests (merge/affirmation/contradiction/scrub/guard/contract/prompt locks; four
+  pre-existing spy-arity + types-only-import locks updated for the new optional params — the
+  contract keeps hand-written inline validation per its own convention, lockstep-tested against
+  DECISION_KINDS). **Efficiency fixtures** (§10): three reviewed scripted conversations through
+  the REAL handleTurn — simple-clock 3 q, battery-clock 4 q, alarm-tone-clock 4 q recorded, all at
+  ceilings, repeated-question count 0, conversation-critical unresolved 0, dangling proposals 0.
+- **Acceptance:** +7 fixtures / +6 scenarios (i suggestion→bare-acceptance→no re-ask + exact
+  authored handoff; j correction supersedes LCD→OLED; k regulator refusal binding through review;
+  l contradiction → one clarification → resolution → ready; m literal <UNKNOWN> in the payload
+  never visible on conversation/review/result while the honest category path still selects the
+  real pair; n concise handoff equals the authored constant) — **14/14 PASS 9.2s**; the original
+  8 scenarios byte-unaltered.
+- **Gate:** keyless ci:canonical PASS 14.6s — 1026 passed | 28 skipped (97 files) · eval 9/9
+  suiteMean 1.000 · smoke 7/7 · properties 4/4 seed 20260705. Locked surfaces untouched. CLI path
+  unchanged (optional params; no ledger there yet — web-first by design).
+- **OWED before merge:** complete attended paid adversary run on the final product head (this
+  changes prompts, extraction, and turn gating), judge advisory; then ONE targeted manual
+  conversation. NOT merged.
+
 ## 2026-08-03 — #86 slice 2: keyless Playwright browser acceptance over the real stack (feat/operator-acceptance-keyless)
 - **Architecture:** one faked seam, everything else real. `acceptance/harness/replay-llm-client.ts`
   implements the LlmClient interface from 8 reviewed JSON fixtures keyed by the EXACT user message

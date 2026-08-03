@@ -1,0 +1,19 @@
+{
+  "description": "Scenario J: a correction supersedes the earlier accepted choice — OLED replaces LCD; only the current accepted requirement reaches review.",
+  "key": "Actually, use an OLED instead of the LCD for my desk clock.",
+  "judge": {
+    "done": true,
+    "sufficient": true,
+    "decisions": [
+      { "topic": "display", "kind": "decision", "detail": "OLED display (replaces the LCD)" }
+    ]
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": { "railVolts": 3.3, "source": "usb" },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 1, "spi": 0, "uart": 0 },
+    "functions": ["display-oled", "rtc"],
+    "notes": "Desk clock; the display was corrected from LCD to OLED — only the OLED is current."
+  }
+}
