@@ -49,6 +49,29 @@ OLED" → correction supersedes, review shows LCD only; (4) "Do not use a regula
 supply → refusal binding, judged direct path, blocked; (5) verify no question repeats a settled
 topic; (6) verify the ready handoff is the single concise authored message. **NOT merged —
 merge only on explicit operator approval after the targeted conversation.**
+**TARGETED CONVERSATION (2026-08-03) exposed FOUR live defects — CORRECTED (operator review).**
+(1) False contradiction on reaffirmation: "Actually use an LCD instead of the OLED" (LCD already
+accepted) wrongly asked clarification → deterministic `resolveReaffirmations` ("X instead of Y"
+naming the accepted X keeps the decision, DROPS the contradiction, records Y as rejected; a
+genuine switch — accepted choice on the rejected side — fires nothing); merge hardened so a
+contradiction never evicts the decision it questions; judge prompt teaches
+reaffirmation-vs-genuine-incompatibility. (2) "ESP32 VDD" re-asked the generic controller
+question → deterministic `inferredFamilyDecisions` (family+pin references: ESP32 VDD / Pico VSYS
+/ Arduino VIN → family decision, never downgrading an exact part; bare family word infers
+nothing) + interviewer rule: only the narrow "Which exact ESP32 board or module are you using?"
+remains askable. (3) "That's your power setup" approval tone → interviewer rule: acknowledge the
+recorded arrangement, keep refusals, state compatibility must be checked against the exact part,
+never call it valid/suitable/finalized. (4) Extraction invented a "4.8 V rail" (toVolts/railVolts
+from the source minimum) → deterministic `normalizeDirectPower` (board-intrinsic toVolts or
+railVolts equal to source min/max/nominal/midpoint and NOT stated rail-shaped by the person →
+repaired to the family logic voltage; the verdict still comes from catalog limits: 6.2V vs VDD
+3.6V design-incompatible, Confirm disabled, POST 409) + extraction-prompt ban. Red-first: tests/
+conversation-reaffirmation.test.ts (15, exact live wording). Acceptance: scenario O = the EXACT
+live transcript end-to-end (+5 fixtures) — **15/15 PASS 9.7s** (prior 14 unaltered). Gate: keyless
+ci:canonical **PASS 14.2s** — test **1041 | 28 skipped (98 files)** · eval 9/9 1.000 · smoke 7/7
+· properties 4/4 seed 20260705 · locked surfaces clean. **OWED: complete paid adversary RERUN on
+the final product head (conversational safety messaging + extraction changed — operator-attended,
+key outside this process). NOT merged.**
 
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**

@@ -113,6 +113,66 @@ export function scrubPlaceholders(
   return out;
 }
 
+/**
+ * Direct-claim voltage repair (operator live review, defect 4): extraction must never derive a
+ * destination rail or a transition's toVolts from the SOURCE voltage — the live failure turned a
+ * bounded 4.8–6.2 V battery wired straight to VDD into an invented "4.8 V rail". When a
+ * board-intrinsic (direct) claim's toVolts — or the railVolts — equals the source's min, max,
+ * nominal, or midpoint AND the person never stated that number, the value is provably
+ * source-derived: it is repaired to the controller FAMILY's documented logic voltage (the same
+ * fact the interviewer prompt teaches: an ESP32 runs 3.3 V logic). The source range, the direct
+ * path, and every refusal are preserved exactly; the safety verdict itself always comes from the
+ * catalog's documented input limits, never from these numbers.
+ */
+const FAMILY_LOGIC_VOLTS: Partial<Record<string, number>> = {
+  esp32: 3.3,
+  esp8266: 3.3,
+  rp2040: 3.3,
+  stm32: 3.3,
+  'atmega328-arduino': 5,
+};
+
+export function normalizeDirectPower(
+  raw: Partial<Requirements>,
+  userText: string,
+): Partial<Requirements> {
+  const supply = raw.supply;
+  const sv = supply?.sourceVolts;
+  const logic = FAMILY_LOGIC_VOLTS[raw.mcu?.family ?? ''];
+  if (supply === undefined || sv === undefined || logic === undefined) return raw;
+
+  const derived = new Set<number>();
+  for (const v of [sv.minVolts, sv.maxVolts, sv.nominalVolts]) {
+    if (typeof v === 'number') derived.add(Math.round(v * 100));
+  }
+  if (typeof sv.minVolts === 'number' && typeof sv.maxVolts === 'number') {
+    derived.add(Math.round(((sv.minVolts + sv.maxVolts) / 2) * 100));
+  }
+  // The user-literal exception must be RAIL-SHAPED ("a 4.8 volt rail"), not the bare number — the
+  // source bounds themselves always appear in the text, and their presence proves nothing about
+  // the destination.
+  const statedAsRail = (v: number): boolean => {
+    const escaped = String(v).replace('.', '\\.');
+    return new RegExp(`\\b${escaped}\\s*(?:v|volts?)?\\s*(?:rail|logic)`, 'i').test(userText);
+  };
+  const sourceDerived = (v: unknown): v is number =>
+    typeof v === 'number' &&
+    v !== logic &&
+    derived.has(Math.round(v * 100)) &&
+    !statedAsRail(v);
+
+  const out: Partial<Requirements> = structuredClone(raw);
+  for (const t of out.supply?.transitions ?? []) {
+    if (t.via === 'board-intrinsic' && sourceDerived(t.toVolts)) {
+      t.toVolts = logic;
+    }
+  }
+  if (out.supply !== undefined && sourceDerived(out.supply.railVolts)) {
+    out.supply.railVolts = logic;
+  }
+  return out;
+}
+
 export function buildExtractionPrompt(
   transcript: Transcript,
   invalidTags?: string[],
@@ -170,6 +230,8 @@ Power source and conversion guidance (claims, never proof):
 - NEVER invent a converter, regulator, or conversion step the person did not describe. An explicit refusal — "do not use a regulator", "connect it directly" — is BINDING: record the direct arrangement they stated as a transition claiming the board's own power input (via "board-intrinsic", inputPath naming the pin they connect to, for example "VDD"), with NO converter part. The deterministic verification will judge whether that direct arrangement works; your job is to record it faithfully, not to fix it.
 - The person's explicit statements OVERRIDE assistant suggestions. When an assistant turn proposed a different arrangement (for example adding a step-down converter) and the person declined it or never accepted it, extract what the PERSON stated — an assistant suggestion never replaces an explicit user constraint.
 - Never replace a stated minimum-maximum range with a midpoint, an average, or a single number: "somewhere between 4.8 and 6.2 volts" extracts as minVolts 4.8 and maxVolts 6.2. A fromVolts midpoint (for example 5.5) loses the range the safety decision needs and must not stand in for the stated bounds.
+- For a DIRECT source-to-input claim ("straight to VDD"), the transition's toVolts is the LOGIC rail that input feeds (3.3 for an ESP32-family board), and never set toVolts or railVolts to the source's minimum, maximum, midpoint, or nominal voltage — the person requested a bounded source into a named input, not a new rail at the battery's voltage. The deterministic check compares the SOURCE RANGE against the input's documented limits from the catalog; an invented destination voltage corrupts that comparison.
+- An explicit controller-pin reference ("ESP32 VDD", "Pico VSYS", "Arduino VIN") resolves mcu.family even when no exact module was named — set the family accordingly and leave mcu.part unset until a specific board or module is stated.
 - Still populate railVolts/rails[] per the power/voltage guidance above; sourceVolts and transitions describe how those rails are supposedly FED, and never replace them.
 
 Parts and function-tag guidance:
@@ -241,7 +303,9 @@ export class LlmConversationModule implements ConversationModule {
       .filter((t) => t.role === 'user')
       .map((t) => t.content)
       .join('\n');
-    const req = applyRequirementsDefaults(scrubPlaceholders(raw, userText));
+    const req = applyRequirementsDefaults(
+      normalizeDirectPower(scrubPlaceholders(raw, userText), userText),
+    );
     const result = validateRequirements(req);
     return { valid: result.valid, errors: result.errors, req };
   }

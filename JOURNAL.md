@@ -1,6 +1,50 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — PR #93: four live-conversation defects corrected (operator targeted review)
+- **Defect 1 — false contradiction on reaffirmation.** Live: LCD was the accepted decision;
+  "Actually use an LCD instead of the OLED" produced a clarification question. Fix, deterministic
+  first: `resolveReaffirmations` — an "X instead of Y" message whose BEFORE-pivot text names the
+  current accepted decision (significant tokens, generic words excluded) drops any same-topic
+  contradiction and records Y as a rejection; the accepted decision stands untouched. A genuine
+  switch ("use the OLED display instead of the LCD") deliberately fires nothing — the judge's
+  ordinary decision delta handles it. `mergeDecisions` hardened: a contradiction QUESTIONS its
+  topic and never evicts the standing decision/constraint. Judge prompt now teaches
+  reaffirmation-vs-genuinely-incompatible. Scenario-L (genuine contradiction) unbroken by test.
+- **Defect 2 — re-asked controller family.** Live: after "ESP32 VDD" the generic "do you have an
+  ESP32 in mind" question repeated. Fix: deterministic `inferredFamilyDecisions` (ESP32 VDD/3V3/
+  VIN, Pico VSYS/VBUS, Arduino VIN/5V → microcontroller family decision, applied BEFORE the judge
+  delta so an exact-module decision still overrides; a bare family word without a pin infers
+  nothing; an existing more-specific decision is never downgraded) + interviewer rule: the ONLY
+  permissible follow-up is "Which exact ESP32 board or module are you using?".
+- **Defect 3 — approval-sounding acknowledgement.** Live: "…That's your power setup." Fix:
+  interviewer rule with the operator's exact suggested wording — acknowledge the recorded
+  arrangement, keep every refusal, state that compatibility must be checked against the exact
+  part, never call it valid/suitable/finalized; conversational caution never substitutes for the
+  deterministic review, which still decides.
+- **Defect 4 — invented destination rail.** Live: review showed "4.8 V rail" / "4.8–6.2 V →
+  4.8 V" for a bounded source wired straight to VDD. Fix: deterministic `normalizeDirectPower` in
+  every extraction attempt — a board-intrinsic toVolts (or railVolts) equal to the source's
+  min/max/nominal/midpoint that the person never stated RAIL-SHAPED ("a 4.8 volt rail" keeps it)
+  is provably source-derived and repaired to the controller family's documented logic voltage
+  (esp32/esp8266/rp2040/stm32 → 3.3, atmega328-arduino → 5); the source range, direct path, and
+  refusals are preserved byte-exact, and the safety verdict still comes from catalog limits —
+  resolved ESP32-WROOM-32 yields "source can reach 6.2V but VDD accepts at most 3.6V",
+  design-incompatible, Confirm disabled, POST 409. Extraction-prompt ban added alongside.
+- **Red-first:** tests/conversation-reaffirmation.test.ts (15, the exact live wording end to end:
+  reaffirm/reject/no-contradiction/ready; genuine-switch no-op; scenario-L intact; family
+  inference incl. no-downgrade; prompt locks; normalization incl. rail-shaped exception and the
+  proven 6.2-vs-3.6 violation). **Acceptance scenario O** replays the FULL live transcript (5 new
+  fixtures): no redundant LCD clarification, controller question asked exactly once, the
+  safety-aware acknowledgement verbatim, no invented 4.8 V destination on review, the
+  design-incompatible blocker + 409 — **15/15 PASS (9.7 s)**, prior 14 scenarios unaltered.
+- **Gate:** keyless ci:canonical PASS 14.2s — 1041 passed | 28 skipped (98 files) · eval 9/9
+  1.000 · smoke 7/7 · properties 4/4 seed 20260705. Diff confined to conversation interpretation
+  (decision-ledger/handlers/prompts), direct-input representation (normalizeDirectPower), and
+  tests. Locked surfaces untouched.
+- **OWED:** complete attended paid adversary RERUN on the final product head (conversational
+  safety messaging + extraction changed), key outside this process, judge advisory. NOT merged.
+
 ## 2026-08-03 — PR #93: attended paid adversary run on `84cdc14` (conversation efficiency) — CLEAN; targeted conversation owed
 - **Provenance verified:** report `reports/adversary/2026-08-03T20-23-24-994Z/` started 6 minutes
   after product head `84cdc14` (20:17:15Z → 20:23:24Z) on a clean tree with no later commits;

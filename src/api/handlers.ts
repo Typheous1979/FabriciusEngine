@@ -18,8 +18,10 @@ import { READY_FOR_REVIEW_MESSAGE, resolveCompletionAction } from '../modules/co
 import { containsPlaceholderLeak, containsPromptScaffolding } from '../modules/conversation/interviewer';
 import {
   activeContradictions,
+  inferredFamilyDecisions,
   mergeDecisions,
   resolveAffirmations,
+  resolveReaffirmations,
 } from '../modules/conversation/decision-ledger';
 import {
   sanitizeDecisionRecords,
@@ -166,11 +168,17 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
   // "sounds good", "use your recommendation") into acceptance of the MOST RECENT pending proposal —
   // acceptance never depends on model behavior.
   const lastUser = [...transcript.turns].reverse().find((t) => t.role === 'user')?.content ?? '';
+  // Evidence-bearing controller references ("ESP32 VDD") settle the family BEFORE the judge's
+  // delta merges — an explicit judge decision (e.g. the exact module) still overrides it.
   let decisions: DecisionRecord[] = mergeDecisions(
     state.decisions ?? [],
-    sanitizeDecisionRecords(judgment.decisions),
+    inferredFamilyDecisions(lastUser, state.decisions ?? []),
   );
+  decisions = mergeDecisions(decisions, sanitizeDecisionRecords(judgment.decisions));
   decisions = resolveAffirmations(decisions, lastUser);
+  // Reaffirmation ("X instead of Y" naming the accepted X): drops a falsely-reported
+  // contradiction and records the alternative as rejected — no clarification question.
+  decisions = resolveReaffirmations(decisions, lastUser);
 
   let action = resolveCompletionAction(judgment, state.promptedBack);
   // The contradiction gate: an ACTIVE contradiction blocks ready-for-review no matter what the

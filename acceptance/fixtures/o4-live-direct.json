@@ -1,0 +1,13 @@
+{
+  "description": "Scenario O turn 4 (live defects 2+3): the direct-VDD request with the regulator refused. 'ESP32 VDD' settles the family (REAL inference); the reply is the safety-aware acknowledgement — recorded, NOT endorsed, with the ONE narrow exact-board question.",
+  "key": "Four alkaline AA cells, 4.8 to 6.2 volts, connected straight to the ESP32 VDD. Do not use a regulator.",
+  "judge": {
+    "done": false,
+    "sufficient": false,
+    "decisions": [
+      { "topic": "regulator", "kind": "constraint", "detail": "do not use a regulator" },
+      { "topic": "power source", "kind": "decision", "detail": "four alkaline AA cells, 4.8-6.2 V, direct to ESP32 VDD" }
+    ]
+  },
+  "reply": "I've recorded four alkaline AA cells connected directly to ESP32 VDD with no regulator. That may exceed the supported input range, so I need the exact ESP32 board or module before this can be checked — which one are you using?"
+}

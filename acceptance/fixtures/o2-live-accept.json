@@ -1,0 +1,10 @@
+{
+  "description": "Scenario O turn 2: bare acceptance (the judge reports the proposal delta from the prior exchange; the REAL handler promotes it). The next question moves ON — controller, asked once.",
+  "key": "Sounds good",
+  "judge": {
+    "done": false,
+    "sufficient": false,
+    "decisions": [{ "topic": "display", "kind": "proposal", "detail": "16x2 LCD display" }]
+  },
+  "reply": "Great. Which microcontroller do you have in mind, or should I suggest one?"
+}
