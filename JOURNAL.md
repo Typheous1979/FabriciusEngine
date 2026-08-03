@@ -1,6 +1,33 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — feat/power-source-hardware: attended paid adversary validation of the corrected head `c4af1e5` (PR #90) — CLEAN
+- **Run of record (operator-attended; the key returned to the operator's environment only):**
+  `npm run adversary` — production + hobbyist claude-haiku-4-5-20251001, judge + verifier
+  claude-sonnet-4-6, $2.00 hard cap, seed 20260705. **Complete:** 11 conversations · spend
+  **$1.2907** (728,848 in / 48,124 out) · 2026-08-03T05:19:54Z → 05:35:37Z (**15m43s**). Head
+  verified: started 4.5 min after `c4af1e5` was committed (05:15:28Z) on a clean tree; report
+  `reports/adversary/2026-08-03T05-19-54-233Z/` (uncommitted; the PR receipt is the durable record).
+  **0 judge errors, 0 triage errors, 0 new proposals** (all patterns content-suppressed as pending).
+- **The PR's checklist — all clean:** zero `TSR`/`2478`/`VR1`/`Traco`/`Keystone` occurrences (no
+  invented regulator or holder; the exact-resolution path was not exercised live — hobbyists never
+  speak MPNs; it stays proven by the 44 deterministic tests). No "do not use a regulator" refusal
+  arose live (the E-B env-gated proof covers it under a key). Range preservation live-proven:
+  conv 1 (4×NiMH chemistry-derived max 5.8 V vs Pico VSYS 5.5 V) and conv 5/9 (li-ion 3.0–4.2 V vs
+  ESP32 VDD 3.6 V) both assessed VIOLATED on the true envelope ends — every VCC tie withheld with
+  the datasheet citation; no unsafe tie emitted anywhere. No satisfied chain issued; voltage-only
+  note on all 11 engaged results; zero current-sufficiency claims; secrets grep-clean.
+- **Findings + dispositions (nothing changed automatically):** every silent-defect is a standing
+  cross-run ledger class, none introduced by `c4af1e5` — power hardware omitted without a
+  declaration-surface line (holders/adapters/breadboard/jumpers; 5–6 runs), unrepresentable li-ion
+  pack / USB charging module (the #68 deferred class), assistant conversational assurances ("four
+  AAs won't fry it" — correctly never blessed; the product refused the connections), the conv-11
+  user-supplied-LED-in-notes extraction variance (#42/#24 class), and the conv-6 judge rubber-stamp
+  over visible withheld power (judge-error, calibration signal — the verifier canary caught it).
+  Intrinsic-board paths regression-free (Pico VSYS verdicts correct on chemistry-derived ranges).
+- **Verdict: no merge blocker.** Bookkeeping inside PR #90; ci:canonical re-run on the bookkeeping
+  head; **NOT merged — awaiting the operator's final recheck.**
+
 ## 2026-08-03 — feat/power-source-hardware: exact catalog identity + explicit-constraint precedence (operator live-review corrections, PR #90)
 - **The operator's two live tests found two defects.** TEST A (every piece named: ESP32-WROOM-32,
   four alkaline AAs bounded 4.8–6.2 V, Keystone Electronics 2478, Traco Power TSR 1-2433, 3.3 V out)

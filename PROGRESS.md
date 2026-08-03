@@ -58,10 +58,18 @@ binding rule); Test B now assesses PROVEN VIOLATED (transition-range-violated, d
 disabled, /api/generate 409, nothing placed. Intent-shift flagged ×2: the 'board-intrinsic' label is
 now "the board's own power input" (never asserts a refused regulator). Gate re-run: `npm run
 ci:canonical` **PASS 13.2s** — test **890 | 25 skipped (91 files)** · eval **9/9 1.000** · smoke
-**7/7** · properties **4/4** seed 20260705 · locked surfaces clean. **Paid adversary revalidation of
-the corrected head is REQUIRED (extraction + safety behavior changed) and is BLOCKED: ANTHROPIC_API_KEY
-is no longer present in the environment — awaiting the operator; the 2 new env-gated live extraction
-proofs (E-A/E-B, exact operator wording) run with the same key.**
+**7/7** · properties **4/4** seed 20260705 · locked surfaces clean. **Paid adversary revalidation of the corrected head `c4af1e5`: RAN 2026-08-03 (operator-attended,
+05:19:54Z→05:35:37Z, $1.2907 of $2.00, report `reports/adversary/2026-08-03T05-19-54-233Z/`,
+receipt on PR #90) — CLEAN:** zero invented regulators/holders (no TSR/2478/VR1 anywhere), range
+preservation live-proven on both envelope ends (NiMH 5.8 V vs Pico VSYS 5.5; li-ion 4.2 V vs ESP32
+VDD 3.6 — violated, all ties withheld with citations), no satisfied verdict, no current claims,
+voltage-only note on all 11 engaged results, 0 judge/triage errors, 0 new proposals; every
+silent-defect finding is a standing pre-existing ledger class (declaration-surface gap /
+unrepresentable li-ion-charging class / conversational assurance / #42 user-supplied-part variance)
++ one judge rubber-stamp canary catch (calibration). Exact-resolution and "no regulator" refusal
+paths did not arise live (hobbyists never speak MPNs) — they stay proven by the 44 deterministic
+tests; E-A/E-B live extraction proofs remain env-gated. **NOT merged — awaiting the operator's final
+recheck.**
 
 **CI: keyless canonical gate (branch `ci/keyless-canonical-gate`, off main `ef71441` = PR #82 merge;
 issue #86 slice 1). PR OPEN, closes nothing.** `.github/workflows/ci.yml` rewritten from the partial
