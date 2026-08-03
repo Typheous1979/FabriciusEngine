@@ -1,6 +1,51 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-03 — Audio-output hardware (#68/#85 slice 2): PR #91 opened — deterministic slice complete, operator validation owed
+- **Scope executed exactly as briefed:** the first catalog-backed controller→amplifier→speaker path
+  for a simple alarm tone, off main `78286cc`, branch `feat/audio-output-hardware`, implementation
+  commit `69e10c4`. Related to #68/#85; closes nothing; NOT merged.
+- **Part research (authoritative sources only, retrieved 2026-08-03):** TI **TPA711** — datasheet
+  SLOS230D read directly (PDF): supply 2.5–5.5 V, "fully specified for 3.3-V and 5-V operation",
+  front-page documented output condition **250 mW at VDD = 3.3 V, BTL, RL = 8 Ω** (Figures 8/12
+  corroborate at THD+N 1 %/0.6 %), BTL output-power-vs-load documented 8–64 Ω (Figure 10), terminal
+  functions table IN(4)/VO+(5)/VO−(8)/VDD(6)/GND(7). Same Sky **CDS-25148-L100** — datasheet rev
+  1.08 (2025-02-26) read directly: impedance 8 Ω nominal (6.8–9.2 Ω at 1.4 kHz), input power 1.5 W
+  rated / 2.0 W max (IEC 60268-5), wire leads, "+" polarity documented. The banned classes (generic
+  marketplace modules, PAM8302-class family fixtures, inferred pinouts, distributor-only evidence)
+  were not used; the operator's compatibility triangle closes deterministically: 3.3 ∈ [2.5, 5.5],
+  8 ∈ [8, 64], 0.25 W ≤ 1.5 W at the SAME documented condition (3.3 V / 8 Ω) — no scaling needed.
+- **Design decisions of note:** (1) the audio pair is an AUDIO-SUBSYSTEM placement (the
+  powerHardware pattern), not a WIRING_REGISTRY template — placement is conditional on the chain
+  verdict, which a per-category template cannot express; WIRING_REGISTRY['speaker'] stays
+  deliberately undefined (the registry-hygiene lock still passes). (2) The controller tone signal
+  is a CATALOG capability (`audio_tone_out` + evidence on the ESP32 fixture, citing its LED PWM
+  peripheral) — the Pico/Uno stay honestly unknown ("no modeled tone-signal output") until someone
+  models theirs. (3) The output-power comparison demands the documented condition MATCH the design
+  (supply within SUPPLY_TOLERANCE_V, load exactly the speaker impedance): a figure documented at
+  5 V proves nothing at 3.3 V — locked by the AMP-5VONLY unknown test. (4) `railProven` feeds the
+  audio assessor: an engaged-but-unsatisfied power chain keeps audio unknown, so Ready requires
+  BOTH chains (the operator's item 7), locked at unit and browser level. (5) Coverage reasons stay
+  honest per path: genuinely partless category → the legacy empty-category wording; parts present
+  but chain unproven/violated → chain-based wording (saying "no part available" would be false).
+- **Residual limits, stated plainly:** the TPA711 application passives (input coupling/gain
+  network, BYPASS capacitor, SHUTDOWN/SE-BTL straps) are NOT modeled — the module-fixture
+  simplification convention, documented on the fixture; the standing unverified-suggestion +
+  not-checked ceilings bound the claim. A conversational "no amplifier" refusal has no
+  representation (the #90 binding-negative-constraint class for audio) — the design would still
+  refuse a direct MCU→speaker wire (fail-closed to withheld, never unsafe), but the refusal itself
+  is not capturable; recorded as future vocabulary work under #68/#25. Music-request honesty is
+  extraction-guided (verbatim to notes) + presentation-bounded (AUDIO_CAPABILITY_NOTE with every
+  audio block); no deterministic layer can detect a "music" intent inside a tag list — the
+  boundary note therefore renders UNCONDITIONALLY on audio-engaged designs.
+- **Gate (keyless canonical, in-container): PASS 13.6 s** — lint ✓ typecheck ✓ test 935 | 25
+  skipped (93 files) ✓ web build ✓ eval 9/9 suiteMean 1.000 (frozen evals byte-identical) ✓ smoke
+  7/7 ✓ properties 4/4 seed 20260705 ✓. `evals/` untouched; no locked surfaces in the diff.
+- **Owed before merge (operator-attended):** the complete paid adversary suite on the final PR head
+  (provider key stays OUTSIDE this process — run from a separate attended terminal per the brief)
+  and the three browser validations (valid simple-tone design; incompatible speaker/amplifier
+  design; music/audio-clip request remaining incomplete). Judge output stays advisory.
+
 ## 2026-08-03 — PR #90: operator live validation of Test A on `16bdf1d` — PASSED; merge authorized
 - **The operator ran Test A live on head `16bdf1d`:** Requirements Review displayed the full proven
   chain — **4.8–6.2 V source → Keystone Electronics 2478 holder → Traco Power TSR 1-2433 VIN →

@@ -1,6 +1,41 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**AUDIO-OUTPUT HARDWARE (branch `feat/audio-output-hardware`, off main `78286cc`; #68/#85 slice 2).
+PR #91 OPEN, closes nothing. NOT merged — awaiting operator validation.** The FIRST catalog-backed
+controller→amplifier→speaker path for a **simple alarm tone**: ESP32-WROOM-32 tone signal (modeled
+`audio_tone_out` capability, evidence = the datasheet's LED PWM peripheral — never inferred from
+the family) → **Texas Instruments TPA711** (SLOS230D: supply 2.5–5.5 V, *fully specified for 3.3-V
+operation*, documented **250 mW at 3.3 V into 8 Ω BTL**, documented BTL load 8–64 Ω, terminals
+IN/VO+/VO−/VDD/GND) → **Same Sky CDS-25148-L100** (rev 1.08: **8 Ω** nominal, **1.5 W rated /
+2.0 W max** IEC 60268-5, wire-lead terminals, documented "+" polarity). Both fixtures carry full
+`FixtureProvenance` (datasheet-verified, schema v1). **New shared three-valued assessor
+`src/checks/audio-chain.ts`** (the assessPowerChain sibling): satisfied ONLY on exact resolution of
+BOTH parts with complete modeled paths + evidence, a catalog-modeled controller tone output, the
+rail inside the amplifier's documented supply range ON A PROVEN power chain, impedance inside the
+documented load range, and a documented output-power condition deterministically COMPARABLE (same
+supply ± tolerance, same load — never scaled/extrapolated) at or below the speaker rating; proven
+supply/impedance/output-power incompatibility ⇒ violated; everything unproven ⇒ unknown.
+**Recommender**: places the pair ONLY on a satisfied chain (audio subsystem, not the template walk)
+and wires GPIO→U_IN, VO+/VO−→LS +/−, VDD/GND on the rail; **a speaker NEVER touches an MCU pin or a
+rail on any path** (a speaker-only request routes through the amplifier as required support);
+unknown/violated places NOTHING and preserves the requested-function omission surface with honest
+chain-based reasons + the `audioChain` disclosure on the result. **Capability boundary explicit
+everywhere**: `AUDIO_CAPABILITY_NOTE` (tones/beeps/alarms only — never music/voice/MP3-WAV, which
+need unrepresented storage+decoding; extraction guidance routes such requests verbatim to notes)
+and `AUDIO_NOT_CHECKED_NOTE` (loudness, fidelity, enclosure acoustics, current draw, regulator
+thermal capacity, battery life — not checked) render with every audio-engaged result, web + text.
+Legacy shapes carry no `audioChain` key and render byte-identically. Red-first:
+tests/audio-output-chain.test.ts (32) + tests/audio-output-review.test.tsx (4 browser e2e: valid
+tone → Ready only with BOTH chains satisfied; 12 V rail → violated, disclosed, not Ready; music
+request → visibly unfulfilled beside the boundary). Intent-shifts flagged ×4 (speaker/amp left the
+fixtureless locks; census 20→22 + the documented ESP32 'LED PWM' free-text hit). Gate: `npm run
+ci:canonical` (keyless) **PASS** — test **935 | 25 skipped (93 files)** · eval **9/9 1.000**
+(frozen evals byte-identical) · smoke **7/7** · properties **4/4** seed 20260705 · `evals/`
+untouched · locked surfaces clean. **OWED (operator-attended): the complete paid adversary suite on
+the final head (key stays outside this process — separate terminal) + browser validation (valid
+tone / incompatible pair / music-stays-incomplete).** #22/#68/#85 stay OPEN.
+
 **POWER-SOURCE HARDWARE (branch `feat/power-source-hardware`, off main `5334572`; #68/#22/#85 slice
 1). PR OPEN, closes nothing.** The FIRST satisfiable source→rail path: battery cells → **Keystone
 Electronics 2478** 4×AA holder → **Traco Power TSR 1-2433** (Vin 4.75–36 V → 3.3 V/1 A, "TSR 1
