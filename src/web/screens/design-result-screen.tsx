@@ -116,6 +116,48 @@ export function DesignResultScreen({ model, headingRef, onBackToReview }: Design
           the text render). */}
       {model.powerChainNote !== undefined && <p className="fx-note">{model.powerChainNote}</p>}
 
+      {/* Audio output (#68/#85 slice 2) — audio-engaged designs only: the exact resolved pair, the
+          signal path, and the verified catalog relationships, always beside the tone-only capability
+          boundary and the audio not-checked ceiling. Wording arrives through the model (honesty.ts). */}
+      {model.audio !== undefined && (
+        <Panel heading={model.audio.heading} tone={model.audio.status !== 'satisfied' ? 'attention' : undefined}>
+          {model.audio.resolved !== undefined ? (
+            <dl className="fx-kv">
+              <dt>Amplifier</dt>
+              <dd>{model.audio.resolved.amplifier}</dd>
+              <dt>Speaker</dt>
+              <dd>{model.audio.resolved.speaker}</dd>
+              <dt>Signal path</dt>
+              <dd>{model.audio.resolved.signalPath}</dd>
+              <dt>Speaker impedance</dt>
+              <dd>{model.audio.resolved.speakerImpedance}</dd>
+              <dt>Supply voltage</dt>
+              <dd>{model.audio.resolved.supplyRelationship}</dd>
+              <dt>Output power</dt>
+              <dd>{model.audio.resolved.outputPowerRelationship}</dd>
+              <dt>Application network</dt>
+              <dd>
+                <ul className="fx-plain-list" aria-label="audio application network">
+                  {model.audio.resolved.supportComponents.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+              </dd>
+              <dt>Control pins</dt>
+              <dd>{model.audio.resolved.controlStates.join(' · ')}</dd>
+            </dl>
+          ) : (
+            <ul className="fx-plain-list" aria-label="audio path unresolved">
+              {model.audio.unresolved.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <p className="fx-note">{model.audio.capabilityNote}</p>
+          <p className="fx-note">{model.audio.notCheckedNote}</p>
+        </Panel>
+      )}
+
       {/* Withheld power ties — plainly named; part first, raw endpoint in the advanced section. */}
       <Panel heading={model.headings.withheldPower} tone={model.withheldPower.length > 0 ? 'attention' : undefined}>
         {model.withheldPower.length === 0 ? (

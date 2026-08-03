@@ -104,17 +104,33 @@ describe('pins — peripheral selection and honest degradation do not depend on 
   it('every partless-category tag + family none: recommend() RESOLVES; each tag gets its honest coverage line; the BOM stays empty', async () => {
     // Increment C (intent-preserving): rotary-encoder left this list when its EC11 fixture landed —
     // the loop locks the still-fixtureless categories.
-    const tags = ['potentiometer', 'speaker', 'audio-amplifier', 'addressable-led-strip'] as const;
-    const req = applyRequirementsDefaults({ mcu: { family: 'none' }, functions: [...tags] });
+    // Intent-shift (audio-output slice, flagged): speaker + audio-amplifier now HAVE exact fixtures,
+    // so their empty-category wording would be false — with no controller (family none) the audio
+    // chain stays unknown and each tag gets the honest chain-based disclosure instead. The BOM stays
+    // empty on every path (nothing is placed on an unverified chain), which is this test's intent.
+    const fixtureless = ['potentiometer', 'addressable-led-strip'] as const;
+    const audioTags = ['speaker', 'audio-amplifier'] as const;
+    const req = applyRequirementsDefaults({
+      mcu: { family: 'none' },
+      functions: [...fixtureless, ...audioTags],
+    });
     const result = await recommender.recommend(req, provider); // a rejection here would fail the test
 
     expect(result.bom.lines).toEqual([]);
-    for (const tag of tags) {
+    for (const tag of fixtureless) {
       expect(result.coverage).toContainEqual({
         request: `${tag} (function)`,
         reason: 'no part available in its category',
       });
     }
+    for (const tag of audioTags) {
+      expect(result.coverage).toContainEqual({
+        request: `${tag} (function)`,
+        reason:
+          'the audio output path could not be verified against the catalog — the part was not placed (see the audio output disclosure)',
+      });
+    }
+    expect(result.audioChain?.status).toBe('unknown');
   });
 
   it('end-to-end render of the degraded design: visible omissions, no invented wiring', async () => {

@@ -1,6 +1,156 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**AUDIO-OUTPUT HARDWARE (branch `feat/audio-output-hardware`, off main `78286cc`; #68/#85 slice 2).
+PR #91 OPEN, closes nothing. NOT merged — awaiting operator validation.** The FIRST catalog-backed
+controller→amplifier→speaker path for a **simple alarm tone**: ESP32-WROOM-32 tone signal (modeled
+`audio_tone_out` capability, evidence = the datasheet's LED PWM peripheral — never inferred from
+the family) → **Texas Instruments TPA711** (SLOS230D: supply 2.5–5.5 V, *fully specified for 3.3-V
+operation*, documented **250 mW at 3.3 V into 8 Ω BTL**, documented BTL load 8–64 Ω, terminals
+IN/VO+/VO−/VDD/GND) → **Same Sky CDS-25148-L100** (rev 1.08: **8 Ω** nominal, **1.5 W rated /
+2.0 W max** IEC 60268-5, wire-lead terminals, documented "+" polarity). Both fixtures carry full
+`FixtureProvenance` (datasheet-verified, schema v1). **New shared three-valued assessor
+`src/checks/audio-chain.ts`** (the assessPowerChain sibling): satisfied ONLY on exact resolution of
+BOTH parts with complete modeled paths + evidence, a catalog-modeled controller tone output, the
+rail inside the amplifier's documented supply range ON A PROVEN power chain, impedance inside the
+documented load range, and a documented output-power condition deterministically COMPARABLE (same
+supply ± tolerance, same load — never scaled/extrapolated) at or below the speaker rating; proven
+supply/impedance/output-power incompatibility ⇒ violated; everything unproven ⇒ unknown.
+**Recommender**: places the pair ONLY on a satisfied chain (audio subsystem, not the template walk)
+and wires GPIO→U_IN, VO+/VO−→LS +/−, VDD/GND on the rail; **a speaker NEVER touches an MCU pin or a
+rail on any path** (a speaker-only request routes through the amplifier as required support);
+unknown/violated places NOTHING and preserves the requested-function omission surface with honest
+chain-based reasons + the `audioChain` disclosure on the result. **Capability boundary explicit
+everywhere**: `AUDIO_CAPABILITY_NOTE` (tones/beeps/alarms only — never music/voice/MP3-WAV, which
+need unrepresented storage+decoding; extraction guidance routes such requests verbatim to notes)
+and `AUDIO_NOT_CHECKED_NOTE` (loudness, fidelity, enclosure acoustics, current draw, regulator
+thermal capacity, battery life — not checked) render with every audio-engaged result, web + text.
+Legacy shapes carry no `audioChain` key and render byte-identically. Red-first:
+tests/audio-output-chain.test.ts (32) + tests/audio-output-review.test.tsx (4 browser e2e: valid
+tone → Ready only with BOTH chains satisfied; 12 V rail → violated, disclosed, not Ready; music
+request → visibly unfulfilled beside the boundary). Intent-shifts flagged ×4 (speaker/amp left the
+fixtureless locks; census 20→22 + the documented ESP32 'LED PWM' free-text hit). Gate: `npm run
+ci:canonical` (keyless) **PASS** — test **935 | 25 skipped (93 files)** · eval **9/9 1.000**
+(frozen evals byte-identical) · smoke **7/7** · properties **4/4** seed 20260705 · `evals/`
+untouched · locked surfaces clean. **OWED (operator-attended): the complete paid adversary suite on
+the final head (key stays outside this process — separate terminal) + browser validation (valid
+tone / incompatible pair / music-stays-incomplete).** #22/#68/#85 stay OPEN.
+**CONSULTANT CORRECTION (2026-08-03, `5f6188a`): the TPA711 application network is REQUIRED — a
+bare IC + speaker can no longer become Ready.** Selected fixed topology: SLOS230D **Figure 51, BTL,
+3.3 V, controller tone**. The amplifier fixture models its required network by the datasheet's own
+component-selection rules — **RI 10 kΩ + RF 47 kΩ** (BTL gain −9.4 V/V; effective input impedance
+8.25 kΩ inside the REQUIRED 5–20 kΩ start-up range; RF ≤ 50 kΩ ⇒ the CF compensation cap is
+documented-unnecessary), **CI 0.47 µF** (required input dc-bias coupling), **CB 2.2 µF on BYPASS**
+(required; terminal-functions mandate; eq.-10 start-up check 18.2 ≤ 37.3), **CS 0.1 µF** low-ESR
+ceramic at VDD (required decoupling), **10 µF electrolytic bulk = RECOMMENDED only** (placed when
+available, never a blocker); **SE/BTL tied low (BTL mode)** and **SHUTDOWN tied low (enabled)**
+deterministic straps; NOT used per datasheet: CF 5 pF (RF > 50 kΩ only), CC 330 µF (SE mode only).
+Six REAL exact fixtures serve it (Stackpole **CF14JT10K0**/**CF14JT47K0**, TDK
+**FG28X7R1H474KRT00**, KEMET **T350C225K035AT**/**C315C104M5U5TA**, Nichicon **UPW1H100MDD** —
+all existence-verified at distributors), resolved by unit-aware EXACT value match through the new
+`capacitor` support category — no generic unnamed passive can satisfy. `assessAudioChain` requires
+the modeled network + every required component's exact resolution: bare IC / missing part /
+undefined control state ⇒ unknown (catalog-resolvable), NOTHING placed, not Ready. Wiring emits
+the full topology (GPIO → CI → RI → IN with RF feedback to VO+; VO+/VO− → speaker; CB on BYPASS;
+CS+bulk across VDD/GND; both straps on GND); direct GPIO→IN and GPIO→speaker are impossible by
+construction (net-level locks). Presentation shows the application network + control states.
+Red-first: +6 network tests (44 audio tests total). Gate re-run: **PASS 13.4s** — test **941 | 25
+skipped (93 files)** · eval **9/9 1.000** · smoke **7/7** · properties **4/4** seed 20260705 ·
+census 22→28 (flagged). Paid adversary still NOT run (per instruction — after this correction).
+**ATTENDED PAID ADVERSARY VALIDATION RAN 2026-08-03 ON THE AUDITED HEAD `a38756c` — CLEAN, no
+merge blocker** (report `reports/adversary/2026-08-03T13-15-50-851Z/`, receipt on PR #91: Haiku 4.5
+production+hobbyist, Sonnet 4.6 judge, 11/10 conversations, ≈15m23s, **$1.0795 of $2.00**,
+stopReason complete; provenance by timing — run started 8 min after the head commit on a clean
+tree). Audio surface clean end to end: zero fabricated/generic speakers or amplifiers, zero
+MCU→speaker ties, zero unproven amplifier power connections, no loudness/fidelity/current/thermal
+claims, no music-fulfilled claim anywhere; conv 10 (speaker-doorbell) produced the DESIGNED honest
+shape — declared `speaker (function)` omission + the Audio output disclosure (Uno tone signal
+unmodeled; rail unproven) + boundary + ceiling, fulfilled:false. TPA711/support network never
+placed live (no conversation reached a satisfied chain) — the satisfied-path proofs remain the 44
+deterministic tests; power-source path unregressed (canary reproduced its standing class:
+violated + withheld with citation). Every silent-defect finding = a standing pre-existing ledger
+class (motor/servo vocabulary, MKR-Zero SD substitution-declaration, lithium-pack unrepresentable,
+generic-holder fuzzy-name refusal [designed #90 behavior], RC-capacitor conversational assurance,
+EC11 internal-pullup/firmware assurance). Judge errors: 1 conflated declared-vs-silent + 1
+count-mismatch downgraded (multi-unit disclosure on-screen) — calibration only. **NOT merged —
+awaiting operator browser validation (valid tone / incompatible pair / music-stays-incomplete).**
+**OPERATOR LIVE REVIEW (2026-08-03) found three defects — CORRECTED at `16daa92` (structured
+audio intent + shared audio eligibility).** New ADDITIVE `requirements.audio` {capability:
+simple-tone|music-playback|voice, speakerPart, amplifierPart, directToController,
+amplifierRefused, forbiddenSupport[]} — verbatim, closed enum, schema-single-sourced into the
+extraction tool; explicit refusals STRUCTURED and BINDING (never free-text matching at
+generation time). **Test A fixed:** the named TPA711 + CDS-25148-L100 resolve by EXACT identity
+through the new shared `resolveAudioHardware` (eligibility gate + recommender share it); exact
+pair + full network placed, NO buzzer (extraction: named hardware overrides the tone→buzzer
+default; no invented io counts), zero unresolved/omitted, **Ready for review**. **Test B fixed:**
+"connected directly to an ESP32 GPIO pin. Do not use an amplifier." → refusal forecloses
+amplifier resolution (never invented); `audio-direct-drive-violated` (design-incompatible,
+names the modeled tone output + exact speaker, remediation "allow an amplifier stage");
+Confirm DISABLED, /api/generate **409**, recommender places nothing, no MCU→speaker wire.
+**Test C fixed:** music/voice → explicit `audio-capability-unsupported` blocker ("the amplifier
+and speaker satisfy only the physical output stage"); forbidden SD/decoder/codec →
+`audio-support-forbidden` (design-incompatible, "change to simple tones or allow a supported
+playback architecture"); forbidden hardware never invented; **eligibility collects EVERY
+distinct root cause** (missing power + capability + forbidden, stable-code dedup) — one blocker
+never hides another. Gating is intent-classes ONLY: generic catalog gaps stay non-blocking
+honest omissions (existing tone flows locked unchanged). Red-first: tests/audio-intent.test.ts
+(24 + 3 env-gated live E-AA/E-BB/E-CC with exact operator wording) + 3 browser tests. Gate:
+**PASS 13.6s** — test **964 | 28 skipped (95 files)** · eval **9/9 1.000** · smoke **7/7** ·
+properties **4/4** seed 20260705 · locked surfaces clean. **OWED: full paid adversary rerun on
+`16daa92` (extraction + safety gating changed — operator-attended terminal, key outside this
+process), then the operator's final audio recheck. NOT merged.**
+**ATTENDED PAID ADVERSARY RERUN RAN 2026-08-03 ON AUDITED HEAD `1cccd28` (product `16daa92`) —
+CLEAN, no merge blocker** (report `reports/adversary/2026-08-03T14-07-38-222Z/`, receipt on PR
+#91: Haiku 4.5 production+hobbyist, Sonnet 4.6 judge, 11/10 conversations, ≈14m40s, **$1.1013 of
+$2.00**, complete; provenance by timing — 3 min after the head commit, clean tree, `16daa92`
+ancestor-verified). **The intent machinery worked LIVE** (conv 10): extraction captured
+`audio` {simple-tone, named "PAM8403" + "8-ohm speaker"}, tagged speaker+amplifier with NO
+buzzer for a tones/melodies request, and the named parts REFUSED fuzzy resolution ("nothing was
+substituted") — zero fabricated audio hardware, zero MCU→speaker wires, zero unsafe audio power
+ties, no playback-fulfilled claims, no forbidden hardware invented, no loudness/thermal claims.
+Power path unregressed (conv 4: Pico VSYS 6.6V>5.5V PROVEN violated + withheld with citation;
+canary variance — sparser extraction, still fail-closed). Judge errors: 2 calibration-only
+(conv-11 rubber-stamp caught by triage; conv-10 count-mismatch downgraded). All silent-defect
+findings = standing pre-existing ledger classes (holders/packs declaration surface; motor/servo
+vocabulary; substitution-declaration; #22/#23 voltage withholds; module form-factor; device-less
+I²C). Non-blocking observation: named-but-unresolvable audio parts reuse the empty-category
+coverage wording (the Audio-output disclosure names them exactly — dual-surfaced; wording
+touch-up candidate). **NOT merged — awaiting the operator's FINAL AUDIO RECHECK (Tests A/B/C in
+the browser on this head).**
+**OPERATOR TEST A RECHECK (2026-08-03) FAILED at `c88d4b9`: "TI TPA711" did not resolve — the
+alias correction was ABSENT from committed code. CORRECTED (narrow):** the shared resolver
+(`src/shared/models/exact-part-identity.ts`) gains a FINITE catalog-owned alias table
+`MANUFACTURER_ALIASES = { TI: 'Texas Instruments' }` — one more EXACT spelling of a part's own
+manufacturer-prefixed identity (never fuzzy, never cross-manufacturer), with resolution still
+unique-or-unresolved (an alias-created collision test-proven unresolved). Preflight/recommender
+parity was already single-sourced (`resolveAudioHardware` shared by
+`generation-eligibility.ts:143` + `select()`), and the false-unused-digital-input reconciliation
+already committed (extraction rule `conversation-module.ts:120` + the declared-count-only
+`auditUnaccountedIo`) — both now test-locked. Red-first: +6 tests in tests/audio-intent.test.ts
+(alias-table finiteness lock; "TI TPA711" → canonical TPA711; case/whitespace variants; alias
+alone + cross-manufacturer + collision unresolved; the full "TI TPA711" Test A wording →
+satisfied chain, no buzzer, `unaccountedIo` [] , coverage [], Ready; prompt lock on the
+no-invented-io rule). Gate: **PASS 13.8s** — test **970 | 28 skipped (95 files)** · eval **9/9
+1.000** · smoke **7/7** · properties **4/4** seed 20260705 · locked surfaces clean. The
+2026-08-03T14-07-38 adversary report does NOT cover this head (product code changed:
+shared-resolver alias tier) — the change is confined to the requested exact-alias scope; a rerun
+is operator-attended and owed before merge.
+**FINAL VALIDATION COMPLETE ON PRODUCT HEAD `dd55cb7` — MERGE AUTHORIZED BY THE OPERATOR.**
+Attended paid adversary rerun `reports/adversary/2026-08-03T18-31-45-492Z/` **CLEAN** (Haiku 4.5
++ Sonnet 4.6 judge, 11/10 conversations, $1.1315/$2.00, complete; provenance by timing — 9 min
+after the head commit, clean tree; no secrets). Audio surface clean: conv 10 captured
+{simple-tone, "PAM8302"}, NO buzzer, exact-or-null refused the non-catalog names ("nothing was
+substituted"), nothing placed, zero MCU→speaker nets, boundary + ceiling rendered; no alias
+regressions; power path unregressed (proven violated + withheld with citation; conversational
+regulator-fiction = standing conversational-assurance class). 0 judge errors; canary caught one
+rubber-stamp (calibration only); all silent defects = standing ledger classes. Non-blocking:
+extraction emitted speakerPart "<UNKNOWN>" placeholder (downstream honest). **Operator browser
+validation recorded — Test A PASSED on `dd55cb7`** ("TI TPA711" → canonical part; Ready; 0
+unresolved/omitted; exact pair; no buzzer; no unused digital-input warning; RI/RF/CI/CB/CS +
+bulk; SE/BTL + SHUTDOWN strapped to GND; limitations disclosed); **Tests B/C previously PASSED**
+(direct+refusal blocked 409; MP3 unsupported, forbidden hardware never invented).
+**RECOMMENDATION: MERGE PR #91** (pinned merge commit, closes nothing; #68/#85 stay open).
+
 **POWER-SOURCE HARDWARE (branch `feat/power-source-hardware`, off main `5334572`; #68/#22/#85 slice
 1). PR OPEN, closes nothing.** The FIRST satisfiable source→rail path: battery cells → **Keystone
 Electronics 2478** 4×AA holder → **Traco Power TSR 1-2433** (Vin 4.75–36 V → 3.3 V/1 A, "TSR 1

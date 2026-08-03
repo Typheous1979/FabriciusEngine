@@ -4,6 +4,7 @@
 // arrives in M1 and quality iteration in M3 (governed by the eval harness).
 
 import type { Requirements, BillOfMaterials, Netlist, UnaccountedIo } from '../../shared/models';
+import type { AudioResolved } from '../../checks/audio-chain';
 import type { ComponentSearchProvider } from '../search/component-search-provider';
 
 /**
@@ -97,6 +98,21 @@ export interface RecommendationResult {
     status: 'satisfied' | 'violated' | 'unknown';
     /** Novice-readable unresolved lines (empty when satisfied). */
     unresolved: string[];
+  };
+  /**
+   * The controller→amplifier→speaker audio-chain verdict (#68/#85 slice 2; single-sourced in
+   * checks/audio-chain.ts). Present ONLY when the Requirements carried an audio function tag
+   * ('speaker' / 'audio-amplifier') — OMITTED on every other shape so legacy artifacts serialize
+   * byte-identically. A non-'satisfied' status means NO audio hardware was placed (nothing unsafe
+   * exists to withhold); `resolved` carries the exact placed identities when satisfied. A satisfied
+   * chain is a catalog voltage/impedance/rated-power claim for a simple controller-generated TONE
+   * only — never loudness, fidelity, or music/recorded-audio playback.
+   */
+  audioChain?: {
+    status: 'satisfied' | 'violated' | 'unknown';
+    /** Novice-readable unresolved lines (empty when satisfied). */
+    unresolved: string[];
+    resolved?: AudioResolved;
   };
 }
 

@@ -46,6 +46,9 @@ export const PART_CATEGORIES = [
   // FUNCTION_TAGS, so no extraction-vocabulary or arbitraries-mirror change rides this addition.
   'battery-holder',
   'voltage-regulator',
+  // Audio application network (#68/#85 slice 2, consultant correction): support-part category like
+  // 'resistor' — never function-tag-driven, resolved only through an amplifier's modeled network.
+  'capacitor',
 ] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
 
@@ -74,6 +77,13 @@ export const CATEGORY_TO_ENUM: Record<string, PartCategory> = {
   // Power-source hardware (#68/#85 slice 1).
   'Battery Holders': 'battery-holder',
   'DC DC Converters': 'voltage-regulator',
+  // Audio-output hardware (#68/#85 slice 2): the formerly-fixtureless #42 Part 1 categories, served.
+  'Audio Amplifiers': 'audio-amplifier',
+  Speakers: 'speaker',
+  // The TPA711 application network's capacitor fixtures (consultant correction).
+  'Ceramic Capacitors': 'capacitor',
+  'Tantalum Capacitors': 'capacitor',
+  'Aluminum Electrolytic Capacitors': 'capacitor',
 };
 
 // Many-to-many: function tag -> the categories that satisfy it. Omitted tags: MCU-intrinsic ones live in
@@ -99,11 +109,15 @@ export const FUNCTION_ALLOWED_CATEGORIES: Partial<Record<FunctionTag, PartCatego
   button: ['pushbutton'],
   // #42 Part 1: part-classes live testing showed degrade SILENTLY without a tag (pots captured only as
   // io.analogIn and vanished — io-only requirements bypass both omission walks; encoder -> button,
-  // speaker -> buzzer, PAM8302 amp -> nothing). Mapped but deliberately FIXTURELESS like the strip above:
-  // a request resolves to the honest "no part available in its category" coverage line PLUS a job-fitness
-  // violation (dual surfacing) — never a substitute, never only a number. Real parts/templates come later
-  // (pots need pin modeling the netlist lacks; speaker/amp are #22-gated power consumers).
+  // speaker -> buzzer, PAM8302 amp -> nothing). potentiometer stays deliberately FIXTURELESS like the
+  // strip above: a request resolves to the honest "no part available in its category" coverage line
+  // PLUS a job-fitness violation (dual surfacing) — never a substitute, never only a number (pots need
+  // pin modeling the netlist lacks).
   potentiometer: ['potentiometer'],
+  // Audio-output hardware (#68/#85 slice 2): speaker + audio-amplifier are now SERVED by exact
+  // fixtures (TPA711 / CDS-25148-L100), but selection is NOT the generic template walk — the audio
+  // subsystem places them only when the deterministic audio chain (checks/audio-chain.ts) proves the
+  // whole controller→amplifier→speaker path; otherwise the honest omission surface stands.
   speaker: ['speaker'],
   'audio-amplifier': ['audio-amplifier'],
   // Increment C (#25 evidence): formerly starving tags, now SERVED by fixture parts + templates.

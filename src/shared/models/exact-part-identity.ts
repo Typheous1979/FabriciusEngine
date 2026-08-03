@@ -34,9 +34,28 @@ function compactPartName(raw: string): string {
   return normalizePartName(raw).replace(/[\s-]/g, '');
 }
 
-/** The names under which one part is exactly addressable: its MPN, and manufacturer + MPN. */
+/**
+ * Catalog-owned manufacturer aliases (operator Test A recheck of PR #91: "TI TPA711" must resolve):
+ * a FINITE exact table, alias → the canonical manufacturer string the fixtures use. An alias is one
+ * more exact spelling of the manufacturer-prefixed identity — never a fuzzy match, never
+ * cross-manufacturer, and resolution below still requires uniqueness (an alias-created collision
+ * stays unresolved). Grow this only with names people genuinely use for a manufacturer already in
+ * the catalog.
+ */
+export const MANUFACTURER_ALIASES: Readonly<Record<string, string>> = {
+  TI: 'Texas Instruments',
+};
+
+/** The names under which one part is exactly addressable: its MPN, manufacturer + MPN, and each
+ *  catalog-owned alias of ITS OWN manufacturer + MPN. */
 function identityNames(part: Part): string[] {
-  return [part.mpn, `${part.manufacturer} ${part.mpn}`];
+  const names = [part.mpn, `${part.manufacturer} ${part.mpn}`];
+  for (const [alias, canonical] of Object.entries(MANUFACTURER_ALIASES)) {
+    if (normalizePartName(canonical) === normalizePartName(part.manufacturer)) {
+      names.push(`${alias} ${part.mpn}`);
+    }
+  }
+  return names;
 }
 
 /** True when `query` is an exact identity of THIS part (either tier). */
