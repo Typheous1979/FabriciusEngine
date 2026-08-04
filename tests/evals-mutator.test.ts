@@ -1,3 +1,7 @@
+// INTENT SHIFT (final operator review of PR #93): part-specific supply evidence now requires
+// EXACT controller identity, so a fixture asserting the rail check SATISFIED must name the
+// board it was always about. Family-only behavior (honest unknown) is covered by
+// tests/exact-identity-invariant.test.ts.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { MUTATIONS, generateNegativeControls, runCalibration } from '../src/evals';
 import { makeCheckContext, runChecks, ALL_CHECKS } from '../src/evals';
@@ -17,7 +21,7 @@ const provider = new FixtureComponentSearchProvider();
 
 const goodReq = applyRequirementsDefaults({
   projectType: 'sensor-logger',
-  mcu: { family: 'esp32' },
+  mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
   supply: { railVolts: 3.3, source: 'usb' },
   functions: ['temperature', 'humidity', 'display-led'],
 });

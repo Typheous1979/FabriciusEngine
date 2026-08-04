@@ -237,7 +237,32 @@ controls 2–5 (exact WROOM-32 VDD, exact Pico VSYS, exact Arduino unmodeled pat
 Ready) are covered deterministically — no live coverage is claimed.** Gates: acceptance **20/20
 PASS 11.5s**, keyless ci:canonical **PASS 14.4s** — test **1119 | 28 skipped (102 files)** · eval
 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
-**NOT merged — final operator review is the remaining step.**
+**NOT merged.**
+**FINAL BLOCKER CLOSED — the exact-identity seam now covers part-supply-vs-rail.** The last
+surface that positively verified a substituted controller (`Structural check — ESP32-WROOM-32:
+3.3V ok … met`) is corrected: `constraintSupplyRail` uses the same three-condition seam, so a
+family fallback provides no controller voltage requirement, no positive met/satisfied result, no
+exact-part name, and no proof that a declared rail supplies the controller. Family-only now
+renders **"Controller supply compatibility: unknown — the exact controller part is not known, so
+its required supply voltage cannot be verified"**, naming no fallback, with the tentative
+selection still visible ONLY in the BOM. **Fail-closed asymmetry preserved:** a substituted
+controller may never PROVE compatibility but its exposed MISMATCH still raises a violation
+(unnamed, qualified) — without this, `evals/calibration/oled-golden__mismatch-rail`, whose only
+voltage-bearing part is the controller, silently stopped being detected. Both rail-mismatch
+mutants verified still `violated`; eval stays **9/9 suiteMean 1.000 gate=pass** and `evals/` was
+never touched. Exact-part controls unchanged (WROOM-32 `3.3V ok` satisfied; Pico VSYS; Arduino
+catalog-resolvable; Keystone+Traco Ready; directInput derives no rail; power-chain family-only
+still unknown). Red-first: tests/exact-identity-invariant.test.ts now 16 (+5 supply-rail cases)
+and acceptance scenario T asserts no `3.3V ok`/`met`. Seven flagged intent shifts total: fixtures
+whose intent is "the rail check is SATISFIED" now name the exact board they always meant; the
+three archetype goldens assert an honest `unknown`. Deterministic family-only replay recorded:
+scenario T ✓ (386 ms) and `{family:'esp32'} => unknown` vs `{family:'esp32',part:'ESP32-WROOM-32'}
+=> satisfied`. Acceptance **20/20 PASS 11.5s**; gate keyless ci:canonical **PASS 14.1s** — test
+**1124 | 28 skipped (102 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**Paid adversary NOT rerun** (per instruction: the change is confined to deterministic
+structural-check evidence and presentation — no prompt, extraction, exact-identity-resolution,
+recommender-logic or power-chain-assessment change). **NOT merged — awaiting merge
+authorization.**
 
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**

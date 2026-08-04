@@ -28,6 +28,10 @@ test('family-only controller: identity blocks, no exact-board proof, generation 
   expect(reviewText).not.toMatch(/proven to supply every declared rail/);
   expect(reviewText).not.toMatch(/\bVSYS accepts\b|1\.8.*5\.5/);
 
+  // no positive supply-compatibility proof for a controller nobody named
+  expect(reviewText).not.toMatch(/3\.3V ok|5V ok/);
+  expect(reviewText).not.toMatch(/\bmet\b/);
+
   // generation stays blocked — the structural verdict is unknown, never met
   await expect(page.getByRole('button', { name: 'Confirm and generate' })).toBeDisabled();
   await expect(page.locator('section[aria-label="Design result"]')).toHaveCount(0);

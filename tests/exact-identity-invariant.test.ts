@@ -13,7 +13,7 @@ import { assessGenerationEligibility } from '../src/application/generation-eligi
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import { makeCheckContext } from '../src/checks/context';
-import { constraintBattery } from '../src/checks/constraint';
+import { constraintBattery, constraintSupplyRail } from '../src/checks/constraint';
 import { designPresentationModel } from '../src/presentation/presentation-model';
 import { applyRequirementsDefaults, type Requirements } from '../src/shared/models';
 import type { Part } from '../src/shared/models/part';
@@ -35,7 +35,7 @@ async function artifactCheck(req: Requirements) {
     netlist: result.netlist,
     parts,
   });
-  return { result, check: constraintBattery(ctx) };
+  return { result, check: constraintBattery(ctx), supplyRail: constraintSupplyRail(ctx) };
 }
 
 const intrinsic = (
@@ -223,5 +223,67 @@ describe('substitution disclosure', () => {
     // ...and that substitution never becomes evidence
     expect(check.status).toBe('unknown');
     expect(check.detail).not.toContain('ARDUINO-UNO-R3');
+  });
+});
+
+// ---- 4. part-supply-vs-rail obeys the same seam (final operator blocker) ---------------------------
+
+describe('part-supply-vs-rail never positively verifies a substituted controller', () => {
+  const familyOnly = (family: Requirements['mcu']['family'], rail: number) =>
+    applyRequirementsDefaults({
+      projectType: 'other',
+      mcu: { family },
+      supply: { railVolts: rail, source: 'usb' },
+      io: { digitalIn: 1, digitalOut: 0, analogIn: 0, pwmOut: 0, i2c: 0, spi: 0, uart: 0 },
+      functions: ['button'],
+    });
+
+  for (const [family, rail] of [
+    ['esp32', 3.3],
+    ['rp2040', 3.3],
+  ] as const) {
+    it(`family-only ${family}: unknown, no fallback name, no positive proof`, async () => {
+      const { supplyRail, result } = await artifactCheck(familyOnly(family, rail));
+      expect(supplyRail.status).toBe('unknown');
+      expect(supplyRail.detail).toMatch(
+        /Controller supply compatibility: unknown — the exact controller part is not known/,
+      );
+      // never names the fallback, never claims proof
+      expect(supplyRail.detail).not.toMatch(/ESP32-WROOM-32|RASPBERRY-PI-PICO/);
+      expect(supplyRail.detail).not.toMatch(/3\.3V ok|5V ok/);
+      // ...while the fallback stays visible as the disclosed tentative BOM selection
+      expect(result.bom.lines.some((l) => l.role === 'microcontroller')).toBe(true);
+    });
+  }
+
+  it('a real rail mismatch is still caught even when the controller is unverified (fail-closed)', async () => {
+    // the only voltage-bearing part is the substituted controller: a doubt it exposes must survive
+    const { supplyRail } = await artifactCheck(familyOnly('esp32', 5));
+    expect(supplyRail.status).toBe('violated');
+    expect(supplyRail.detail).toMatch(/would not match the declared rail/);
+    expect(supplyRail.detail).not.toMatch(/ESP32-WROOM-32/);
+  });
+
+  it('an EXACT controller still receives its real supply evidence', async () => {
+    const exact = applyRequirementsDefaults({
+      projectType: 'other',
+      mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
+      supply: { railVolts: 3.3, source: 'usb' },
+      io: { digitalIn: 1, digitalOut: 0, analogIn: 0, pwmOut: 0, i2c: 0, spi: 0, uart: 0 },
+      functions: ['button'],
+    });
+    const { supplyRail } = await artifactCheck(exact);
+    expect(supplyRail.status).toBe('satisfied');
+    expect(supplyRail.detail).toContain('ESP32-WROOM-32: 3.3V ok');
+  });
+
+  it('every user-facing layer agrees for a family-only design', async () => {
+    const req = FAMILY_ONLY_PICO();
+    const { check, supplyRail, result } = await artifactCheck(req);
+    const eligibility = await assessGenerationEligibility(req, provider);
+    expect(eligibility.eligible).toBe(false);
+    expect(check.status).toBe('unknown');
+    expect(supplyRail.status).toBe('unknown');
+    expect(result.powerChain?.status).not.toBe('satisfied');
   });
 });

@@ -214,8 +214,19 @@ describe('wiring registry — act-golden is job-fit + structurally valid (real o
     expect([...applicable].sort()).toEqual([...expected].sort());
 
     // every expected rule satisfied (job-fitness: relay category present; supply-rail: 3.3 V == rail)
+    // INTENT SHIFT (final operator review of PR #93): these archetype goldens are FAMILY-ONLY
+    // (like every eval scenario), and part-specific supply evidence now requires exact controller
+    // identity — so constraint-supply-rail is honestly UNKNOWN here rather than satisfied. The
+    // eval suite still scores 9/9 (unknowns do not reduce the score); a substituted controller may
+    // never prove compatibility, only expose a mismatch.
+    const identityDependent = new Set([CHECK_CONSTRAINT_SUPPLY_RAIL]);
     for (const id of expected) {
-      expect(results.find((r) => r.id === id)?.status, `${id} should be satisfied`).toBe('satisfied');
+      const status = results.find((r) => r.id === id)?.status;
+      if (identityDependent.has(id)) {
+        expect(status, `${id} is unknown without exact controller identity`).toBe('unknown');
+      } else {
+        expect(status, `${id} should be satisfied`).toBe('satisfied');
+      }
     }
     expect(score.violated).toBe(0);
     expect(score.score).toBe(1);
@@ -251,8 +262,19 @@ describe('wiring registry — the button archetype (active-low, explicit externa
       CHECK_CONSTRAINT_SUPPLY_RAIL,
     ];
     expect([...applicable].sort()).toEqual([...expected].sort());
+    // INTENT SHIFT (final operator review of PR #93): these archetype goldens are FAMILY-ONLY
+    // (like every eval scenario), and part-specific supply evidence now requires exact controller
+    // identity — so constraint-supply-rail is honestly UNKNOWN here rather than satisfied. The
+    // eval suite still scores 9/9 (unknowns do not reduce the score); a substituted controller may
+    // never prove compatibility, only expose a mismatch.
+    const identityDependent = new Set([CHECK_CONSTRAINT_SUPPLY_RAIL]);
     for (const id of expected) {
-      expect(results.find((r) => r.id === id)?.status, `${id} should be satisfied`).toBe('satisfied');
+      const status = results.find((r) => r.id === id)?.status;
+      if (identityDependent.has(id)) {
+        expect(status, `${id} is unknown without exact controller identity`).toBe('unknown');
+      } else {
+        expect(status, `${id} should be satisfied`).toBe('satisfied');
+      }
     }
     expect(score.violated).toBe(0);
     expect(score.score).toBe(1);
@@ -297,8 +319,19 @@ describe('wiring registry — the OLED archetype (I²C; meets the bus-infrastruc
       CHECK_CONSTRAINT_SUPPLY_RAIL,
     ];
     expect([...applicable].sort()).toEqual([...expected].sort());
+    // INTENT SHIFT (final operator review of PR #93): these archetype goldens are FAMILY-ONLY
+    // (like every eval scenario), and part-specific supply evidence now requires exact controller
+    // identity — so constraint-supply-rail is honestly UNKNOWN here rather than satisfied. The
+    // eval suite still scores 9/9 (unknowns do not reduce the score); a substituted controller may
+    // never prove compatibility, only expose a mismatch.
+    const identityDependent = new Set([CHECK_CONSTRAINT_SUPPLY_RAIL]);
     for (const id of expected) {
-      expect(results.find((r) => r.id === id)?.status, `${id} should be satisfied`).toBe('satisfied');
+      const status = results.find((r) => r.id === id)?.status;
+      if (identityDependent.has(id)) {
+        expect(status, `${id} is unknown without exact controller identity`).toBe('unknown');
+      } else {
+        expect(status, `${id} should be satisfied`).toBe('satisfied');
+      }
     }
     // pullup-present passing alone wouldn't prove the OLED is on the bus (its SDA/SCL could float and
     // still satisfy netlist-graph, §10) — so assert the OLED is actually wired onto the SDA line.

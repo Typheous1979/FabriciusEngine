@@ -8,6 +8,10 @@
 // motor-servo / motor-dc / speaker stay DEFERRED (power/driver/audio-chain sessions) — their wording
 // locks are asserted unchanged here. Network-free, fixtures-only.
 
+// INTENT SHIFT (final operator review of PR #93): part-specific supply evidence now requires
+// EXACT controller identity, so a fixture asserting the rail check SATISFIED must name the
+// board it was always about. Family-only behavior (honest unknown) is covered by
+// tests/exact-identity-invariant.test.ts.
 import { describe, it, expect } from 'vitest';
 import { TrivialRecommender } from '../src/modules/recommend/trivial-recommender';
 import { WIRING_REGISTRY } from '../src/modules/recommend/wiring';
@@ -33,7 +37,10 @@ const ESP = {
   mcu: { family: 'esp32' as const, part: 'ESP32-WROOM-32' },
   supply: { railVolts: 3.3, source: 'usb' as const },
 };
-const UNO = { mcu: { family: 'atmega328-arduino' as const }, supply: { railVolts: 5, source: 'usb' as const } };
+const UNO = {
+  mcu: { family: 'atmega328-arduino' as const, part: 'ARDUINO-UNO-R3' },
+  supply: { railVolts: 5, source: 'usb' as const },
+};
 
 const netByName = (netlist: Netlist, name: string): Net | undefined =>
   netlist.nets.find((n) => n.name === name);

@@ -1,6 +1,42 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-04 — PR #93: the exact-identity seam reaches part-supply-vs-rail (final blocker)
+- **The last positive claim from a substitution.** The power chain and review had been corrected,
+  but the artifact still rendered `Structural check — ESP32-WROOM-32: 3.3V ok … met` for
+  family-only designs — naming the placed fallback and positively verifying it against the rail.
+  `constraintSupplyRail` now applies the same three-condition seam as `boardPartOf`: a controller
+  supplies voltage evidence only when `mcu.part` is present, resolves uniquely, and matches the
+  placed part. Family-only renders "Controller supply compatibility: unknown — the exact
+  controller part is not known, so its required supply voltage cannot be verified", naming no
+  fallback; the tentative selection stays visible only as the BOM substitution disclosure.
+- **The subtlety that nearly cost a real detection.** Excluding the unverified controller outright
+  made `evals/calibration/oled-golden__mismatch-rail` — whose ONLY voltage-bearing part is the
+  controller — go from `violated` to `unknown`: a genuine 5 V-rail-vs-3.3 V-design mismatch
+  silently stopped being caught, and the top-line eval still read 9/9, so the loss was invisible in
+  the summary. The fix is the codebase's standing fail-closed asymmetry: a substituted part may
+  never PROVE compatibility, but a mismatch it exposes is still a doubt worth raising. A mismatch
+  now reports `violated` with an unnamed, qualified detail ("the tentatively selected controller
+  would not match the declared rail"). Both mismatch mutants verified `violated` again; eval holds
+  at 9/9 suiteMean 1.000 gate=pass and `evals/` was never touched (HARD-GATE respected).
+- **Intent shifts, seven in total, all flagged in-file.** Fixtures whose purpose is "the rail check
+  is SATISFIED for this board" now name the exact board they always meant (catalog-starving UNO,
+  evals-mutator baseline, gps/reed ESP, the RP2040 voltage-honesty case); the three wiring-registry
+  archetype goldens are family-only by nature, so they now assert an honest `unknown` for that one
+  identity-dependent rule while every other rule stays satisfied.
+- **Controls preserved:** exact ESP32-WROOM-32 still reports `3.3V ok` satisfied and keeps its VDD
+  violation; exact Pico keeps its VSYS evidence; exact Arduino with an unmodeled path stays
+  catalog-resolvable; Keystone + Traco stays Ready; `directInput` derives no rail; the power-chain
+  result for family-only designs is unchanged (unknown).
+- **Deterministic replay recorded** in place of another paid run: acceptance scenario T passes
+  (386 ms) and the probe shows `{family:'esp32'} => unknown` against
+  `{family:'esp32', part:'ESP32-WROOM-32'} => satisfied`.
+- **Gates:** acceptance 20/20 PASS (11.5 s); keyless ci:canonical PASS 14.1 s — 1124 passed | 28
+  skipped (102 files) · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+- **Paid adversary NOT rerun**, per instruction: this change is confined to deterministic
+  structural-check evidence and presentation — no prompt, extraction, exact-identity-resolution,
+  recommender-logic, or power-chain-assessment change. NOT merged.
+
 ## 2026-08-04 — PR #93: adversary rerun on `36f67a1` CLEAN — the inferred-identity blocker is closed
 - **Provenance:** report `reports/adversary/2026-08-04T04-33-40-386Z/` started 3 m 05 s after the
   `36f67a1` commit (04:30:35Z → 04:33:40Z) on a clean tree with no later commits; stopReason

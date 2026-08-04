@@ -51,10 +51,32 @@ export const constraintSupplyRail: Check = (ctx): CheckResult => {
   if (rails.length === 0) {
     return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, 'unknown', 'supply rail unspecified (railVolts = 0)');
   }
+  // The EXACT-IDENTITY SEAM applied here too (final operator review of PR #93): a family-level
+  // FALLBACK controller must never be positively verified against the rail. The placed module is a
+  // tentative BOM selection, not the person's board, so naming it and reporting "3.3V ok … met"
+  // asserts proof about hardware whose identity Requirements never established. When the exact
+  // controller is unknown the check is UNKNOWN and says why, naming no fallback — while every
+  // OTHER placed part is still assessed, so a genuine rail mismatch elsewhere is still caught.
+  const exactBoard = boardPartOf(ctx);
+  const placedController = placedControllerOf(ctx);
+  const controllerUnverified = placedController !== undefined && exactBoard === undefined;
+
   const details: string[] = [];
   let sawViolation = false;
   let sawData = false;
+  let unverifiedControllerMismatch = false;
   for (const p of designParts(ctx)) {
+    if (controllerUnverified && p.mpn === placedController.mpn) {
+      // FAIL-CLOSED ASYMMETRY: a substituted controller may never PROVE compatibility, but a
+      // mismatch it exposes is still a doubt worth raising — dropping it outright would lose a
+      // real rail-mismatch signal (evals/calibration/oled-golden__mismatch-rail, whose only
+      // voltage-bearing part is the controller). The doubt is reported WITHOUT naming the
+      // tentative part and never as a positive result.
+      if (assessPowerCompat(numericAttr(p, 'supply_voltage'), rails).status === 'violated') {
+        unverifiedControllerMismatch = true;
+      }
+      continue;
+    }
     const a = assessPowerCompat(numericAttr(p, 'supply_voltage'), rails);
     if (a.partVoltage === undefined) {
       details.push(`${p.mpn}: no supply_voltage`);
@@ -64,9 +86,30 @@ export const constraintSupplyRail: Check = (ctx): CheckResult => {
     details.push(`${p.mpn}: ${a.reason}`); // "3.3V ok" | "3.3V vs rail(s) 5V" — the pre-#22 wording
     if (a.status === 'violated') sawViolation = true;
   }
+  if (controllerUnverified) {
+    // Never satisfied: the controller's own requirement is unverifiable. Violated when a real
+    // mismatch exists — among the other parts, or exposed by the tentative controller itself.
+    details.unshift(
+      unverifiedControllerMismatch
+        ? 'Controller supply compatibility: unknown — the exact controller part is not known, so its required supply voltage cannot be verified; the tentatively selected controller would not match the declared rail'
+        : 'Controller supply compatibility: unknown — the exact controller part is not known, so its required supply voltage cannot be verified',
+    );
+    return mk(
+      CHECK_CONSTRAINT_SUPPLY_RAIL,
+      sawViolation || unverifiedControllerMismatch ? 'violated' : 'unknown',
+      details.join('; '),
+    );
+  }
   const status = sawViolation ? 'violated' : sawData ? 'satisfied' : 'unknown';
   return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, status, details.join('; ') || 'no parts with supply_voltage');
 };
+
+/** The controller actually PLACED in the BOM (representation), independent of whether its identity
+ *  was ever established in Requirements. */
+function placedControllerOf(ctx: CheckContext): Part | undefined {
+  const line = ctx.bom.lines.find((l) => l.role === 'microcontroller');
+  return line === undefined ? undefined : ctx.resolve(line.mpn);
+}
 
 /** If through-hole-only is required, every part's package must be THT. Unknown if not requested / no package. */
 export const constraintThroughHole: Check = (ctx): CheckResult => {
