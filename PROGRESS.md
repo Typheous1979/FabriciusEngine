@@ -31,8 +31,22 @@ message, no scripted judge reconstructing state). Gate: keyless ci:canonical **P
 **1166 | 28 skipped (105 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
 Locked surfaces untouched. **DEFERRED (explicitly out of this slice): hosted ingestion, retention
 jobs, dashboards, nightly/weekly aggregation, LLM judges, automatic catalog candidates, and every
-form of automatic catalog/rule/prompt mutation.** **OWED: complete attended paid adversary run on
-the final product head (interviewer handoff + multi-turn behavior changed). NOT merged.**
+form of automatic catalog/rule/prompt mutation.** **ATTENDED PAID ADVERSARY RUN ON `2f6f9e9` — CLEAN (regression audit)** (report
+`reports/adversary/2026-08-04T13-43-53-976Z/`, receipt on PR #95: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈20m21s, **$1.6762/$2.00**, complete; 4 min after the head commit, clean tree; no
+secrets). **11/11 artifacts, zero turn-caps** (no deadlock), 0 evidence requests, 0 placeholders,
+0 invented rails, 0 inferred part-specific limits, withholding intact in 9, no premature
+Ready/Design Result. One finding: conv 2 asserted "an Arduino Uno's regulator accepts up to 12V…
+so that range is safe" — the standing conversational-assurance class, artifact still fail-closed
+(that conversation withheld power). 3 judge errors, calibration-only (tag-naming clarifier
+misapplied). Diagnostics wrote NOTHING while disabled, as designed.
+**LIVE-COVERAGE LIMITATION, stated:** the adversary drives `application/interview-session`, not the
+API `handleTurn`, so **this run does not exercise preflight**. Required coverage A–E was not live;
+A/B/C/D are covered by acceptance U/V/W/X + routing tests, and **E (material change reruns
+preflight) has unit coverage only** — no live or browser evidence yet. Gates re-run on this head:
+acceptance **24/24 PASS 13.6s**, keyless ci:canonical **PASS 14.8s** (1166 | 28 skipped, eval 9/9
+1.000, smoke 7/7, properties 4/4), focused preflight suites 40/40.
+**NOT merged — final operator review is the remaining step.**
 
 **CONVERSATION EFFICIENCY (branch `feat/conversation-efficiency`, off main `9034c20`; related
 #71/#72). PR OPEN, closes nothing. NOT merged — paid adversary run OWED (prompts/extraction
