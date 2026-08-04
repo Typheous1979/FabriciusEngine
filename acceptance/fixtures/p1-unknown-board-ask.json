@@ -1,0 +1,12 @@
+{
+  "description": "Scenario P (adversary deadlock class) turn 1: the person names a board Fabricius cannot resolve; the exact-identity question is asked ONCE and recorded as asked.",
+  "key": "A desk clock on an Arduino MKR Zero, powered from a single lithium cell straight to its power input.",
+  "judge": {
+    "done": false,
+    "sufficient": false,
+    "decisions": [
+      { "topic": "exact board", "kind": "asked", "detail": "which exact board or module?" }
+    ]
+  },
+  "reply": "Which exact board or module are you using — the manufacturer and model?"
+}

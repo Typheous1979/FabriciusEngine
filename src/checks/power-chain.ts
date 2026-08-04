@@ -200,6 +200,8 @@ export interface TransitionVerdict {
    *  only place that knows WHY). Absent on satisfied verdicts. */
   code?: string;
   ownership?: BlockerOwnership;
+  /** Condition-specific remediation; absent, the ownership default applies. */
+  remediation?: string;
 }
 
 export interface PowerChainAssessment {
@@ -403,17 +405,33 @@ export function assessPowerChain(
       // board-intrinsic: verify against the board's pin/path-specific catalog capability.
       const capability = boardPart === undefined ? undefined : boardPowerPath(boardPart);
       if (capability === undefined) {
-        verdicts.push({
-          toVolts: rail,
-          via: 'board-intrinsic',
-          status: 'unknown',
-          reason:
-            boardPart === undefined
-              ? 'the claimed onboard conversion cannot be verified — no board was selected'
-              : `the claimed onboard conversion cannot be verified — ${boardPart.mpn} has no modeled power-input path in the catalog`,
-          code: 'board-power-path-unmodeled',
-          ownership: 'catalog-resolvable',
-        });
+        // Two DIFFERENT root causes, and the person can only act on one of them (operator
+        // correction after the exact-board deadlock): an unnamed/unresolved board is
+        // CONVERSATION-resolvable — they can type the manufacturer and model — while a resolved
+        // board with no modeled input path is a catalog gap they cannot fix by talking. Both stay
+        // blocking; only the ownership and the remediation the review offers differ.
+        verdicts.push(
+          boardPart === undefined
+            ? {
+                toVolts: rail,
+                via: 'board-intrinsic',
+                status: 'unknown',
+                reason:
+                  'the claimed onboard conversion cannot be verified — the exact board is not known, so its input limits cannot be checked',
+                code: 'board-identity-unknown',
+                ownership: 'conversation-resolvable',
+                remediation:
+                  'Return to the conversation and give the board\'s manufacturer and model/part number (for example "Espressif ESP32-WROOM-32").',
+              }
+            : {
+                toVolts: rail,
+                via: 'board-intrinsic',
+                status: 'unknown',
+                reason: `the claimed onboard conversion cannot be verified — ${boardPart.mpn} has no modeled power-input path in the catalog`,
+                code: 'board-power-path-unmodeled',
+                ownership: 'catalog-resolvable',
+              },
+        );
         continue;
       }
       if (!near(capability.outputRailVolts, rail)) {
@@ -549,6 +567,7 @@ export function chainVerdictBlockers(chain: PowerChainAssessment): PowerBlocker[
       ownership: v.ownership ?? 'catalog-resolvable',
       message: v.reason,
       subject: `${v.toVolts}V rail`,
+      ...(v.remediation !== undefined ? { remediation: v.remediation } : {}),
     };
     // The source-range condition is rail-independent — one root cause, no per-rail subject.
     if (blocker.code === 'source-range-unbounded') delete blocker.subject;

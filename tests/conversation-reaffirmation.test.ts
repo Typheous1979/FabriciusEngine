@@ -143,7 +143,11 @@ describe('prompt locks — the four live corrections', () => {
     expect(system).toMatch(/settles the controller FAMILY/i);
     expect(system).toMatch(/Which exact ESP32 board or module are you using\?/);
     expect(system).toMatch(/never present a recorded-but-unverified electrical arrangement as settled or safe/i);
-    expect(system).toMatch(/must be checked against the exact part/i);
+    // INTENT SHIFT (adversary turn-cap correction): the acknowledgement states the check WILL
+    // happen against the exact board — it must never read as "I need it before we can continue",
+    // which is the wording that produced the live deadlock.
+    expect(system).toMatch(/checked against the exact board/i);
+    expect(system).not.toMatch(/before this can be checked/i);
     expect(system).toMatch(/never call it valid, suitable, or finalized/i);
   });
 

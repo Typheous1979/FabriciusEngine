@@ -238,7 +238,15 @@ const isStringArray = (v: unknown): v is string[] =>
 // Decision-continuity validation — hand-written like every validator in this module (types-only
 // import discipline: the value-level vocabulary lives in shared/models/conversation-decisions, and
 // tests/conversation-decisions.test.ts asserts the two stay in lockstep behaviorally).
-const DECISION_KIND_VALUES = ['decision', 'proposal', 'rejection', 'constraint', 'contradiction'];
+const DECISION_KIND_VALUES = [
+  'decision',
+  'proposal',
+  'rejection',
+  'constraint',
+  'contradiction',
+  'asked',
+  'unresolved',
+];
 const MAX_STATE_DECISIONS = 40;
 const MAX_STATE_DECISION_CHARS = 300;
 

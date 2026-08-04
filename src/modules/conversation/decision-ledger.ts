@@ -82,6 +82,72 @@ export function activeContradictions(decisions: readonly DecisionRecord[]): Deci
   return decisions.filter((d) => d.kind === 'contradiction');
 }
 
+/**
+ * The deterministic TOPIC-STATUS rule (operator correction after the adversary turn-cap): the
+ * five states a topic can be in, derived from the ledger — never from a turn counter.
+ *   - 'unasked'                 — no record; free to ask;
+ *   - 'asked-once'              — put to the person, awaiting their answer;
+ *   - 'resolved'                — a decision or a binding constraint settles it;
+ *   - 'unresolved-after-answer' — asked AND answered without resolution ("I don't know", "you
+ *                                 pick"): recorded honestly, NEVER asked again;
+ *   - 'rejected'                — declined / not applicable.
+ * Precedence follows the ledger's own ordering rules: a resolution outranks an unresolved answer,
+ * which outranks the bare ask.
+ */
+export type TopicStatus =
+  | 'unasked'
+  | 'asked-once'
+  | 'resolved'
+  | 'unresolved-after-answer'
+  | 'rejected';
+
+export function topicStatus(decisions: readonly DecisionRecord[], topic: string): TopicStatus {
+  const forTopic = decisions.filter((d) => topicKey(d.topic) === topicKey(topic));
+  if (forTopic.some((d) => d.kind === 'decision' || d.kind === 'constraint')) return 'resolved';
+  if (forTopic.some((d) => d.kind === 'unresolved')) return 'unresolved-after-answer';
+  if (forTopic.some((d) => d.kind === 'rejection')) return 'rejected';
+  if (forTopic.some((d) => d.kind === 'asked')) return 'asked-once';
+  return 'unasked';
+}
+
+/** True when the topic must NOT be put to the person again (settled, or answered-but-unresolved,
+ *  or declined). The interviewer prompt renders this; the efficiency fixtures assert it. */
+export function isTopicExhausted(decisions: readonly DecisionRecord[], topic: string): boolean {
+  return topicStatus(decisions, topic) !== 'unasked' && topicStatus(decisions, topic) !== 'asked-once';
+}
+
+/**
+ * Bare non-answers: the person does not know, has not decided, or delegates the choice. Anchored
+ * like AFFIRMATION_RE — "I don't know if 4 AAs is enough" carries new information and is NOT a
+ * bare non-answer.
+ */
+export const NON_ANSWER_RE =
+  /^\s*(i\s+)?(don'?t|do not)\s+know\s*[.!]?\s*$|^\s*(no|nope|not)\s+(idea|sure|yet|really)\s*[.!]?\s*$|^\s*(i'?m\s+)?not\s+sure\s*[.!]?\s*$|^\s*(you|your)\s+(pick|choose|decide|call)\s*[.!]?\s*$|^\s*(whatever|anything)\s+(you\s+(think|like|suggest|recommend))\s*[.!]?\s*$|^\s*(i\s+)?haven'?t\s+(bought|ordered|got|decided)\s+(one|it|that)?\s*(yet)?\s*[.!]?\s*$/i;
+
+/**
+ * Deterministic ASK-ONCE closure (the deadlock fix): when the person answers an `asked` topic with
+ * a bare non-answer, that topic becomes 'unresolved' — recorded honestly, never asked again. Pure;
+ * no model in the loop, so the protection cannot be lost to prompt drift.
+ */
+export function resolveNonAnswers(
+  decisions: readonly DecisionRecord[],
+  lastUserMessage: string,
+): DecisionRecord[] {
+  if (!NON_ANSWER_RE.test(lastUserMessage)) return [...decisions];
+  const lastAskedIndex = decisions.reduce((found, d, i) => (d.kind === 'asked' ? i : found), -1);
+  if (lastAskedIndex === -1) return [...decisions];
+  const asked = decisions[lastAskedIndex];
+  return decisions.map((d, i) =>
+    i === lastAskedIndex
+      ? {
+          topic: d.topic,
+          kind: 'unresolved',
+          detail: `${asked.detail} — the person does not know; recorded as unresolved, not asked again`,
+        }
+      : d,
+  );
+}
+
 /** Generic words that never identify a choice on their own — excluded from reaffirmation matching. */
 const GENERIC_TOKENS = new Set([
   'the', 'and', 'for', 'with', 'use', 'using', 'instead', 'actually', 'please',
@@ -186,6 +252,8 @@ const LEDGER_LABEL: Record<DecisionRecord['kind'], string> = {
   rejection: 'Rejected by the person',
   constraint: 'Constraint (BINDING)',
   contradiction: 'CONTRADICTION (clarify before finishing)',
+  asked: 'Already asked once (awaiting their answer)',
+  unresolved: 'UNRESOLVED after answering — NEVER ask again',
 };
 
 /**
@@ -197,8 +265,10 @@ export function renderDecisionLedger(decisions: readonly DecisionRecord[]): stri
   const order: DecisionRecord['kind'][] = [
     'constraint',
     'decision',
+    'unresolved',
     'contradiction',
     'proposal',
+    'asked',
     'rejection',
   ];
   const lines = order.flatMap((kind) =>
@@ -208,5 +278,5 @@ export function renderDecisionLedger(decisions: readonly DecisionRecord[]): stri
   );
   return `Conversation ledger (deterministic record of this interview — obey it):
 ${lines.join('\n')}
-Ledger semantics: decided items and BINDING constraints are settled — do not ask about them again unless the person changes them. A bare "yes"/"sounds good"/"use your recommendation" accepts the most recent proposal. Never re-suggest a rejected option.`;
+Ledger semantics: decided items and BINDING constraints are settled — do not ask about them again unless the person changes them. A bare "yes"/"sounds good"/"use your recommendation" accepts the most recent proposal. Never re-suggest a rejected option. An UNRESOLVED item was already asked and answered without resolution — record it, move on, and never ask it again; it does not block finishing, and the requirements review names it for the person.`;
 }

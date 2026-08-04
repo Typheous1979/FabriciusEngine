@@ -1,0 +1,6 @@
+{
+  "description": "Scenario P turn 2: the bare non-answer. The REAL resolver marks the topic unresolved-after-answer; the interviewer records the gap honestly and CONTINUES with a different question — never a link/photo request, never the same question again.",
+  "key": "I don't know",
+  "judge": { "done": false, "sufficient": false },
+  "reply": "I've recorded that the exact board is unknown. I can continue, but Fabricius will not verify the power connection until the manufacturer and model are known. What should the clock show besides the time?"
+}

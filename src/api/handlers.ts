@@ -15,12 +15,17 @@
 import type { Transcript } from '../modules/conversation/conversation-module';
 import { ExtractionValidationError } from '../modules/conversation/conversation-module';
 import { READY_FOR_REVIEW_MESSAGE, resolveCompletionAction } from '../modules/conversation/completion-judgment';
-import { containsPlaceholderLeak, containsPromptScaffolding } from '../modules/conversation/interviewer';
+import {
+  containsInaccessibleEvidenceRequest,
+  containsPlaceholderLeak,
+  containsPromptScaffolding,
+} from '../modules/conversation/interviewer';
 import {
   activeContradictions,
   inferredFamilyDecisions,
   mergeDecisions,
   resolveAffirmations,
+  resolveNonAnswers,
   resolveReaffirmations,
 } from '../modules/conversation/decision-ledger';
 import {
@@ -179,6 +184,10 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
   // Reaffirmation ("X instead of Y" naming the accepted X): drops a falsely-reported
   // contradiction and records the alternative as rejected — no clarification question.
   decisions = resolveReaffirmations(decisions, lastUser);
+  // Ask-once closure: a bare non-answer ("I don't know", "you pick") to an ASKED topic makes it
+  // UNRESOLVED — recorded honestly and never asked again. This is what stops an unobtainable fact
+  // (the adversary's exact-board deadlock) from consuming the interview.
+  decisions = resolveNonAnswers(decisions, lastUser);
 
   let action = resolveCompletionAction(judgment, state.promptedBack);
   // The contradiction gate: an ACTIVE contradiction blocks ready-for-review no matter what the
@@ -227,7 +236,11 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
   // honestly — never sanitized-and-accepted, never committed, never rendered. The browser keeps the
   // pending message as failed/retryable and the committed transcript does not move. A bracketed
   // literal placeholder (<UNKNOWN>, [TBD]) is the same corrupted-output class.
-  if (containsPromptScaffolding(reply) || containsPlaceholderLeak(reply)) {
+  if (
+    containsPromptScaffolding(reply) ||
+    containsPlaceholderLeak(reply) ||
+    containsInaccessibleEvidenceRequest(reply)
+  ) {
     return errorResult('model-output-invalid');
   }
 

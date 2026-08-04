@@ -1,6 +1,58 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-04 — PR #93: adversary rerun caught an unobtainable-evidence DEADLOCK on `aaa6ed5`; corrected
+- **The regression, measured not guessed.** Report `reports/adversary/2026-08-03T21-37-48-679Z/`
+  (clean tree, started 10 min after the head commit; no secrets; $1.8591/$2.00; 11/10
+  conversations; ≈20 m 18 s): conv 1 (gps-tracker, seed 20260705) ended **turn-capped with no
+  artifact** — the first turn-cap across 12 runs and ~130 conversations. From turn 30 the
+  interviewer treated exact hardware identity as a PRECONDITION and re-demanded a product link,
+  photo, or screenshot over eight assistant turns, even promising to "verify the charging circuit"
+  from material it cannot read (it admitted at turn 44 it cannot browse). Attribution was
+  quantified: assistant turns demanding external evidence = **5 on `aaa6ed5` vs 0 on `84cdc14`**,
+  and the wording I had added for live-defect 3 ("I need the exact ESP32 board or module before
+  this can be checked") is the cause. The rest of that run was clean — zero placeholders, zero
+  endorsement phrasing, zero invented rails, zero repeated controller questions, refusals intact,
+  every power violation withheld with its datasheet citation; 2 judge errors (both
+  calibration-only, the judge factually wrong about the artifact); the canary caught the standing
+  power-declaration class.
+- **Root cause, and why prompt wording alone was never enough.** A prompt sentence became a hard
+  gate the model could escalate. The correction is deterministic first, prompts second:
+  a **topic-status rule** (`topicStatus`: unasked | asked-once | resolved | unresolved-after-answer
+  | rejected, plus `isTopicExhausted`) derived from the ledger and never from a turn counter; two
+  new ledger kinds (`asked`, `unresolved`); `resolveNonAnswers`, which closes an ASKED topic as
+  UNRESOLVED when the person answers with a bare non-answer ("I don't know", "you pick", "haven't
+  bought one yet") — recorded honestly, never asked again, while a substantive "I don't know if
+  four AAs is enough" is deliberately untouched; and
+  `containsInaccessibleEvidenceRequest`, a fail-closed reply guard joining the scaffolding and
+  placeholder guards — a reply asking the person to send a link, URL, product page, photo,
+  screenshot, or packaging is corrupted output (502), so the deadlock cannot reach them even if a
+  future prompt drifts. Interviewer rules now say: ask exact identity AT MOST ONCE, then record
+  and move on with the operator's allowed wording; never request or promise to inspect unusable
+  evidence; a missing exact part NEVER blocks finishing. The judge prompt reports asked/unresolved
+  and must never withhold sufficiency waiting for evidence the person cannot supply.
+- **Conversation completeness vs catalog verification, in code.** An unresolvable board on a
+  board-intrinsic claim was `board-power-path-unmodeled` / catalog-resolvable — remediation aimed
+  at the wrong party. It now splits: no board resolves → **`board-identity-unknown`,
+  conversation-resolvable**, "give the board's manufacturer and model/part number"; a RESOLVED
+  board with no modeled path stays catalog-resolvable. Both remain blocking with Confirm disabled
+  — only the ownership and the remediation the person reads changed, so no gate was weakened.
+- **Red-first:** tests/conversation-deadlock.test.ts (32) covers the five verbatim live deadlock
+  replies, the allowed wording, topic-state precedence, ask-once closure, the fail-closed handler
+  path, a later volunteered part resolving the gap, the ownership split both ways, and that
+  acceptance/reaffirmation/contradiction/placeholder protections are unchanged. Efficiency fixture
+  `unknown-board-clock` adds the ceilings the operator specified (exact-identity questions ≤ 1,
+  inaccessible-evidence requests 0, repeats 0, reaches ready-for-review, gap stays visible).
+  Acceptance scenario P replays it in the browser — **16/16 PASS (10.1 s)**; the prior 15
+  scenarios are unaltered.
+- **Gate:** keyless ci:canonical PASS 14.2 s — 1081 passed | 28 skipped (99 files) · eval 9/9
+  1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+- **Honest limitation:** scenario P proves the deterministic plumbing only — replayed replies are
+  scripted, so a live interviewer deadlock stays invisible to it. **The attended paid adversary
+  rerun on this head is the gate**, and must confirm the gps-tracker scenario does not turn-cap,
+  requests no inaccessible evidence, asks identity at most once, reaches an artifact or review,
+  and preserves deterministic safety blocking. No clean receipt appended. NOT merged.
+
 ## 2026-08-03 — PR #93: four live-conversation defects corrected (operator targeted review)
 - **Defect 1 — false contradiction on reaffirmation.** Live: LCD was the accepted decision;
   "Actually use an LCD instead of the OLED" produced a clarification question. Fix, deterministic

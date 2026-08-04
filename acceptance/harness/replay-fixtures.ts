@@ -68,7 +68,17 @@ export const REPLAY_SCENARIO_SCHEMA = {
             required: ['topic', 'kind', 'detail'],
             properties: {
               topic: { type: 'string', minLength: 1 },
-              kind: { enum: ['decision', 'proposal', 'rejection', 'constraint', 'contradiction'] },
+              kind: {
+                enum: [
+                  'decision',
+                  'proposal',
+                  'rejection',
+                  'constraint',
+                  'contradiction',
+                  'asked',
+                  'unresolved',
+                ],
+              },
               detail: { type: 'string', minLength: 1 },
             },
           },

@@ -20,6 +20,13 @@ export const DECISION_KINDS = [
   'constraint',
   /** The person's statements conflict; ONE targeted clarification is required before finishing. */
   'contradiction',
+  /** The topic HAS been put to the person this interview and awaits their answer (asked-once). */
+  'asked',
+  /** Asked AND answered without resolution — "I don't know", "you pick", an incomplete answer.
+   *  The gap is recorded honestly and the question is NEVER repeated; only new information the
+   *  person volunteers later can change it. This is what keeps an unobtainable fact from
+   *  deadlocking an interview (the adversary turn-cap class). */
+  'unresolved',
 ] as const;
 
 export type DecisionKind = (typeof DECISION_KINDS)[number];

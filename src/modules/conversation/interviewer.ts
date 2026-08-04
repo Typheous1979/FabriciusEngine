@@ -47,6 +47,25 @@ export function containsPlaceholderLeak(text: string): boolean {
 }
 
 /**
+ * INACCESSIBLE-EVIDENCE requests — the adversary turn-cap class made deterministic. Fabricius
+ * cannot browse a URL or inspect an image, so asking the person to send a product link, store
+ * page, datasheet URL, photo, screenshot, or packaging label is a request it can never consume:
+ * live, it produced an eight-turn deadlock that never reached Requirements Review. Such a reply is
+ * corrupted output in exactly the sense the scaffolding and placeholder guards already mean —
+ * rejected fail-closed, never committed, never rendered.
+ *
+ * Narrow by construction: a REQUEST/PROMISE verb aimed at the person must meet an inaccessible
+ * OBJECT. Ordinary usage stays clear ("the datasheet says 3.6 V", "check the label when it
+ * arrives" — no request to send anything to Fabricius).
+ */
+const EVIDENCE_REQUEST_RE =
+  /\b(send|share|paste|upload|post|give|show|provide|attach|snap|take|grab|come back|get me|tell me)\b[^.?!]{0,70}\b(link|url|product page|store page|listing|photo|picture|screenshot|image|packaging|the box)\b|\b(link|url|product page|store page|photo|picture|screenshot|image)\b[^.?!]{0,40}\b(so (i|we) can (verify|check|look|confirm)|and i'?(ll| will) (verify|check|confirm|look))\b/i;
+
+export function containsInaccessibleEvidenceRequest(text: string): boolean {
+  return EVIDENCE_REQUEST_RE.test(text);
+}
+
+/**
  * Fold the interviewer system prompt + the transcript into the single string complete() accepts.
  * `missing` (#39 sufficiency prompt-back): when the completion judgment says the user wants to finish but the
  * interview isn't sufficient to design from, the missing summary is threaded in as a one-turn instruction —

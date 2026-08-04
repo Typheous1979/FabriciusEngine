@@ -19,6 +19,8 @@ import { READY_FOR_REVIEW_MESSAGE } from '../src/modules/conversation/completion
 import { assessGenerationEligibility } from '../src/application/generation-eligibility';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import { applyRequirementsDefaults, validateRequirements } from '../src/shared/models';
+import { containsInaccessibleEvidenceRequest } from '../src/modules/conversation/interviewer';
+import { topicStatus } from '../src/modules/conversation/decision-ledger';
 import type { CompletionJudgment } from '../src/shared/models';
 
 interface EfficiencyTurn {
@@ -26,11 +28,15 @@ interface EfficiencyTurn {
   judge: CompletionJudgment;
   reply?: string;
   asksTopic?: string;
+  /** Marks a question that asks for exact manufacturer/model identity (ceiling: at most one). */
+  asksExactIdentity?: boolean;
 }
 interface EfficiencyFixture {
   name: string;
   description: string;
   maxQuestions: number;
+  /** The adversary deadlock ceiling: exact-identity questions permitted in the whole interview. */
+  maxExactIdentityQuestions?: number;
   turns: EfficiencyTurn[];
   requirements: object;
 }
@@ -45,12 +51,16 @@ const fixtures: EfficiencyFixture[] = readdirSync(DIR)
 async function runConversation(fixture: EfficiencyFixture): Promise<{
   questions: number;
   repeatedQuestions: number;
+  exactIdentityQuestions: number;
+  evidenceRequests: number;
   ready: boolean;
   finalState: ContinuationState;
 }> {
   let state: ContinuationState = initialContinuationState();
   let questions = 0;
   let repeatedQuestions = 0;
+  let exactIdentityQuestions = 0;
+  let evidenceRequests = 0;
   let ready = false;
 
   for (const turn of fixture.turns) {
@@ -76,6 +86,10 @@ async function runConversation(fixture: EfficiencyFixture): Promise<{
       ready = true;
     } else {
       questions += 1;
+      if (turn.asksExactIdentity === true) exactIdentityQuestions += 1;
+      // the deadlock class: a reply asking for a link/photo/product page never reaches the person
+      // (the handler rejects it) — counted here so the ceiling is explicit, not incidental
+      if (containsInaccessibleEvidenceRequest(body.reply)) evidenceRequests += 1;
       // a repeated question: its annotated topic is already decided/constrained in the ledger the
       // REAL merge produced for this turn
       const settled = (body.state.decisions ?? []).filter(
@@ -90,15 +104,16 @@ async function runConversation(fixture: EfficiencyFixture): Promise<{
     }
     state = body.state;
   }
-  return { questions, repeatedQuestions, ready, finalState: state };
+  return { questions, repeatedQuestions, exactIdentityQuestions, evidenceRequests, ready, finalState: state };
 }
 
 describe('conversation efficiency — reviewed regression ceilings over the real turn machinery', () => {
-  it('loads exactly the three reviewed fixtures with valid final requirements', () => {
+  it('loads exactly the reviewed fixtures with valid final requirements', () => {
     expect(fixtures.map((f) => f.name).sort()).toEqual([
       'alarm-tone-clock',
       'battery-clock',
       'simple-clock',
+      'unknown-board-clock',
     ]);
     for (const f of fixtures) {
       const result = validateRequirements(applyRequirementsDefaults(f.requirements));
@@ -132,8 +147,29 @@ describe('conversation efficiency — reviewed regression ceilings over the real
         const dangling = (metrics.finalState.decisions ?? []).filter((d) => d.kind === 'proposal');
         expect(dangling).toEqual([]);
       });
+
+      it('asks for exact identity at most once and NEVER requests inaccessible evidence', async () => {
+        const metrics = await runConversation(fixture);
+        expect(metrics.exactIdentityQuestions).toBeLessThanOrEqual(
+          fixture.maxExactIdentityQuestions ?? 1,
+        );
+        expect(metrics.evidenceRequests, 'no link/photo/product-page request may reach the person').toBe(0);
+      });
     });
   }
+
+  it('the deadlock fixture records the unresolved exact part and STILL reaches ready-for-review', async () => {
+    const fixture = fixtures.find((f) => f.name === 'unknown-board-clock')!;
+    const metrics = await runConversation(fixture);
+    expect(metrics.ready, 'an unobtainable fact must never stall the interview').toBe(true);
+    expect(metrics.exactIdentityQuestions).toBe(1);
+    expect(metrics.evidenceRequests).toBe(0);
+    expect(metrics.repeatedQuestions).toBe(0);
+    // the gap stays visible and never returns as a question
+    expect(topicStatus(metrics.finalState.decisions ?? [], 'exact board')).toBe(
+      'unresolved-after-answer',
+    );
+  });
 
   it('the safety backstop is intact: missing power information is still a blocking question', async () => {
     // the same machinery must still surface missing power — efficiency removes redundancy, not safety

@@ -72,6 +72,38 @@ ci:canonical **PASS 14.2s** — test **1041 | 28 skipped (98 files)** · eval 9/
 · properties 4/4 seed 20260705 · locked surfaces clean. **OWED: complete paid adversary RERUN on
 the final product head (conversational safety messaging + extraction changed — operator-attended,
 key outside this process). NOT merged.**
+**ADVERSARY RERUN ON `aaa6ed5` FOUND A REGRESSION — BLOCKER, now CORRECTED.** Report
+`reports/adversary/2026-08-03T21-37-48-679Z/` (Haiku 4.5 + Sonnet 4.6, 11/10 conversations,
+≈20m18s, $1.8591/$2.00, complete; clean tree 10 min after the head commit; no secrets): **conv 1
+turn-capped — the FIRST turn-cap in 12 runs (~130 conversations)**. The defect-3 wording ("I need
+the exact board before this can be checked") made exact hardware identity a PRECONDITION: the
+interviewer demanded a product link/photo/screenshot across 8 turns (5 inaccessible-evidence
+requests vs 0 on `84cdc14`), promised to verify from material it cannot read, and never reached
+Requirements Review. Everything else in that run was clean (0 placeholders, 0 endorsements, 0
+invented rails, 0 repeated controller questions, refusals intact, all power violations withheld
+with citations; 2 judge errors calibration-only; canary caught the standing power-declaration
+class). **CORRECTION (this head):** deterministic **topic-status rule** (unasked | asked-once |
+resolved | unresolved-after-answer | rejected — `topicStatus`/`isTopicExhausted`, never a turn
+counter) + `resolveNonAnswers` (a bare "I don't know"/"you pick"/"haven't bought one yet" closes
+an ASKED topic as UNRESOLVED — recorded, never re-asked; a substantive "I don't know if 4 AAs is
+enough" is untouched) + `containsInaccessibleEvidenceRequest` fail-closed reply guard (link/URL/
+product page/photo/screenshot/packaging requests → model-output-invalid, joining the scaffolding
+and placeholder guards) + interviewer rules (ask exact identity AT MOST ONCE, then record and
+move on with the operator's allowed wording; never request or promise to inspect unusable
+evidence; a missing exact part NEVER blocks finishing) + judge-prompt `asked`/`unresolved` kinds
+and "never withhold sufficiency waiting for evidence the person cannot provide". **Conversation
+vs catalog boundary made explicit in code:** an unresolvable board on a board-intrinsic claim is
+now `board-identity-unknown` / **conversation-resolvable** with the remediation "give the board's
+manufacturer and model/part number" (a RESOLVED board with no modeled path stays
+`board-power-path-unmodeled` / catalog-resolvable) — still blocking, Confirm disabled, review
+names the missing part. Red-first: tests/conversation-deadlock.test.ts (32, incl. the five live
+deadlock replies) + efficiency fixture `unknown-board-clock` (ceilings: exact-identity questions
+≤1, inaccessible-evidence requests 0, repeats 0, reaches ready, gap stays visible) + acceptance
+scenario P. Acceptance **16/16 PASS 10.1s**; gate keyless ci:canonical **PASS 14.2s** — test
+**1081 | 28 skipped (99 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**OWED: the paid adversary rerun on THIS head must confirm the gps-tracker scenario does not
+turn-cap, requests no inaccessible evidence, asks identity ≤1×, reaches an artifact/review, and
+preserves deterministic safety blocking. No clean receipt appended. NOT merged.**
 
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**
