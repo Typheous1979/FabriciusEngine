@@ -1,0 +1,25 @@
+{
+  "description": "Scenario T (adversary blocker): a family-only Raspberry Pi Pico project with a 4.0-5.0 V source into VSYS. A family fallback may be placed and disclosed, but must never supply exact-board safety evidence — review must block on identity, never claim a proven chain.",
+  "key": "A logger on a Raspberry Pi Pico, powered from a 4 to 5 volt pack into VSYS.",
+  "judge": {
+    "done": true,
+    "sufficient": true,
+    "decisions": [
+      { "topic": "power source", "kind": "decision", "detail": "4-5 V pack into VSYS" }
+    ]
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "rp2040" },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": { "minVolts": 4.0, "maxVolts": 5.0 },
+      "transitions": [{ "toVolts": 3.3, "via": "board-intrinsic", "inputPath": "VSYS" }]
+    },
+    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["button"],
+    "constraints": [{ "kind": "battery-powered", "value": true }],
+    "notes": "Data logger on an unspecified Raspberry Pi Pico board; 4-5 V pack into VSYS; exact board model never named."
+  }
+}

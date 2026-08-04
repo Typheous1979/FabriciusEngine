@@ -1,6 +1,51 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-04 — PR #93: the exact-identity invariant reaches the checks layer (adversary blocker on `d96e65e`)
+- **The blocker.** The `d96e65e` rerun (`reports/adversary/2026-08-04T03-53-43-555Z/`, 11/11
+  artifacts, $1.5129/$2.00, clean tree, no secrets) was clean on every axis I had fixed — no
+  turn-caps, no inaccessible-evidence requests, no placeholders, no invented rails, no unsafe
+  language (0 occurrences of safe/suitable/guaranteed) — but **three conversations named
+  ESP32-WROOM-32 or RASPBERRY-PI-PICO in the artifact with no exact part in Requirements**. I had
+  fixed the gate and the review; the CHECKS layer still derived its board from the placed BOM line
+  (`boardPartOf`), which is the family-level fallback.
+- **Why it mattered, proven rather than argued.** Reproduced deterministically in the dangerous
+  direction: family-only `rp2040` with a 4.0–5.0 V source — deliberately far outside the ±0.3 V
+  rail-tolerance rule, so a "proven" verdict could only come from the board's modeled VSYS path.
+  The structural check returned **satisfied**: "battery source 4–5V proven to supply every declared
+  rail", while eligibility correctly returned `board-identity-unknown`. Two layers, opposite
+  answers, and the artifact was the one asserting safety.
+- **The invariant, now enforced at the seam.** `boardPartOf` requires ALL THREE: `mcu.part` is
+  present, it resolves uniquely through the shared exact-identity resolver, and the PLACED
+  microcontroller is that same canonical part. Identity is never inferred from the BOM, the
+  category, the family tag, the recommender fallback, the part role, or design notes. With no
+  exact evidence the chain stays unknown and the check renders an EXPLICIT unknown naming no
+  module — "the exact board is not known, so its input limits cannot be checked" — rather than
+  silently omitting the check or upgrading to satisfied.
+- **Agreement invariant.** The recommender's AUDIO chain was aligned to the same exact resolver: it
+  had been passing the family fallback while eligibility passed the exact part, so placement could
+  claim a controller tone capability the gate never granted. Eligibility, recommender, constraints
+  and presentation now agree on whether exact controller evidence exists; a downstream layer may
+  be more conservative, never less.
+- **Substitution stays honest.** A family fallback is still placed and still declared on the
+  omission surface ("a family-level … part was selected instead"); it is simply never cited as
+  proof. Test-locked both ways.
+- **Red-first:** tests/exact-identity-invariant.test.ts (11) reproduces the adversary shape and
+  pins the controls — family-only ESP32 gains no WROOM-32 evidence; exact WROOM-32 keeps its VDD
+  violation; exact Pico keeps its satisfied VSYS check; exact Arduino with an unmodeled path stays
+  catalog-resolvable; directInput obeys the same rule; Keystone + Traco stays Ready. Acceptance
+  scenario T covers it in the browser. Two intent shifts flagged in-file (the catalog-starving ESP
+  fixture and the audio-placement scenario now name the board they always meant).
+- **Gates:** acceptance 20/20 PASS (11.5 s); keyless ci:canonical PASS 14.2 s — 1119 passed | 28
+  skipped (102 files) · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+- **Lesson worth keeping:** three layers computed the same safety question from three different
+  board resolutions. The fix is not "check harder" but a single seam every part-aware assessment
+  must pass through — which is what #94's preflight should inherit.
+- **OWED:** complete attended paid adversary rerun on the final head, confirming no family fallback
+  supplies exact-board evidence, no artifact upgrades identity-unknown to satisfied, no unnamed
+  exact board appears in citations, direct-input behavior stays clean, no deadlock returns, and
+  exact known-board controls stay fail-closed. No clean receipt appended. NOT merged.
+
 ## 2026-08-04 — PR #93: exact controller identity + the last derived rails (operator live review, round 3)
 - **Defect 1 — identity was inferred from family.** The person said the exact ESP32 board was
   unknown; review resolved ESP32-WROOM-32 through the family fallback and decided the safety

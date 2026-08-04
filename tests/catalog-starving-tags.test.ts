@@ -25,7 +25,14 @@ import { CHECK_JOB_FITNESS } from '../src/checks/job-fitness';
 const recommender = new TrivialRecommender();
 const provider = new FixtureComponentSearchProvider();
 
-const ESP = { mcu: { family: 'esp32' as const }, supply: { railVolts: 3.3, source: 'usb' as const } };
+// INTENT SHIFT (operator live review of PR #93): part-specific evidence — including the
+// controller's modeled tone output — now requires EXACT identity, so a scenario that expects the
+// audio pair to PLACE must name the board it was always about. Family-only behavior (no exact
+// evidence, nothing placed) is covered by tests/power-exact-identity.test.ts.
+const ESP = {
+  mcu: { family: 'esp32' as const, part: 'ESP32-WROOM-32' },
+  supply: { railVolts: 3.3, source: 'usb' as const },
+};
 const UNO = { mcu: { family: 'atmega328-arduino' as const }, supply: { railVolts: 5, source: 'usb' as const } };
 
 const netByName = (netlist: Netlist, name: string): Net | undefined =>

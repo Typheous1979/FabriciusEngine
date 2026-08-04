@@ -18,7 +18,7 @@ describe('acceptance replay fixtures — schema-valid, reviewed test evidence', 
   const scenarios = loadReplayScenarios();
 
   it('loads every fixture with unique keys and validated envelopes', () => {
-    expect(scenarios.size).toBe(28);
+    expect(scenarios.size).toBe(29);
   });
 
   it('every requirements payload passes the REAL shared Requirements validator', () => {

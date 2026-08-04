@@ -172,11 +172,34 @@ export const constraintBattery: Check = (ctx): CheckResult => {
     : mk(CHECK_CONSTRAINT_BATTERY, 'unknown', 'rail unspecified — battery feasibility undecidable');
 };
 
-/** The design's board (the selected microcontroller part) — the only board an intrinsic claim can be
- *  about. Resolved from the BOM's microcontroller line via the context's part map. */
+/**
+ * The design's board AS SAFETY EVIDENCE — deliberately narrow (operator live review of PR #93):
+ * part-specific electrical evidence may be used only when the EXACT catalog part was established
+ * in Requirements. The adversary caught the alternative: this function used to read whatever the
+ * BOM had placed, so a family-level FALLBACK (an unnamed "rp2040" project placing
+ * RASPBERRY-PI-PICO) supplied VSYS limits and let the artifact assert a proven power chain while
+ * the eligibility gate correctly reported the board identity as unknown.
+ *
+ * Three conditions, all required, and identity is NEVER inferred from the BOM, the category, the
+ * family tag, the part role, or design notes:
+ *   1. requirements.mcu.part is present — the person named a board;
+ *   2. that name resolves uniquely through the shared exact-identity resolver;
+ *   3. the PLACED microcontroller is that same canonical part (placement and evidence agree).
+ * Otherwise no board evidence is passed, the chain stays unknown, and the check renders an
+ * explicit unknown — never a silent omission and never an upgrade to satisfied.
+ */
 function boardPartOf(ctx: CheckContext): Part | undefined {
+  const named = ctx.requirements.mcu.part;
+  if (named === undefined || named === '') {
+    return undefined;
+  }
+  const exact = ctx.resolveExactName?.(named);
+  if (exact === undefined) {
+    return undefined;
+  }
   const line = ctx.bom.lines.find((l) => l.role === 'microcontroller');
-  return line === undefined ? undefined : ctx.resolve(line.mpn);
+  const placed = line === undefined ? undefined : ctx.resolve(line.mpn);
+  return placed !== undefined && placed.mpn === exact.mpn ? exact : undefined;
 }
 
 /** Form-factor is a free-form string: not mechanically decidable in v1. Honest `unknown`. */

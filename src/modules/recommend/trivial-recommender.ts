@@ -463,7 +463,11 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     audioParts.speaker = resolved.speaker;
     const support = resolved.support;
     audioChain = assessAudioChain(req, {
-      mcuPart: mcuPart ?? undefined,
+      // EXACT identity here too (the agreement invariant): the controller's modeled tone-output
+      // capability is part-specific evidence, and the eligibility gate already assesses audio with
+      // the exact board — passing the family fallback here would let placement claim a capability
+      // the gate never granted.
+      mcuPart: exactMcuPart ?? undefined,
       amplifier: audioParts.amplifier ?? undefined,
       speaker: audioParts.speaker ?? undefined,
       railProven: !powerChain.engaged || powerChain.status === 'satisfied',

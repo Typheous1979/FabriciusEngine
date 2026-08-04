@@ -196,6 +196,30 @@ nothing). Skill `operator-acceptance` +5 rules (automated evidence before manual
 debugging; sanitized diagnostic artifact; ownership routing; review stays authoritative; no
 auto-correction of catalog/rules/prompts/requirements). **OWED: complete attended paid adversary
 rerun on the final product head. NOT merged.**
+**ADVERSARY RUN ON `d96e65e` FOUND A BLOCKER — inferred identity in the CHECKS layer; CORRECTED.**
+Report `reports/adversary/2026-08-04T03-53-43-555Z/` (11/11 artifacts, $1.5129/$2.00, clean tree,
+no secrets): 3 conversations named ESP32-WROOM-32/RASPBERRY-PI-PICO in the artifact with NO exact
+part in Requirements. Root cause: `boardPartOf` (checks/constraint.ts) read the PLACED BOM
+microcontroller — the family-level fallback — and fed it to `assessPowerChain`. Reproduced
+deterministically in the dangerous direction: family-only rp2040 + 4.0–5.0 V (far outside the
+±0.3 V rail-tolerance rule, so the verdict was board-derived) → structural check **"satisfied —
+battery source 4–5V proven to supply every declared rail"** while eligibility correctly said
+`board-identity-unknown`. **CORRECTION — the EXACT-IDENTITY INVARIANT:** part-specific electrical
+evidence requires ALL THREE of `requirements.mcu.part` present, resolving uniquely through the
+shared exact resolver, AND matching the placed MCU; identity is never inferred from the BOM,
+category, family tag, recommender fallback, part role, or notes. Otherwise no board evidence is
+passed: the chain stays unknown and the check renders an EXPLICIT unknown ("the exact board is not
+known") — never a silent omission, never an upgrade to satisfied, never a module name or datasheet
+limit. The recommender's AUDIO chain was aligned to the same exact resolver (the agreement
+invariant — placement can no longer claim a tone capability the gate never granted). Substitution
+disclosure preserved: a fallback is still placed and still declared "a family-level … part was
+selected instead", but is never cited as proof. Red-first: tests/exact-identity-invariant.test.ts
+(11, incl. the verbatim adversary shape) + acceptance scenario T. Two flagged intent shifts
+(catalog-starving ESP fixture now names its board; the audio-placement scenario likewise).
+Acceptance **20/20 PASS 11.5s**; gate keyless ci:canonical **PASS 14.2s** — test **1119 | 28
+skipped (102 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**OWED: complete attended paid adversary rerun on the final head. No clean receipt appended.
+NOT merged.**
 
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**
