@@ -46,7 +46,32 @@ A/B/C/D are covered by acceptance U/V/W/X + routing tests, and **E (material cha
 preflight) has unit coverage only** — no live or browser evidence yet. Gates re-run on this head:
 acceptance **24/24 PASS 13.6s**, keyless ci:canonical **PASS 14.8s** (1166 | 28 skipped, eval 9/9
 1.000, smoke 7/7, properties 4/4), focused preflight suites 40/40.
-**NOT merged — final operator review is the remaining step.**
+**SAFETY BLOCKER FROM THE ADVERSARY — CORRECTED.** The run produced *"An Arduino Uno's regulator
+accepts up to 12V input, so that range is safe for the board itself."* The artifact failed closed,
+but the SENTENCE is unsupported electrical assurance, and prompt wording alone did not stop it.
+New shared seam `src/application/electrical-assurance.ts` enforces the policy IN CODE on returned
+text at BOTH interviewer entry points (API `handleTurn` and `application/interview-session`, the
+CLI + adversary path). A compatibility claim survives only with a deterministic
+`ElectricalAuthorization` — exact canonical MPN, exact requested input path, bounded source range,
+modeled evidence, satisfied verdict; an unmodeled path, a different path, a family-only controller
+and a tentative BOM fallback are all NON-authorization. Unauthorized sentences are replaced with
+"I've recorded that arrangement. Its compatibility still needs to be checked against the exact
+board and input path.", the rest of the reply is preserved, and a structured prose-free diagnostic
+event (`electrical-assurance-unauthorized`) is emitted. Proven paths get the narrow
+application-authored line ("The modeled source range … is compatible with … cataloged … input
+range"), never a broader guarantee; deterministic conflicts pass through unsoftened. The guard is
+semantic (claim + electrical subject), so "safe to continue the conversation" is untouched — and
+fixing it exposed a real classifier bug where a decimal voltage ("3.3V") split a sentence and hid
+its claim. Red-first: tests/electrical-assurance.test.ts (16) built on the exact adversary quote.
+Gate: acceptance **24/24 PASS 13.5s**, keyless ci:canonical **PASS 14.8s** — test **1182 | 28
+skipped (106 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**#86 updated with the API-preflight adversary coverage gap** (the paid harness drives
+`interview-session`, not `handleTurn`, so PR #95's preflight lifecycle has keyless/browser but no
+paid live coverage; a future API-targeted tier must cover first question, carried blocker, material
+correction, catalog blocker and ready handoff using browser-carried continuation).
+**OWED: complete attended paid adversary RERUN on the final product head (interviewer output
+enforcement changed), then one final manual browser walkthrough of the four lifecycles. NOT
+merged.**
 
 **CONVERSATION EFFICIENCY (branch `feat/conversation-efficiency`, off main `9034c20`; related
 #71/#72). PR OPEN, closes nothing. NOT merged — paid adversary run OWED (prompts/extraction

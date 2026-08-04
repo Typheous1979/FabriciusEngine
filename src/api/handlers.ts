@@ -33,6 +33,7 @@ import {
   type DecisionRecord,
 } from '../shared/models/conversation-decisions';
 import { leadBlocker, type PreflightBlocker, type PreflightResult } from '../application/preflight';
+import { enforceAssurancePolicy } from '../application/electrical-assurance';
 import type { GenerationEligibility } from '../application/generation-eligibility';
 import type { CompletionJudgment, Requirements } from '../shared/models';
 import { validateRequirements } from '../shared/models';
@@ -165,6 +166,8 @@ export interface ApiDeps {
   /** Local diagnostic capture (#94) — OPTIONAL and observational. Its failures are swallowed by
    *  the recorder; no safety verdict ever depends on it. */
   diagnostics?: {
+    /** An unsupported electrical-assurance sentence was replaced (structured, prose-free). */
+    onAssuranceViolation?(violation: { code: string; matchedPatterns: number; hadAuthorization: boolean }): void;
     onReviewBlocked?(
       requirements: Requirements,
       decisions: readonly DecisionRecord[],
@@ -345,6 +348,16 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
     containsInaccessibleEvidenceRequest(reply)
   ) {
     return errorResult('model-output-invalid');
+  }
+
+  // ELECTRICAL-ASSURANCE POLICY: unsupported compatibility language is replaced with the neutral
+  // unverified sentence before the text is returned. Nothing here authorizes a claim — only a
+  // deterministic assessment can, and none is in hand on this path — so every such sentence is
+  // unauthorized by construction. Enforced in code because prompt wording did not hold live.
+  const enforced = enforceAssurancePolicy(reply);
+  if (enforced.violation !== undefined) {
+    deps.diagnostics?.onAssuranceViolation?.(enforced.violation);
+    reply = enforced.text;
   }
 
   const next: ContinuationState = {

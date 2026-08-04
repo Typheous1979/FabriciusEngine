@@ -1,6 +1,38 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-04 — PR #95: unsupported electrical assurance enforced in code (adversary safety blocker)
+- **The blocker.** The paid run produced "An Arduino Uno's regulator accepts up to 12V input, so
+  that range is safe for the board itself." The artifact failed closed, but artifact blocking does
+  not excuse the sentence: a novice reads it as a completed check. This is the third time a
+  prompt-only rule has failed to hold live, so the policy is now enforced on the returned text.
+- **The seam.** `src/application/electrical-assurance.ts` is the single enforcement point, called
+  from BOTH interviewer paths — the API `handleTurn` and `application/interview-session` (the CLI
+  and adversary path). A compatibility claim survives only when a deterministic
+  `ElectricalAuthorization` licenses that exact sentence: exact canonical MPN, exact requested
+  input path, bounded source range, modeled evidence, satisfied verdict. An unmodeled path is not
+  authorization; an authorization for VIN never licenses a VDD sentence; a family-only controller
+  and a tentative BOM fallback are never authorization. Unauthorized sentences are replaced with a
+  neutral unverified line, the rest of the reply is preserved, and a structured, prose-free
+  diagnostic event is emitted rather than the text being silently allowed.
+- **Kept narrow deliberately.** The classifier requires a claim verb AND an electrical subject, so
+  "safe to continue the conversation" and "a servo will work well mechanically" are untouched.
+  Writing the tests surfaced a real bug in my own guard: a decimal voltage ("3.3V") split the
+  sentence and stranded the electrical subject, hiding "… is compatible with your 3.3V rail" from
+  the classifier. Sentence splitting now only breaks on a terminator followed by whitespace.
+- **Coverage gap recorded on #86.** The paid adversary harness drives `application/interview-session`
+  and never passes through the API `handleTurn`, so PR #95's preflight lifecycle has keyless and
+  browser coverage but **no paid live coverage**. A future API-targeted adversary tier must cover
+  the first question, the carried blocker, a material correction, a catalog blocker and the ready
+  handoff, using browser-carried continuation without reconstructing decisions.
+- **Gates:** acceptance 24/24 PASS (13.5 s); keyless ci:canonical PASS 14.8 s — 1182 passed | 28
+  skipped (106 files) · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+- **OWED:** a complete attended paid adversary rerun on the final head (interviewer output
+  enforcement changed), confirming zero unsupported safe/suitable/compatible claims, conflicts
+  still clearly stated, no inferred identity, no regulator/path substitution, no deadlock, and all
+  prior withholding intact — then one final manual browser walkthrough of the four lifecycles.
+  No clean final receipt appended. NOT merged.
+
 ## 2026-08-04 — PR #95: adversary run on `2f6f9e9` — clean regression audit, preflight NOT live-exercised
 - **Provenance:** report `reports/adversary/2026-08-04T13-43-53-976Z/` started 4 minutes after the
   `2f6f9e9` commit on a clean tree with no later commits; stopReason complete; evidence complete;
