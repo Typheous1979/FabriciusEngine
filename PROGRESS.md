@@ -1,6 +1,39 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**CONVERSATIONAL PREFLIGHT + DIAGNOSTIC CAPTURE (branch `feat/conversational-preflight`, off main
+`d7f8a5f`; #94 slice 1). PR OPEN, closes nothing. NOT merged — paid adversary OWED.** The
+interviewer now consults the SAME deterministic gate before offering the handoff.
+`src/application/preflight.ts` is a thin projection of `assessGenerationEligibility` — statuses
+ready / conversation-action-required / design-incompatible / review-with-catalog-blockers, blockers
+carrying code, ownership, subject, explanation, deterministic remediation category, stable FNV-1a
+fingerprint and evidence, plus `mayOfferReview` and `generationEligible`. No rule is duplicated and
+no layer may upgrade blocked→ready (test-locked against the gate blocker-for-blocker).
+**Operator handoff matrix implemented server-side:** ready and catalog-only offer review
+immediately; conversation-resolvable and design-incompatible withhold review on FIRST presentation
+of a fingerprint and permit it on a later user turn when the same blocker remains — carried
+unresolved, status unchanged, generation still disabled, never reported as ready/passed/resolved.
+**STATE-BOUNDARY DEFECT FOUND AND FIXED:** `continuationOf` used an explicit field list and
+silently dropped `decisions` and `preflight`, so every browser turn discarded the PR #93 ledger and
+the #94 fingerprints (prior acceptance passed only because scripted judges re-supplied them). Both
+now round-trip through one exported `CARRIED_CONTINUATION_FIELDS` list with a drift lock.
+**Server authority:** the run counter is normalized (negative/NaN/Infinity buy nothing) and a new
+`PREFLIGHT_TRANSCRIPT_CEILING` bounds preflight from the validated transcript, which no client
+field can shrink; a continuation claiming ready/eligible/resolved is ignored and recomputed.
+**Diagnostics:** `FABRICIUS_DIAGNOSTICS=1` only, schema-versioned manifest/events/replay under the
+gitignored `reports/diagnostics/`, structural sanitizer (transcripts, keys, headers, env, storage,
+prose) plus a secret guard that FAILS THE WRITE CLOSED; write failures only warn and never touch a
+verdict. `npm run preflight:replay` reproduces status, blocker codes, ownerships, fingerprints and
+the handoff with no LLM. Red-first: 40 new tests (19 routing, 11 diagnostics/replay, 10
+continuation round-trip/tamper/bounds). Acceptance **24/24 PASS 13.5s** (+U/V/W/X and nine
+follow-up turns that model the real two-turn flow — no scenario weakened, no duplicate original
+message, no scripted judge reconstructing state). Gate: keyless ci:canonical **PASS 14.7s** — test
+**1166 | 28 skipped (105 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+Locked surfaces untouched. **DEFERRED (explicitly out of this slice): hosted ingestion, retention
+jobs, dashboards, nightly/weekly aggregation, LLM judges, automatic catalog candidates, and every
+form of automatic catalog/rule/prompt mutation.** **OWED: complete attended paid adversary run on
+the final product head (interviewer handoff + multi-turn behavior changed). NOT merged.**
+
 **CONVERSATION EFFICIENCY (branch `feat/conversation-efficiency`, off main `9034c20`; related
 #71/#72). PR OPEN, closes nothing. NOT merged — paid adversary run OWED (prompts/extraction
 changed).** Structured decision continuity: new `DecisionRecord` {topic, kind: decision|proposal|

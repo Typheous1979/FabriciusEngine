@@ -50,6 +50,9 @@ test('the exact live transcript: reaffirmation, family inference, honest acknowl
   await expect(committedTurns(page).filter({ hasText: 'Which microcontroller do you have in mind' })).toHaveCount(1);
 
   await send(page, T5);
+  // #94: preflight raises the blocker ONCE. The person answers the targeted question without
+  // restating the project; the unchanged blocker is then carried into review (still blocked).
+  await send(page, 'Leave it as I described and show me the review.');
   // the false contradiction did not survive: the interview finishes with the concise handoff
   await expect(committedTurns(page).last().locator('.fx-msg-body')).toHaveText(READY_FOR_REVIEW_MESSAGE);
   // no assistant turn ever asked a display clarification after the reaffirmation

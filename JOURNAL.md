@@ -1,6 +1,43 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-04 — #94 slice 1: conversational preflight, diagnostic capture, and a real state-boundary defect
+- **The slice.** Preflight consults the same deterministic evaluator Requirements Review runs and
+  routes by ownership; it designs nothing, authorizes nothing, and its "ready" is never cached as
+  permission (a test submits an incompatible design behind a passing preflight and the gate still
+  returns 409).
+- **The operator's handoff matrix, server-derived.** First presentation of a blocker fingerprint
+  withholds review and asks ONE focused question; a subsequent validated user turn with the same
+  fingerprint permits review with the blocker carried unresolved, status unchanged and generation
+  still disabled. Neither the browser nor the model can assert that a blocker was acknowledged or
+  resolved — the transition comes from the current fingerprint, the prior ask state, and the
+  arrival of a new user turn.
+- **The defect worth the whole increment.** `continuationOf` projected an explicit field list and
+  silently dropped `decisions` and `preflight`. Every browser turn therefore discarded the PR #93
+  decision ledger and the #94 fingerprints; earlier acceptance only passed because each scripted
+  judge re-supplied the ledger. Both fields now round-trip through one exported
+  `CARRIED_CONTINUATION_FIELDS` list, with a lock asserting it covers every ContinuationState field
+  except the two deliberate exclusions (transcript, projected from turns; interpretation, the
+  operator's own judgement). This is the second time a manual field list has silently dropped
+  state — the shared list is the structural answer.
+- **Bounds that a client cannot reopen.** The run counter arrives from the browser, so it is
+  normalized and paired with `PREFLIGHT_TRANSCRIPT_CEILING`, derived from the server-validated
+  transcript. A tampering client that omits or resets `preflight` cannot buy extra runs.
+- **Acceptance honesty.** Nine scenarios failed after preflight landed — not a harness artifact but
+  the real behavior change: a design whose first turn carries a blocker now gets one targeted
+  question before the handoff. Each gained a single follow-up turn containing only the person's
+  answer (never a resent project message, which had produced duplicate transcript keys and tripped
+  the console guard). Classification recorded in the receipt: six design-incompatible (d, f, g, k,
+  o, s), three conversation-action-required (p, q, t); catalog-only (w) needed none, and no `ready`
+  scenario regressed.
+- **Gates:** acceptance 24/24 PASS (13.5 s); keyless ci:canonical PASS 14.7 s — 1166 passed | 28
+  skipped (105 files) · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+- **Deferred by design:** hosted ingestion, retention jobs, dashboards, nightly/weekly aggregation,
+  LLM judges, automatic catalog candidates, and all automatic catalog/rule/prompt mutation. The
+  event schema is versioned so #84 and #85 can consume it later without coupling the runtime.
+- **OWED:** a complete attended paid adversary run on the final product head — interviewer handoff
+  and multi-turn behavior changed. NOT merged.
+
 ## 2026-08-04 — PR #93: the family-only invariant made ABSOLUTE + one authorized locked eval edit
 - **The remaining asymmetry, removed.** Last increment I kept a fallback-derived *violation* path
   on the reasoning that a substituted part may raise a doubt even if it cannot prove safety. The

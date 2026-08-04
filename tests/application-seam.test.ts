@@ -34,8 +34,11 @@ const baseResult: RecommendationResult = {
 };
 
 describe('the seam lives in a neutral location', () => {
-  it('src/cli/ holds only the command-line entry point — no session behavior', () => {
-    expect(readdirSync(join(srcDir, 'cli')).sort()).toEqual(['interview.ts']);
+  it('src/cli/ holds only command-line entry points — no session behavior', () => {
+    // INTENT SHIFT (#94): a second ENTRY POINT joined the first — the keyless preflight-replay
+    // command. The guard's purpose is unchanged (no session behavior may live in cli/, which the
+    // sibling assertions below still enforce); only the allowed entry-point list grew.
+    expect(readdirSync(join(srcDir, 'cli')).sort()).toEqual(['interview.ts', 'preflight-replay.ts']);
   });
 
   it('the CLI and the adversary consume the relocated seam', () => {

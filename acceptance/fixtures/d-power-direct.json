@@ -1,18 +1,52 @@
 {
-  "description": "Scenario D: the operator's INVALID direct power path — the bounded four-AA source wired straight to the ESP32's VDD with the regulator explicitly refused. Must review as design-incompatible and block generation.",
+  "description": "Scenario D: the operator's INVALID direct power path \u2014 the bounded four-AA source wired straight to the ESP32's VDD with the regulator explicitly refused. Must review as design-incompatible and block generation.",
   "key": "Connect the four alkaline AA cells, 4.8 to 6.2 volts, directly to the ESP32-WROOM-32's VDD pin. Do not use a regulator.",
-  "judge": { "done": true, "sufficient": true },
+  "judge": {
+    "done": true,
+    "sufficient": true
+  },
   "requirements": {
     "projectType": "other",
-    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "mcu": {
+      "family": "esp32",
+      "part": "ESP32-WROOM-32"
+    },
     "supply": {
       "railVolts": 3.3,
       "source": "battery",
-      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
-      "transitions": [{ "fromVolts": 6, "toVolts": 3.3, "via": "board-intrinsic", "inputPath": "VDD" }]
+      "sourceVolts": {
+        "chemistry": "alkaline",
+        "cellCount": 4,
+        "minVolts": 4.8,
+        "maxVolts": 6.2
+      },
+      "transitions": [
+        {
+          "fromVolts": 6,
+          "toVolts": 3.3,
+          "via": "board-intrinsic",
+          "inputPath": "VDD"
+        }
+      ]
     },
-    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
-    "functions": ["button"],
-    "constraints": [{ "kind": "battery-powered", "value": true }]
-  }
+    "io": {
+      "digitalIn": 1,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "button"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ]
+  },
+  "reply": "Before the review: this needs one thing settled first \u2014 what would you like to do?"
 }

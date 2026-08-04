@@ -1,0 +1,51 @@
+{
+  "description": "Follow-up turn for scenario d (#94): the person answers the ONE targeted preflight question without restating the project. The blocker is unchanged, so it is carried into Requirements Review \u2014 visible, authoritative, and still ungeneratable.",
+  "key": "Keep the direct connection unchanged and show me the review.",
+  "judge": {
+    "done": true,
+    "sufficient": true
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": {
+      "family": "esp32",
+      "part": "ESP32-WROOM-32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": {
+        "chemistry": "alkaline",
+        "cellCount": 4,
+        "minVolts": 4.8,
+        "maxVolts": 6.2
+      },
+      "transitions": [
+        {
+          "fromVolts": 6,
+          "toVolts": 3.3,
+          "via": "board-intrinsic",
+          "inputPath": "VDD"
+        }
+      ]
+    },
+    "io": {
+      "digitalIn": 1,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "button"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ]
+  }
+}

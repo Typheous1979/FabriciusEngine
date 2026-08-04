@@ -1,0 +1,19 @@
+{
+  "description": "Scenario V (#94): an EXACT ESP32-WROOM-32 with a source proven outside its modeled VDD window. Preflight routes design-incompatible, so the conflict is explained in the CONVERSATION and review is not offered as though the design were complete.",
+  "key": "Four alkaline AA cells, 4.8 to 6.2 volts, straight to the VDD pin of my ESP32-WROOM-32. No regulator. Done.",
+  "judge": { "done": true, "sufficient": true },
+  "reply": "One problem before review: the cells can reach 6.2 V, and that board's VDD accepts at most 3.6 V, so this arrangement cannot work as described. Which would you rather change — the power source, or the direct connection you asked for?",
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": {
+      "railVolts": 0,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "directInput": { "inputPath": "VDD", "converterRefused": true }
+    },
+    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["button"],
+    "constraints": [{ "kind": "battery-powered", "value": true }]
+  }
+}

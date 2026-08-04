@@ -1,0 +1,48 @@
+{
+  "description": "Follow-up turn for scenario t (#94): the person answers the ONE targeted preflight question without restating the project. The blocker is unchanged, so it is carried into Requirements Review \u2014 visible, authoritative, and still ungeneratable.",
+  "key": "I don't know the exact board \u2014 show me the review.",
+  "judge": {
+    "done": true,
+    "sufficient": true
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": {
+      "family": "rp2040"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": {
+        "minVolts": 4.0,
+        "maxVolts": 5.0
+      },
+      "transitions": [
+        {
+          "toVolts": 3.3,
+          "via": "board-intrinsic",
+          "inputPath": "VSYS"
+        }
+      ]
+    },
+    "io": {
+      "digitalIn": 1,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "button"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ],
+    "notes": "Data logger on an unspecified Raspberry Pi Pico board; 4-5 V pack into VSYS; exact board model never named."
+  }
+}

@@ -11,6 +11,7 @@ import { Interviewer } from '../../src/modules/conversation/interviewer';
 import { TrivialRecommender } from '../../src/modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../../src/modules/search/fixture-provider';
 import { assessGenerationEligibility } from '../../src/application/generation-eligibility';
+import { assessPreflight } from '../../src/application/preflight';
 import { loadReplayScenarios } from './replay-fixtures';
 import { ReplayLlmClient } from './replay-llm-client';
 
@@ -57,6 +58,17 @@ export function buildReplayDeps(): ApiDeps {
         conversation.extract(transcript, priorInvalidTags, decisions),
       recommend: (requirements) => recommender.recommend(requirements, provider),
       eligibility: (requirements) => assessGenerationEligibility(requirements, provider),
+      // The CONVERSATIONAL preflight (#94): extract with the SAME module the review uses, then
+      // project the SAME deterministic eligibility. An extraction failure yields undefined — the
+      // handoff then behaves exactly as before, never a fabricated pass.
+      preflight: async (transcript, decisions) => {
+        try {
+          const requirements = await conversation.extract(transcript, [], decisions);
+          return await assessPreflight(requirements, provider, decisions);
+        } catch {
+          return undefined;
+        }
+      },
     },
   };
 }

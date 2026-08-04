@@ -1,0 +1,48 @@
+{
+  "description": "Follow-up turn for scenario q (#94): the person answers the ONE targeted preflight question without restating the project. The blocker is unchanged, so it is carried into Requirements Review \u2014 visible, authoritative, and still ungeneratable.",
+  "key": "Keep it exactly as I described and show me the review.",
+  "judge": {
+    "done": true,
+    "sufficient": true
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": {
+      "family": "atmega328-arduino",
+      "part": "ARDUINO-UNO-R3"
+    },
+    "supply": {
+      "railVolts": 5,
+      "source": "battery",
+      "sourceVolts": {
+        "chemistry": "alkaline",
+        "cellCount": 4,
+        "minVolts": 4.8,
+        "maxVolts": 6.2
+      },
+      "directInput": {
+        "inputPath": "VDD",
+        "converterRefused": true
+      }
+    },
+    "io": {
+      "digitalIn": 1,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "button"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ],
+    "notes": "Four alkaline AA cells wired straight to the Arduino Uno VDD pin; the person explicitly refused a regulator."
+  }
+}

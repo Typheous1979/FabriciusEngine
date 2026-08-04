@@ -1,0 +1,19 @@
+{
+  "description": "Scenario U (#94): the interviewer believes it is done, but preflight finds a conversation-resolvable blocker (exact board unknown on a direct-VDD design) and asks ONE targeted question instead of handing off.",
+  "key": "Four alkaline AA cells, 4.8 to 6.2 volts, straight to my ESP32's VDD pin. No regulator. That's everything.",
+  "judge": { "done": true, "sufficient": true },
+  "reply": "Before I hand this to the requirements review: which exact ESP32 board or module are you using?",
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32" },
+    "supply": {
+      "railVolts": 0,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "directInput": { "inputPath": "VDD", "converterRefused": true }
+    },
+    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["button"],
+    "constraints": [{ "kind": "battery-powered", "value": true }]
+  }
+}

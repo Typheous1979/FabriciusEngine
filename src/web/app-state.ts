@@ -19,6 +19,7 @@
 import type { TranscriptTurn } from '../modules/conversation/conversation-module';
 import type { ApiErrorCode, ContinuationState, Interpretation } from '../api/contract';
 import type { Requirements } from '../shared/models/requirements';
+import type { DecisionRecord } from '../shared/models/conversation-decisions';
 import type {
   RequirementsReviewModel,
   DesignPresentationModel,
@@ -69,9 +70,36 @@ export interface AppState {
   requirements?: Requirements;
   review?: RequirementsReviewModel;
   design?: DesignPresentationModel;
+  /** The carried decision ledger (PR #93). Browser-carried CONTINUITY only — never evidence: the
+   *  server re-derives every verdict from Requirements, and these records merely stop settled
+   *  topics from being re-asked. */
+  decisions?: DecisionRecord[];
+  /** Carried preflight continuity (#94): blocker fingerprints already put to the person and the
+   *  bounded run count. Never authority — the server recomputes preflight every turn. */
+  preflight?: { askedFingerprints: string[]; runs: number };
   /** The optimistic local-live pending turn. Absent in the demo and whenever nothing is in flight. */
   pending?: PendingTurn;
 }
+
+/**
+ * The CONTINUITY fields: every ContinuationState key the browser must round-trip verbatim, in one
+ * typed place. `continuationOf` and `applyContinuation` both derive from this list, so adding a
+ * field to the shared contract can no longer be silently forgotten by one side of the round trip
+ * (the defect that made the PR #93 decision ledger and the #94 preflight state vanish on every
+ * browser turn). tests/web-app-state.test.ts locks the list against the contract's own shape.
+ *
+ * `transcript` and `interpretation` are deliberately NOT here: the transcript is projected from
+ * `turns`, and the interpretation is the operator's own judgement, never taken from the wire.
+ */
+export const CARRIED_CONTINUATION_FIELDS = [
+  'invalidTags',
+  'missing',
+  'extractionFailed',
+  'promptedBack',
+  'readyForReview',
+  'decisions',
+  'preflight',
+] as const satisfies readonly (keyof ContinuationState)[];
 
 export type AppAction =
   | { type: 'user-said'; content: string }
@@ -107,6 +135,15 @@ export function continuationOf(state: AppState): ContinuationState {
     readyForReview: state.readyForReview,
   };
   if (state.missing !== undefined) carried.missing = state.missing;
+  // Continuity carried verbatim. Optional by contract: absent stays absent (legacy clients and
+  // replay artifacts without them remain valid, and absence never implies a pass).
+  if (state.decisions !== undefined) carried.decisions = state.decisions.map((d) => ({ ...d }));
+  if (state.preflight !== undefined) {
+    carried.preflight = {
+      askedFingerprints: [...state.preflight.askedFingerprints],
+      runs: state.preflight.runs,
+    };
+  }
   return carried;
 }
 
@@ -124,6 +161,16 @@ function applyContinuation(state: AppState, carried: ContinuationState): AppStat
     extractionFailed: carried.extractionFailed,
     promptedBack: carried.promptedBack,
     readyForReview: carried.readyForReview,
+    // The server is authoritative for both: it merges the ledger and recomputes preflight every
+    // turn, so the browser simply adopts what came back (absent => cleared, never invented).
+    decisions: carried.decisions?.map((d) => ({ ...d })),
+    preflight:
+      carried.preflight === undefined
+        ? undefined
+        : {
+            askedFingerprints: [...carried.preflight.askedFingerprints],
+            runs: carried.preflight.runs,
+          },
   };
 }
 

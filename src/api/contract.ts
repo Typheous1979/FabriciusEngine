@@ -160,6 +160,11 @@ export interface ContinuationState {
    *  like everything else here, merged deterministically per turn, validated on every arrival.
    *  Absent on legacy states (means: empty). */
   decisions?: DecisionRecord[];
+  /** Preflight loop governance (#94): the blocker fingerprints already put to the person, and how
+   *  many preflights this interview has run. Browser-carried like the rest; the bound stops
+   *  malformed model behavior from invoking preflight forever, and the fingerprints stop an
+   *  unchanged blocker from asking the same question twice. */
+  preflight?: { askedFingerprints: string[]; runs: number };
 }
 
 export const initialContinuationState = (): ContinuationState => ({
@@ -333,6 +338,14 @@ export function validateContinuationState(v: unknown): Validated<ContinuationSta
       kind: d.kind,
       detail: d.detail,
     }));
+  }
+  if (isRecord(v.preflight)) {
+    const asked = v.preflight.askedFingerprints;
+    const runs = v.preflight.runs;
+    if (!isStringArray(asked) || typeof runs !== 'number' || !Number.isFinite(runs) || runs < 0) {
+      return fail('bad-request', 'state.preflight must be {askedFingerprints: string[], runs: number}.');
+    }
+    state.preflight = { askedFingerprints: [...asked].slice(0, 64), runs };
   }
   return { ok: true, value: state };
 }
