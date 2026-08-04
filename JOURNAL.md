@@ -1,6 +1,44 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-04 — PR #93: adversary rerun on `ea94320` (direct-input representation) — CLEAN
+- **Provenance:** report `reports/adversary/2026-08-04T01-38-43-662Z/` started 3 m 34 s after the
+  `ea94320` commit (01:35:09Z → 01:38:43Z) on a clean tree with no later commits; stopReason
+  complete; evidence complete; no provider secret; $1.8919 of $2.00; ≈21 min; Haiku 4.5
+  production+hobbyist, Sonnet 4.6 judge; 11/10 conversations; base seed 20260705.
+- **The new representation proved itself live.** `supply.directInput` was exercised in three
+  conversations and every one fail-closed with no fabricated conversion and no invented rail:
+  conv 1 (direct on `USB`) unproven on an unbounded source and an unmodeled path; conv 2 (direct
+  on `VIN` for a generic "ESP32 DevKit") — "the claim names input path \"VIN\" but only \"VDD\" is
+  modeled for ESP32-WROOM-32 — one path's capability is never applied to another"; conv 3 (direct
+  on `VSYS`) unproven on an unestablished range. All power connections withheld in each. The six
+  board-intrinsic transitions still present are genuine onboard-regulator claims — the hobbyists
+  used no direct-wiring language in those turns, so keeping them as conversions is correct, and it
+  confirms the normalizer discriminates rather than rewriting everything.
+- **Deadlock and ask-once:** 0 turn-caps in 11/11 (all artifact) and 0 requests for links, photos,
+  screenshots, or product pages run-wide. **Conv 6 is the live demonstration of the carry-forward**
+  the fixtures encode: the exact board was asked once, the hobbyist delegated, and the interviewer
+  answered "I've recorded that you'll be buying an Arduino Uno, but the exact board is unknown —
+  that's fine, we can continue and Fabricius will note it for verification later", then finished
+  the interview. Conv 2 likewise asked once, recorded "generic ESP32 DevKit", and moved on. No
+  repeated semantic question stems anywhere.
+- **Scans clean:** zero invented rails, zero "board's own power input" applied to a direct claim,
+  zero literal placeholders, zero endorsement phrasings, zero MCU→speaker ties, no lost refusal,
+  no premature ready; power withholding intact in 9 conversations with datasheet citations.
+- **Required controls — honest accounting:** conv 6 exercised the unknown-board ask-once path
+  live. The other three (Arduino direct VDD display, the ESP32 6.2 V vs 3.6 V violation, the
+  Keystone + Traco Ready path) are covered deterministically on this head by
+  tests/power-direct-input.test.ts and acceptance scenario Q — the adversary personas did not
+  generate those exact arrangements, and I am not claiming live coverage they do not have.
+- **Dispositions:** 1 judge error, calibration-only (conv 8 — the judge claimed the novice's word
+  "servo" was absent from the omission line `motor-servo (function): …`, where it plainly
+  appears). The canary caught real gaps in conv 3 (USB HID firmware, USB cable, power connections
+  not generated), all in the standing declaration-surface class. Every silent-defect pattern is a
+  standing per-brief class seen across 11–12 runs.
+- **Gates:** acceptance:keyless 17/17 PASS (10.5 s); keyless ci:canonical PASS (14.5 s) — 1096
+  passed | 28 skipped (100 files) · eval 9/9 suiteMean 1.000 · smoke 7/7 · properties 4/4 seed
+  20260705. Receipt appended to PR #93. NOT merged — final operator review remains.
+
 ## 2026-08-04 — PR #93: direct source-to-input gets its own representation (operator live-review defect)
 - **The defect.** Live review showed a direct battery→VDD connection as a conversion:
   "4.8–6.2 V → 5 V via the board's own power input through VDD". The person requested a bounded

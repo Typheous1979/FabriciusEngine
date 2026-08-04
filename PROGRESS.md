@@ -147,8 +147,26 @@ and still eligible. Red-first: tests/power-direct-input.test.ts (15). Acceptance
 10.5s** (+scenario Q; P and all prior unaltered). Gate: keyless ci:canonical **PASS 14.4s** —
 test **1096 | 28 skipped (100 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed
 20260705. Diff scope: 6 product/test files + 3 new (no `evals/`, CLAUDE.md, workflow, policy).
-**OWED: complete attended paid adversary rerun on the final product head (extraction + power
-representation changed). No clean receipt appended. NOT merged.**
+**ATTENDED PAID ADVERSARY RERUN ON `ea94320` — CLEAN** (report
+`reports/adversary/2026-08-04T01-38-43-662Z/`, receipt on PR #93: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈21 min, **$1.8919/$2.00**, complete; started 3m34s after the head commit on a
+clean tree; no secrets). **The new representation worked live:** `supply.directInput` was
+exercised in 3 conversations (USB, VIN, VSYS) and every one fail-closed with NO fabricated
+conversion and NO invented rail (conv 2: "the claim names input path VIN but only VDD is modeled
+for ESP32-WROOM-32"); the 6 remaining board-intrinsic transitions are genuine onboard-regulator
+claims (no direct-wiring language in those turns) — correctly still conversions. Run-wide: **0
+turn-caps in 11/11**, **0 inaccessible-evidence requests**, 0 invented rails, 0 placeholders, 0
+endorsements, 0 MCU→speaker ties, no repeated question stems, no lost refusal, withholding intact
+in 9 conversations. **Conv 6 demonstrated the unknown-board carry-forward LIVE** ("I've recorded
+that you'll be buying an Arduino Uno, but the exact board is unknown — that's fine, we can
+continue") and completed. The other three required controls (Arduino direct VDD display, ESP32
+6.2V-vs-3.6V, Keystone+Traco Ready) are covered deterministically on this head — the personas did
+not generate those exact arrangements live. 1 judge error, calibration-only (wrongly claimed
+"servo" absent from `motor-servo` omission line); canary caught the standing declaration-surface
+class; all silent defects = standing per-brief classes across 11–12 runs. Gates: acceptance
+**17/17 PASS 10.5s**, keyless ci:canonical **PASS 14.5s** — test **1096 | 28 skipped (100
+files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**NOT merged — final operator review is the remaining step.**
 
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**
