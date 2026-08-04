@@ -218,8 +218,26 @@ selected instead", but is never cited as proof. Red-first: tests/exact-identity-
 (catalog-starving ESP fixture now names its board; the audio-placement scenario likewise).
 Acceptance **20/20 PASS 11.5s**; gate keyless ci:canonical **PASS 14.2s** — test **1119 | 28
 skipped (102 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
-**OWED: complete attended paid adversary rerun on the final head. No clean receipt appended.
-NOT merged.**
+**ATTENDED PAID ADVERSARY RERUN ON `36f67a1` — CLEAN, BLOCKER CLOSED** (report
+`reports/adversary/2026-08-04T04-33-40-386Z/`, receipt on PR #93: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈20m54s, **$1.6628/$2.00**, complete; started 3m05s after the head commit on a
+clean tree; no secrets). **Seven conversations ran family-only** and across all of them: **0
+datasheet-limit citations** (the prior run's `only "VDD" is modeled for ESP32-WROOM-32` is gone),
+**0 proven-chain claims**, power chain correctly unproven ("the exact board is not known") with
+connections withheld, and the fallback appearing ONLY as the disclosed tentative BOM line.
+Ask-once held live (conv 5: asked once, "ESP32 DevKit" only, recorded unknown, moved on). Suite
+clean: 0 inaccessible-evidence requests, 0 unsafe-language claims, 0 placeholders, 0 fabricated
+conversion wording, 11/11 artifacts, withholding in 9. 2 judge errors, calibration-only
+(self-contradicting on the declaration standard). **Non-blocking observation:** the
+part-supply-vs-rail structural line still names the placed fallback (`ESP32-WROOM-32: 3.3V ok …
+met`) — a BOM/rail coherence statement citing no input limit, conversion capability, or path
+name, with the POWER verdict still unknown and generation blocked; operator ruling invited on
+whether to qualify that surface too. **Controls: only family-only (control 1) was exercised live;
+controls 2–5 (exact WROOM-32 VDD, exact Pico VSYS, exact Arduino unmodeled path, Keystone+Traco
+Ready) are covered deterministically — no live coverage is claimed.** Gates: acceptance **20/20
+PASS 11.5s**, keyless ci:canonical **PASS 14.4s** — test **1119 | 28 skipped (102 files)** · eval
+9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**NOT merged — final operator review is the remaining step.**
 
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**
