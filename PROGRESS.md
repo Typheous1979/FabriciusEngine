@@ -69,8 +69,28 @@ skipped (106 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 2026
 `interview-session`, not `handleTurn`, so PR #95's preflight lifecycle has keyless/browser but no
 paid live coverage; a future API-targeted tier must cover first question, carried blocker, material
 correction, catalog blocker and ready handoff using browser-carried continuation).
-**OWED: complete attended paid adversary RERUN on the final product head (interviewer output
-enforcement changed), then one final manual browser walkthrough of the four lifecycles. NOT
+**ATTENDED PAID ADVERSARY RERUN ON `ab20bd6` — CLEAN, BLOCKER CLOSED** (report
+`reports/adversary/2026-08-04T15-04-30-363Z/`, receipt on PR #95: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈16m46s, **$1.4604/$2.00**, complete; clean tree, no later commits; no secrets).
+Measured with the product's OWN classifier over every assistant turn: **2 unauthorized-assurance
+sentences on `2f6f9e9` → 0 on `ab20bd6`**, with the neutral replacement firing live twice. The
+previous run leaked the reported Arduino quote AND a second I had not called out (conv 11: "both
+will be controlled by those 3.3 volt GPIO pins, which is fine"); both classes are gone, and the
+quote appears nowhere in text, transcripts, notes, review or artifacts. Both live enforcements
+replaced genuine assurance — never a finding — and preserved the surrounding valid content.
+Suite otherwise clean: 0 inferred identities, 0 fallback-derived limits, 0 invented rails, 0
+unsupported audio/power ties, 0 evidence requests, 0 repeated questions, **0 turn-caps** (11/11
+artifacts), withholding intact in 10; the one apparent placeholder is the designed
+user-supplied-label exception ("passive speaker (two-wire, impedance TBD)" — preserved verbatim,
+unresolved, nothing substituted). 3 judge errors, calibration-only. **Live-coverage limits stated:
+exercised live = assurance normalization, family-only controller, tentative fallback, deadlock
+behavior; NOT live = proven incompatibility, proven-compatible path, exact part with unmodeled
+path, explicit regulator refusal — and no paid coverage of the API preflight lifecycle (#86).**
+Gates: acceptance **24/24 PASS 13.6s**, keyless ci:canonical **PASS 14.9s** (1182 | 28 skipped,
+eval 9/9 1.000, smoke 7/7, properties 4/4).
+**REMAINING: the four-lifecycle manual browser walkthrough (conversation-resolvable ask-once →
+"I don't know" → blocked review; design-incompatible explain-once → unchanged follow-up → blocked
+review; catalog-resolvable immediate blocked review; ready modeled path → normal review). NOT
 merged.**
 
 **CONVERSATION EFFICIENCY (branch `feat/conversation-efficiency`, off main `9034c20`; related
