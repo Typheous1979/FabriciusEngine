@@ -52,10 +52,11 @@ export function buildApiDeps(opts: BuildOptions = {}): ApiDeps {
     model: client.model,
     keyConfigured: true,
     session: {
-      nextTurn: (transcript, missing, extractionFailed) =>
-        interviewer.nextTurn(transcript, missing, extractionFailed),
+      nextTurn: (transcript, missing, extractionFailed, decisions) =>
+        interviewer.nextTurn(transcript, missing, extractionFailed, decisions),
       judge: (transcript) => stateMachine.judgeCompletion(transcript),
-      extract: (transcript, priorInvalidTags) => conversation.extract(transcript, priorInvalidTags),
+      extract: (transcript, priorInvalidTags, decisions) =>
+        conversation.extract(transcript, priorInvalidTags, decisions),
       recommend: (requirements) => recommender.recommend(requirements, provider),
       eligibility: (requirements) => assessGenerationEligibility(requirements, provider),
     },

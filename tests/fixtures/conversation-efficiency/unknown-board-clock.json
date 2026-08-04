@@ -1,0 +1,97 @@
+{
+  "name": "unknown-board-clock",
+  "description": "The adversary deadlock class as a ceiling fixture: the person names a controller family but cannot supply the exact board. Exact identity is asked ONCE, the non-answer is recorded as unresolved, the interview continues and finishes \u2014 no inaccessible-evidence request, no repeat.",
+  "maxQuestions": 3,
+  "maxExactIdentityQuestions": 1,
+  "turns": [
+    {
+      "user": "A desk clock on an ESP32 board, powered from a single lithium cell straight to its power input.",
+      "judge": {
+        "done": false,
+        "sufficient": false,
+        "decisions": [
+          {
+            "topic": "microcontroller",
+            "kind": "decision",
+            "detail": "ESP32 family (exact board or module not yet named)"
+          },
+          {
+            "topic": "exact board",
+            "kind": "asked",
+            "detail": "which exact ESP32 board or module?"
+          }
+        ]
+      },
+      "reply": "Which exact ESP32 board or module are you using?",
+      "asksTopic": "exact board",
+      "asksExactIdentity": true
+    },
+    {
+      "user": "I don't know",
+      "judge": {
+        "done": false,
+        "sufficient": false
+      },
+      "reply": "I've recorded that the exact board is unknown. I can continue, but Fabricius will not verify the power connection until the manufacturer and model are known. What should the clock show besides the time?",
+      "asksTopic": "features"
+    },
+    {
+      "user": "Just the time on a small display.",
+      "judge": {
+        "done": true,
+        "sufficient": true,
+        "decisions": [
+          {
+            "topic": "display",
+            "kind": "decision",
+            "detail": "small display showing the time"
+          }
+        ]
+      }
+    }
+  ],
+  "requirements": {
+    "projectType": "other",
+    "mcu": {
+      "family": "esp32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": {
+        "chemistry": "li-ion",
+        "cellCount": 1,
+        "minVolts": 3.0,
+        "maxVolts": 4.2
+      },
+      "transitions": [
+        {
+          "toVolts": 3.3,
+          "via": "board-intrinsic",
+          "inputPath": "VDD"
+        }
+      ]
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 1,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "display-oled",
+      "rtc"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ],
+    "notes": "Desk clock on an unspecified ESP32 board; single lithium cell direct to the board's power input; exact board model unknown."
+  },
+  "expectsUnresolvedExactPart": true
+}

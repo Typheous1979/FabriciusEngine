@@ -51,10 +51,28 @@ export const constraintSupplyRail: Check = (ctx): CheckResult => {
   if (rails.length === 0) {
     return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, 'unknown', 'supply rail unspecified (railVolts = 0)');
   }
+  // The EXACT-IDENTITY SEAM applied here too (final operator review of PR #93): a family-level
+  // FALLBACK controller must never be positively verified against the rail. The placed module is a
+  // tentative BOM selection, not the person's board, so naming it and reporting "3.3V ok … met"
+  // asserts proof about hardware whose identity Requirements never established. When the exact
+  // controller is unknown the check is UNKNOWN and says why, naming no fallback — while every
+  // OTHER placed part is still assessed, so a genuine rail mismatch elsewhere is still caught.
+  const exactBoard = boardPartOf(ctx);
+  const placedController = placedControllerOf(ctx);
+  const controllerUnverified = placedController !== undefined && exactBoard === undefined;
+
   const details: string[] = [];
   let sawViolation = false;
   let sawData = false;
   for (const p of designParts(ctx)) {
+    if (controllerUnverified && p.mpn === placedController.mpn) {
+      // ABSOLUTE (final operator invariant): when exact controller identity is unknown, the
+      // controller contributes NO electrical evidence in either direction. A substituted part may
+      // not prove compatibility OR incompatibility — its voltage requirement belongs to a board
+      // the person never chose, so a "mismatch" it appears to expose is equally unfounded. The
+      // result stays unknown whether the fallback seems to match the declared rail or not.
+      continue;
+    }
     const a = assessPowerCompat(numericAttr(p, 'supply_voltage'), rails);
     if (a.partVoltage === undefined) {
       details.push(`${p.mpn}: no supply_voltage`);
@@ -64,9 +82,24 @@ export const constraintSupplyRail: Check = (ctx): CheckResult => {
     details.push(`${p.mpn}: ${a.reason}`); // "3.3V ok" | "3.3V vs rail(s) 5V" — the pre-#22 wording
     if (a.status === 'violated') sawViolation = true;
   }
+  if (controllerUnverified) {
+    // Never satisfied and never violated FROM THE CONTROLLER: its requirement is unverifiable.
+    // A genuine mismatch among the OTHER placed parts still reports violated on its own evidence.
+    details.unshift(
+      'Controller supply compatibility: unknown — the exact controller part is not known, so its required supply voltage cannot be verified',
+    );
+    return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, sawViolation ? 'violated' : 'unknown', details.join('; '));
+  }
   const status = sawViolation ? 'violated' : sawData ? 'satisfied' : 'unknown';
   return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, status, details.join('; ') || 'no parts with supply_voltage');
 };
+
+/** The controller actually PLACED in the BOM (representation), independent of whether its identity
+ *  was ever established in Requirements. */
+function placedControllerOf(ctx: CheckContext): Part | undefined {
+  const line = ctx.bom.lines.find((l) => l.role === 'microcontroller');
+  return line === undefined ? undefined : ctx.resolve(line.mpn);
+}
 
 /** If through-hole-only is required, every part's package must be THT. Unknown if not requested / no package. */
 export const constraintThroughHole: Check = (ctx): CheckResult => {
@@ -172,11 +205,34 @@ export const constraintBattery: Check = (ctx): CheckResult => {
     : mk(CHECK_CONSTRAINT_BATTERY, 'unknown', 'rail unspecified — battery feasibility undecidable');
 };
 
-/** The design's board (the selected microcontroller part) — the only board an intrinsic claim can be
- *  about. Resolved from the BOM's microcontroller line via the context's part map. */
+/**
+ * The design's board AS SAFETY EVIDENCE — deliberately narrow (operator live review of PR #93):
+ * part-specific electrical evidence may be used only when the EXACT catalog part was established
+ * in Requirements. The adversary caught the alternative: this function used to read whatever the
+ * BOM had placed, so a family-level FALLBACK (an unnamed "rp2040" project placing
+ * RASPBERRY-PI-PICO) supplied VSYS limits and let the artifact assert a proven power chain while
+ * the eligibility gate correctly reported the board identity as unknown.
+ *
+ * Three conditions, all required, and identity is NEVER inferred from the BOM, the category, the
+ * family tag, the part role, or design notes:
+ *   1. requirements.mcu.part is present — the person named a board;
+ *   2. that name resolves uniquely through the shared exact-identity resolver;
+ *   3. the PLACED microcontroller is that same canonical part (placement and evidence agree).
+ * Otherwise no board evidence is passed, the chain stays unknown, and the check renders an
+ * explicit unknown — never a silent omission and never an upgrade to satisfied.
+ */
 function boardPartOf(ctx: CheckContext): Part | undefined {
+  const named = ctx.requirements.mcu.part;
+  if (named === undefined || named === '') {
+    return undefined;
+  }
+  const exact = ctx.resolveExactName?.(named);
+  if (exact === undefined) {
+    return undefined;
+  }
   const line = ctx.bom.lines.find((l) => l.role === 'microcontroller');
-  return line === undefined ? undefined : ctx.resolve(line.mpn);
+  const placed = line === undefined ? undefined : ctx.resolve(line.mpn);
+  return placed !== undefined && placed.mpn === exact.mpn ? exact : undefined;
 }
 
 /** Form-factor is a free-form string: not mechanically decidable in v1. Honest `unknown`. */

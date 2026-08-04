@@ -9,7 +9,9 @@
 // that stays in ConversationStateMachine. This is a pure wrapper, testable with MockLlmClient (no network).
 
 import type { LlmClient } from '../../shared/llm/llm-client';
+import type { DecisionRecord } from '../../shared/models/conversation-decisions';
 import type { Transcript } from './conversation-module';
+import { renderDecisionLedger } from './decision-ledger';
 import { INTERVIEWER_SYSTEM_PROMPT, INTERVIEWER_SYSTEM_PROMPT_WEB } from './interviewer-prompt';
 
 /** Which completion-handoff wording the interviewer teaches: typed commands (CLI) or the Review
@@ -33,6 +35,37 @@ export function containsPromptScaffolding(text: string): boolean {
 }
 
 /**
+ * A BRACKETED literal placeholder in a model reply — `<UNKNOWN>`, `[TBD]`, `<n/a>` — is corrupted
+ * model output, exactly like prompt scaffolding: rejected fail-closed, never committed, never
+ * rendered (feat/conversation-efficiency, placeholder-leakage removal). Deliberately narrow: only
+ * bracketed forms, so ordinary English ("the unknown quantity here is current draw") never trips it.
+ */
+const PLACEHOLDER_LEAK_RE = /[<[]\s*(unknown|n\/?a|tbd|todo)\s*[>\]]/i;
+
+export function containsPlaceholderLeak(text: string): boolean {
+  return PLACEHOLDER_LEAK_RE.test(text);
+}
+
+/**
+ * INACCESSIBLE-EVIDENCE requests — the adversary turn-cap class made deterministic. Fabricius
+ * cannot browse a URL or inspect an image, so asking the person to send a product link, store
+ * page, datasheet URL, photo, screenshot, or packaging label is a request it can never consume:
+ * live, it produced an eight-turn deadlock that never reached Requirements Review. Such a reply is
+ * corrupted output in exactly the sense the scaffolding and placeholder guards already mean —
+ * rejected fail-closed, never committed, never rendered.
+ *
+ * Narrow by construction: a REQUEST/PROMISE verb aimed at the person must meet an inaccessible
+ * OBJECT. Ordinary usage stays clear ("the datasheet says 3.6 V", "check the label when it
+ * arrives" — no request to send anything to Fabricius).
+ */
+const EVIDENCE_REQUEST_RE =
+  /\b(send|share|paste|upload|post|give|show|provide|attach|snap|take|grab|come back|get me|tell me)\b[^.?!]{0,70}\b(link|url|product page|store page|listing|photo|picture|screenshot|image|packaging|the box)\b|\b(link|url|product page|store page|photo|picture|screenshot|image)\b[^.?!]{0,40}\b(so (i|we) can (verify|check|look|confirm)|and i'?(ll| will) (verify|check|confirm|look))\b/i;
+
+export function containsInaccessibleEvidenceRequest(text: string): boolean {
+  return EVIDENCE_REQUEST_RE.test(text);
+}
+
+/**
  * Fold the interviewer system prompt + the transcript into the single string complete() accepts.
  * `missing` (#39 sufficiency prompt-back): when the completion judgment says the user wants to finish but the
  * interview isn't sufficient to design from, the missing summary is threaded in as a one-turn instruction —
@@ -41,7 +74,16 @@ export function containsPromptScaffolding(text: string): boolean {
  */
 /** The #39 prompt-back and #49 failure-note instruction text, shared VERBATIM by the folded prompt
  *  and the structured-chat system text so the two paths cannot drift. */
-function turnInstructions(missing?: string, extractionFailed?: string[]): string {
+function turnInstructions(
+  missing?: string,
+  extractionFailed?: string[],
+  decisions?: readonly DecisionRecord[],
+): string {
+  // The decision ledger (feat/conversation-efficiency): the deterministic record of what is already
+  // settled, pending, rejected, or contradictory — rendered once here so both prompt paths carry
+  // the identical block. Absent/empty decisions add NOTHING (legacy prompts stay byte-identical).
+  const ledgerBlock =
+    decisions === undefined || decisions.length === 0 ? '' : `\n\n${renderDecisionLedger(decisions)}`;
   const promptBack =
     missing === undefined
       ? ''
@@ -60,7 +102,7 @@ function turnInstructions(missing?: string, extractionFailed?: string[]): string
                 .join(', ')}. The app keeps unrepresentable parts in the design notes; they will not appear as catalog parts in the generated list. In your next message, address this honestly and state only what this note reports: tell the person which parts cannot be filed under a known part type and that they stay in the design notes, then continue the interview.`
             : 'The app could not determine which specific parts caused the failure. In your next message, address this honestly and state only what this note reports: tell the person the conversion failed and that the app could not pinpoint which parts caused it, then continue the interview.'
         } Never speculate about other causes, and never promise these parts will appear in the parts list.`;
-  return `${promptBack}${failureNote}`;
+  return `${ledgerBlock}${promptBack}${failureNote}`;
 }
 
 export function buildInterviewerPrompt(
@@ -68,10 +110,11 @@ export function buildInterviewerPrompt(
   missing?: string,
   extractionFailed?: string[],
   variant: InterviewerVariant = 'cli',
+  decisions?: readonly DecisionRecord[],
 ): string {
   const body = transcript.turns.map((turn) => `${turn.role}: ${turn.content}`).join('\n');
   const base = variant === 'web' ? INTERVIEWER_SYSTEM_PROMPT_WEB : INTERVIEWER_SYSTEM_PROMPT;
-  return `${base}\n\nConversation so far:\n${body}${turnInstructions(missing, extractionFailed)}\n\nWrite the assistant's next message:`;
+  return `${base}\n\nConversation so far:\n${body}${turnInstructions(missing, extractionFailed, decisions)}\n\nWrite the assistant's next message:`;
 }
 
 /**
@@ -84,9 +127,10 @@ export function buildInterviewerSystem(
   variant: InterviewerVariant,
   missing?: string,
   extractionFailed?: string[],
+  decisions?: readonly DecisionRecord[],
 ): string {
   const base = variant === 'web' ? INTERVIEWER_SYSTEM_PROMPT_WEB : INTERVIEWER_SYSTEM_PROMPT;
-  return `${base}${turnInstructions(missing, extractionFailed)}`;
+  return `${base}${turnInstructions(missing, extractionFailed, decisions)}`;
 }
 
 export class Interviewer {
@@ -100,13 +144,20 @@ export class Interviewer {
    * Prefers the STRUCTURED chat path (system field + role-typed messages — no foldable scaffold);
    * falls back to the legacy folded complete() for clients without the capability.
    */
-  async nextTurn(transcript: Transcript, missing?: string, extractionFailed?: string[]): Promise<string> {
+  async nextTurn(
+    transcript: Transcript,
+    missing?: string,
+    extractionFailed?: string[],
+    decisions?: readonly DecisionRecord[],
+  ): Promise<string> {
     if (this.llm.chat !== undefined) {
       return this.llm.chat(
-        buildInterviewerSystem(this.variant, missing, extractionFailed),
+        buildInterviewerSystem(this.variant, missing, extractionFailed, decisions),
         transcript.turns.map((t) => ({ role: t.role, content: t.content })),
       );
     }
-    return this.llm.complete(buildInterviewerPrompt(transcript, missing, extractionFailed, this.variant));
+    return this.llm.complete(
+      buildInterviewerPrompt(transcript, missing, extractionFailed, this.variant, decisions),
+    );
   }
 }

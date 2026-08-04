@@ -11,6 +11,10 @@
 //   4. the completed four-AA/ESP32 scenario stays blocked with ONE catalog-resolvable blocker, and
 //      the catalog-proven Pico control stays eligible.
 
+// INTENT SHIFT (operator live review of PR #93): part-specific voltage limits now
+// require EXACT identity — a family alone never resolves a module. This scenario has
+// always been about this exact board, so it names it; family-only cases are covered
+// by tests/power-exact-identity.test.ts.
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import { AppShell } from '../src/web/app-shell';
@@ -41,7 +45,7 @@ const provider = new FixtureComponentSearchProvider();
 const espFourAa = (): Requirements =>
   applyRequirementsDefaults({
     projectType: 'other',
-    mcu: { family: 'esp32' },
+    mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
     supply: {
       railVolts: 3.3,
       source: 'battery',
@@ -63,7 +67,7 @@ async function reviewModelWithEligibility(req: Requirements) {
 describe('blocker ownership classification', () => {
   it('conversation-resolvable items direct the user back to the conversation', async () => {
     const omitted = applyRequirementsDefaults({
-      mcu: { family: 'esp32' },
+      mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
       supply: { railVolts: 3.3, source: 'battery' },
       functions: ['button'],
       io: { ...DEFAULT_IO, digitalIn: 1 },
@@ -82,7 +86,9 @@ describe('blocker ownership classification', () => {
     // the Uno-class fixture — the catalog-resolvable class itself is unchanged)
     const unoClaim = applyRequirementsDefaults({
       projectType: 'other',
-      mcu: { family: 'atmega328-arduino' },
+      // INTENT SHIFT (PR #93): the catalog-resolvable class needs the board KNOWN — an
+      // unnamed board is now identity-unknown (conversation-resolvable) instead.
+      mcu: { family: 'atmega328-arduino', part: 'ARDUINO-UNO-R3' },
       supply: {
         railVolts: 5,
         source: 'battery',
@@ -106,7 +112,7 @@ describe('blocker ownership classification', () => {
   it('design-incompatible items require the arrangement to change', async () => {
     // A PROVEN violation: nominal 6 V against the Pico's modeled 5.5 V VSYS maximum.
     const violated = applyRequirementsDefaults({
-      mcu: { family: 'rp2040' },
+      mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
       supply: {
         railVolts: 3.3,
         source: 'battery',
@@ -152,7 +158,7 @@ describe('unresolved deduplication', () => {
     // Engaged, nominal-only battery: the sync review rule AND the chain verdict both describe the
     // unbounded range — one root cause, one line.
     const nominalOnly = applyRequirementsDefaults({
-      mcu: { family: 'rp2040' },
+      mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
       supply: {
         railVolts: 3.3,
         source: 'battery',
@@ -170,7 +176,7 @@ describe('unresolved deduplication', () => {
 
   it('distinct conditions never collapse: two unproven rails stay two items', async () => {
     const twoRails = applyRequirementsDefaults({
-      mcu: { family: 'rp2040' },
+      mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
       supply: {
         railVolts: 3.3,
         source: 'battery',
@@ -272,7 +278,7 @@ describe('the completed four-AA/ESP32 scenario', () => {
 describe('the catalog-proven control stays eligible', () => {
   it('Pico + bounded 3×AA + modeled VSYS: no blockers, generation enabled', async () => {
     const pico = applyRequirementsDefaults({
-      mcu: { family: 'rp2040' },
+      mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
       supply: {
         railVolts: 3.3,
         source: 'battery',

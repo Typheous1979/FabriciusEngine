@@ -1,0 +1,14 @@
+{
+  "description": "Scenario M: the extraction payload DELIBERATELY carries literal <UNKNOWN> placeholders (an unnamed speaker and a placeholder-bearing note). The REAL scrub must drop them — no placeholder may reach review or the design result.",
+  "key": "A doorbell chime through some speaker, whatever fits.",
+  "judge": { "done": true, "sufficient": true },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": { "railVolts": 3.3, "source": "usb" },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 1, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["speaker"],
+    "audio": { "capability": "simple-tone", "speakerPart": "<UNKNOWN>" },
+    "notes": "Doorbell chime; speaker model <UNKNOWN> to be chosen."
+  }
+}

@@ -6,6 +6,10 @@
 // no key, no special case anywhere: the blocking flows from requirementsReviewModel and
 // assessPowerChain exactly as it does for the CLI.
 
+// INTENT SHIFT (operator live review of PR #93): part-specific voltage limits now
+// require EXACT identity — a family alone never resolves a module. This scenario has
+// always been about this exact board, so it names it; family-only cases are covered
+// by tests/power-exact-identity.test.ts.
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { AppShell } from '../src/web/app-shell';
@@ -29,7 +33,7 @@ afterEach(cleanup);
 // 3.3 V rails, and the claimed onboard conversion recorded as a transition CLAIM.
 const FOUR_AA_PICO = {
   projectType: 'other',
-  mcu: { family: 'rp2040' },
+  mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
   supply: {
     railVolts: 3.3,
     source: 'battery',

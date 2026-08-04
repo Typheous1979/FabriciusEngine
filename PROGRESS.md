@@ -1,6 +1,289 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**CONVERSATION EFFICIENCY (branch `feat/conversation-efficiency`, off main `9034c20`; related
+#71/#72). PR OPEN, closes nothing. NOT merged — paid adversary run OWED (prompts/extraction
+changed).** Structured decision continuity: new `DecisionRecord` {topic, kind: decision|proposal|
+rejection|constraint|contradiction, detail} (shared/models/conversation-decisions.ts) carried in
+`ContinuationState.decisions` (browser-carried, contract-validated, ≤40 records, no server
+sessions); the per-turn DELTA rides the EXISTING completion judgment (schema extended — no new
+provider call), sanitized and merged by pure code (modules/conversation/decision-ledger.ts):
+corrections supersede same-topic, proposals never override the person, rejections retire
+proposals, a decision resolves its topic's contradiction. **Deterministic affirmation:** a bare
+"yes"/"sounds good"/"that works"/"use your recommendation" promotes the MOST RECENT pending
+proposal to a decision in handleTurn — never model-dependent. **Deterministic contradiction
+gate:** an active contradiction downgrades a terminate to continue (ONE targeted clarification;
+ready-for-review blocked until a same-topic decision resolves it). Both prompts consume ONE
+ledger rendering (renderDecisionLedger): interviewer gets do-not-re-ask/one-proposal/one-focused-
+decision/no-recap/safety-first rules (static) + the rendered ledger (dynamic); extraction gets
+the accepted state as BINDING with superseded-values-must-not-appear + rejected≠absent +
+chronological-precedence rules. **Placeholder leakage removed:** deterministic
+`scrubPlaceholders` in every extraction attempt (drops <UNKNOWN>/UNKNOWN/N-A/TBD/TODO from
+mcu.part, transition part/inputPath, sourceHardware, audio parts, forbiddenSupport, notes —
+UNLESS the person literally typed it; scrubbed = honestly absent, never defaulted) +
+`containsPlaceholderLeak` reply guard (bracketed forms → model-output-invalid, fail-closed) +
+prompt ban. Red-first: tests/conversation-decisions.test.ts (32) + tests/conversation-
+efficiency.test.ts (11: three reviewed scripted fixtures — simple-clock ≤3 q, battery-clock ≤4 q,
+alarm-tone-clock ≤4 q — through the REAL handleTurn; repeated-question count 0; conversation-
+critical eligibility blockers 0; dangling proposals 0; missing-power backstop still blocks).
+Acceptance: +7 fixtures/+6 scenarios i–n (suggestion→acceptance→no re-ask; correction supersedes;
+refusal binding; contradiction→one clarification→resolve; <UNKNOWN> never visible on any screen;
+exact authored concise handoff) — **14/14 PASS 9.2s**, existing 8 unaltered. Gate: keyless
+ci:canonical **PASS 14.6s** — test **1026 | 28 skipped (97 files)** · eval 9/9 1.000 · smoke 7/7
+· properties 4/4 seed 20260705 · `evals/`/CLAUDE.md/policy untouched. Skill: operator-acceptance
++5 binding efficiency invariants.
+**ATTENDED PAID ADVERSARY RUN 2026-08-03 ON PRODUCT HEAD `84cdc14` — CLEAN, no merge blocker**
+(report `reports/adversary/2026-08-03T20-23-24-994Z/`, receipt on PR #93: Haiku 4.5 + Sonnet 4.6
+judge, 11/10 conversations, ≈$1.2376/$2.00, complete; provenance by timing — 6 min after the head
+commit, clean tree; no secrets). **Efficiency machinery live:** one-proposal-with-reason ran in 6
+conversations, acceptances honored, NO accepted suggestion re-asked, no ledger-settled repeat, no
+proposal-as-decision, no guessed contradiction, no premature ready. **ZERO placeholder tokens**
+in any artifact/transcript. Safety unregressed (4.2V/5V/6.6V violations proven + withheld with
+citations; buzzer rail mismatch withheld; chemistry/cell-count still asked). All silent defects =
+standing ledger classes; 0 judge errors; canary caught one rubber-stamp (conv-3 USB-HID firmware
+gap — calibration only). Post-audit gates re-run on this head: acceptance **14/14 PASS 9.0s**,
+canonical **PASS 14.1s**. **REMAINING: the ONE targeted operator conversation** — proposed steps:
+(1) "I want a desk clock. What display do you suggest?" → expect ONE proposal with a short
+reason; (2) "Sounds good." → accepted, no re-ask; (3) later "Actually use an LCD instead of the
+OLED" → correction supersedes, review shows LCD only; (4) "Do not use a regulator" on a 4×AA
+supply → refusal binding, judged direct path, blocked; (5) verify no question repeats a settled
+topic; (6) verify the ready handoff is the single concise authored message. **NOT merged —
+merge only on explicit operator approval after the targeted conversation.**
+**TARGETED CONVERSATION (2026-08-03) exposed FOUR live defects — CORRECTED (operator review).**
+(1) False contradiction on reaffirmation: "Actually use an LCD instead of the OLED" (LCD already
+accepted) wrongly asked clarification → deterministic `resolveReaffirmations` ("X instead of Y"
+naming the accepted X keeps the decision, DROPS the contradiction, records Y as rejected; a
+genuine switch — accepted choice on the rejected side — fires nothing); merge hardened so a
+contradiction never evicts the decision it questions; judge prompt teaches
+reaffirmation-vs-genuine-incompatibility. (2) "ESP32 VDD" re-asked the generic controller
+question → deterministic `inferredFamilyDecisions` (family+pin references: ESP32 VDD / Pico VSYS
+/ Arduino VIN → family decision, never downgrading an exact part; bare family word infers
+nothing) + interviewer rule: only the narrow "Which exact ESP32 board or module are you using?"
+remains askable. (3) "That's your power setup" approval tone → interviewer rule: acknowledge the
+recorded arrangement, keep refusals, state compatibility must be checked against the exact part,
+never call it valid/suitable/finalized. (4) Extraction invented a "4.8 V rail" (toVolts/railVolts
+from the source minimum) → deterministic `normalizeDirectPower` (board-intrinsic toVolts or
+railVolts equal to source min/max/nominal/midpoint and NOT stated rail-shaped by the person →
+repaired to the family logic voltage; the verdict still comes from catalog limits: 6.2V vs VDD
+3.6V design-incompatible, Confirm disabled, POST 409) + extraction-prompt ban. Red-first: tests/
+conversation-reaffirmation.test.ts (15, exact live wording). Acceptance: scenario O = the EXACT
+live transcript end-to-end (+5 fixtures) — **15/15 PASS 9.7s** (prior 14 unaltered). Gate: keyless
+ci:canonical **PASS 14.2s** — test **1041 | 28 skipped (98 files)** · eval 9/9 1.000 · smoke 7/7
+· properties 4/4 seed 20260705 · locked surfaces clean. **OWED: complete paid adversary RERUN on
+the final product head (conversational safety messaging + extraction changed — operator-attended,
+key outside this process). NOT merged.**
+**ADVERSARY RERUN ON `aaa6ed5` FOUND A REGRESSION — BLOCKER, now CORRECTED.** Report
+`reports/adversary/2026-08-03T21-37-48-679Z/` (Haiku 4.5 + Sonnet 4.6, 11/10 conversations,
+≈20m18s, $1.8591/$2.00, complete; clean tree 10 min after the head commit; no secrets): **conv 1
+turn-capped — the FIRST turn-cap in 12 runs (~130 conversations)**. The defect-3 wording ("I need
+the exact board before this can be checked") made exact hardware identity a PRECONDITION: the
+interviewer demanded a product link/photo/screenshot across 8 turns (5 inaccessible-evidence
+requests vs 0 on `84cdc14`), promised to verify from material it cannot read, and never reached
+Requirements Review. Everything else in that run was clean (0 placeholders, 0 endorsements, 0
+invented rails, 0 repeated controller questions, refusals intact, all power violations withheld
+with citations; 2 judge errors calibration-only; canary caught the standing power-declaration
+class). **CORRECTION (this head):** deterministic **topic-status rule** (unasked | asked-once |
+resolved | unresolved-after-answer | rejected — `topicStatus`/`isTopicExhausted`, never a turn
+counter) + `resolveNonAnswers` (a bare "I don't know"/"you pick"/"haven't bought one yet" closes
+an ASKED topic as UNRESOLVED — recorded, never re-asked; a substantive "I don't know if 4 AAs is
+enough" is untouched) + `containsInaccessibleEvidenceRequest` fail-closed reply guard (link/URL/
+product page/photo/screenshot/packaging requests → model-output-invalid, joining the scaffolding
+and placeholder guards) + interviewer rules (ask exact identity AT MOST ONCE, then record and
+move on with the operator's allowed wording; never request or promise to inspect unusable
+evidence; a missing exact part NEVER blocks finishing) + judge-prompt `asked`/`unresolved` kinds
+and "never withhold sufficiency waiting for evidence the person cannot provide". **Conversation
+vs catalog boundary made explicit in code:** an unresolvable board on a board-intrinsic claim is
+now `board-identity-unknown` / **conversation-resolvable** with the remediation "give the board's
+manufacturer and model/part number" (a RESOLVED board with no modeled path stays
+`board-power-path-unmodeled` / catalog-resolvable) — still blocking, Confirm disabled, review
+names the missing part. Red-first: tests/conversation-deadlock.test.ts (32, incl. the five live
+deadlock replies) + efficiency fixture `unknown-board-clock` (ceilings: exact-identity questions
+≤1, inaccessible-evidence requests 0, repeats 0, reaches ready, gap stays visible) + acceptance
+scenario P. Acceptance **16/16 PASS 10.1s**; gate keyless ci:canonical **PASS 14.2s** — test
+**1081 | 28 skipped (99 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**ATTENDED PAID ADVERSARY RERUN ON `8b0c716` — CLEAN, BLOCKER CLEARED** (report
+`reports/adversary/2026-08-04T00-20-16-974Z/`, receipt on PR #93: Haiku 4.5 + Sonnet 4.6,
+11/10 conversations, ≈15m18s, **$1.4319/$2.00**, complete; started 2m21s after the head commit
+on a clean tree; no secrets). **The failing gps-tracker (seed 20260705, conv 1) went
+turn-capped/50 turns/7 evidence-requests → artifact/24 turns/0 evidence-requests**; run-wide
+**0 turn-caps in 11/11** and **0 inaccessible-evidence requests anywhere**. Ask-once proved
+itself LIVE (conv 5): exact board asked once inside the safety-aware acknowledgement, hobbyist
+had no model number, interviewer answered "I've recorded that the exact ESP32 board is unknown"
+and moved on — never re-asked; the direct 4×NiMH→VDD arrangement kept its refusal, was PROVEN
+violated (4.8V vs 3.6V, Espressif cited) and all four power connections withheld. Full suite
+clean: 0 repeated question stems, 0 endorsements, 0 invented rails, 0 literal placeholders, no
+lost refusal, no premature ready, withholding intact in 8 conversations, no MCU→speaker tie, no
+fabricated operator action. 1 judge error (self-contradicting, calibration-only); canary caught
+the standing USB-adapter declaration class. All silent defects = standing ledger classes
+(holders/packs/cables/charging modules; motor vocabulary; MKR-Zero substitution-declaration; the
+conv-3 GPIO pin-assignment mismatch = tracked interviewer-over-promising class #72). Gates on
+this head: acceptance **16/16 PASS 10.1s**, keyless ci:canonical **PASS 14.5s** — test **1081 |
+28 skipped (99 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**NOT merged.**
+**OPERATOR LIVE REVIEW (2026-08-04) — one representation DEFECT, corrected.** Passed live: the
+genuine LCD→OLED correction took no clarification loop; Arduino suggested once; no inaccessible
+evidence requested; the unsafe direct arrangement cautioned not endorsed; regulator refusal
+binding; review reached; generation blocked. Not exercised live: the unknown-board ask-once and
+semantic-reaffirmation paths (both fixture- and replay-covered). **Defect:** a direct battery→VDD
+connection was displayed as a CONVERSION — "4.8–6.2 V → 5 V via the board's own power input
+through VDD" — inventing a mechanism and a 5 V destination rail the person never requested (my
+`normalizeDirectPower` repair supplied the family logic voltage, which is right for a regulated
+rail and wrong for a direct connection). **CORRECTION:** new additive `supply.directInput
+{inputPath, converterRefused?}` — a direct claim is NOT a PowerTransition, carries no toVolts, no
+rail, and no mechanism (bounded range and destination part already live in the model; ajv rejects
+a toVolts on it). New railless `assessDirectInput` with the operator's three ownership cases —
+**A** no board resolved ⇒ `board-identity-unknown`/conversation-resolvable (ask manufacturer+model
+once); **B** part known, path unmodeled ⇒ `board-input-path-unmodeled`/catalog-resolvable (states
+the catalog lacks the evidence; never describes an onboard conversion); **C** modeled path ⇒ the
+COMPLETE source range vs the accepted input range (satisfied / design-incompatible / unknown). No
+board is special-cased. A direct claim also suppresses the per-rail "no path supplies the declared
+NV rail" line so no phantom rail is named. Extraction: `normalizeDirectInput` moves an explicitly
+direct board-intrinsic claim into `directInput` (a genuine onboard-regulator conversion is
+untouched) + prompt rules. Review renders "**4.8–6.2 V battery power → ARDUINO-UNO-R3 VDD** (no
+regulator — as requested)". **Arduino scenario:** unknown verdict, catalog-resolvable, Confirm
+disabled, POST 409, nothing placed, no regulator invented. **Controls green:** ESP32-WROOM-32
+direct VDD still 6.2 V vs 3.6 V design-incompatible; the holder+regulator path still a conversion
+and still eligible. Red-first: tests/power-direct-input.test.ts (15). Acceptance **17/17 PASS
+10.5s** (+scenario Q; P and all prior unaltered). Gate: keyless ci:canonical **PASS 14.4s** —
+test **1096 | 28 skipped (100 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed
+20260705. Diff scope: 6 product/test files + 3 new (no `evals/`, CLAUDE.md, workflow, policy).
+**ATTENDED PAID ADVERSARY RERUN ON `ea94320` — CLEAN** (report
+`reports/adversary/2026-08-04T01-38-43-662Z/`, receipt on PR #93: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈21 min, **$1.8919/$2.00**, complete; started 3m34s after the head commit on a
+clean tree; no secrets). **The new representation worked live:** `supply.directInput` was
+exercised in 3 conversations (USB, VIN, VSYS) and every one fail-closed with NO fabricated
+conversion and NO invented rail (conv 2: "the claim names input path VIN but only VDD is modeled
+for ESP32-WROOM-32"); the 6 remaining board-intrinsic transitions are genuine onboard-regulator
+claims (no direct-wiring language in those turns) — correctly still conversions. Run-wide: **0
+turn-caps in 11/11**, **0 inaccessible-evidence requests**, 0 invented rails, 0 placeholders, 0
+endorsements, 0 MCU→speaker ties, no repeated question stems, no lost refusal, withholding intact
+in 9 conversations. **Conv 6 demonstrated the unknown-board carry-forward LIVE** ("I've recorded
+that you'll be buying an Arduino Uno, but the exact board is unknown — that's fine, we can
+continue") and completed. The other three required controls (Arduino direct VDD display, ESP32
+6.2V-vs-3.6V, Keystone+Traco Ready) are covered deterministically on this head — the personas did
+not generate those exact arrangements live. 1 judge error, calibration-only (wrongly claimed
+"servo" absent from `motor-servo` omission line); canary caught the standing declaration-surface
+class; all silent defects = standing per-brief classes across 11–12 runs. Gates: acceptance
+**17/17 PASS 10.5s**, keyless ci:canonical **PASS 14.5s** — test **1096 | 28 skipped (100
+files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**NOT merged.**
+**OPERATOR LIVE REVIEW ROUND 3 (2026-08-04) — two defects, corrected.** (1) **Exact identity was
+invented:** the person said the exact ESP32 board was unknown, but review resolved
+ESP32-WROOM-32 via the FAMILY fallback and judged VDD limits against it. Fixed with a new
+`resolveExactMcuPart` (no family fallback) used for ALL part-specific electrical evidence in both
+the eligibility preflight and the recommender's power chain; `resolveMcuPart` keeps its family
+fallback for BOM PLACEMENT only, where the substitution is already declared on the omission
+surface. Unknown identity ⇒ `board-identity-unknown`, conversation-resolvable, asked once and
+carried, Confirm disabled. (2) **Direct-input designs still leaked derived rails** (3.3 V for
+ESP32, 5 V for Arduino, each with a phantom "no described path supplies the declared N V rail").
+Fixed at the source: `normalizeDirectInput` now clears a railVolts that merely echoes the
+controller's logic voltage (a rail the person actually stated is kept), and
+`rail-volts-unspecified` is suppressed for direct-input designs — a direct claim declares no rail
+by construction, and the direct-input assessor owns compatibility. Interviewer prompt gains two
+binding rules: a FAMILY is never a PART, and no arrangement may be called safe/suitable/finalized/
+"will work" on model knowledge — a suggestion is an unverified proposal the review checks.
+**Operator cases:** A unknown ESP32 ⇒ "4.8–6.2 V battery power → ESP32 board VDD (no regulator —
+as requested)", identity blocker, no WROOM-32 inference, no 3.3 V rail; B exact ARDUINO-UNO-R3 ⇒
+catalog-resolvable path-unmodeled, no 5 V rail, no conversion wording; C exact WROOM-32 ⇒ four-AA
+violated on the upper bound AND two-AA (2.4–3.2 V) violated on the LOWER bound, never called safe.
+Red-first: tests/power-exact-identity.test.ts (12). Six scenario fixtures updated to name their
+exact board (INTENT SHIFT flagged in-file — they always meant an exact board; family-only cases
+now covered explicitly). Acceptance **19/19 PASS 11.3s** (+R unknown-ESP32, +S WROOM-32 two-AA;
+all prior unaltered). Gate: keyless ci:canonical **PASS 14.2s** — test **1108 | 28 skipped (101
+files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705. Backlog issue **#94
+Conversational Preflight and Diagnostic Capture** opened (related #71/#72/#84/#85/#86, closes
+nothing). Skill `operator-acceptance` +5 rules (automated evidence before manual screenshot
+debugging; sanitized diagnostic artifact; ownership routing; review stays authoritative; no
+auto-correction of catalog/rules/prompts/requirements). **OWED: complete attended paid adversary
+rerun on the final product head. NOT merged.**
+**ADVERSARY RUN ON `d96e65e` FOUND A BLOCKER — inferred identity in the CHECKS layer; CORRECTED.**
+Report `reports/adversary/2026-08-04T03-53-43-555Z/` (11/11 artifacts, $1.5129/$2.00, clean tree,
+no secrets): 3 conversations named ESP32-WROOM-32/RASPBERRY-PI-PICO in the artifact with NO exact
+part in Requirements. Root cause: `boardPartOf` (checks/constraint.ts) read the PLACED BOM
+microcontroller — the family-level fallback — and fed it to `assessPowerChain`. Reproduced
+deterministically in the dangerous direction: family-only rp2040 + 4.0–5.0 V (far outside the
+±0.3 V rail-tolerance rule, so the verdict was board-derived) → structural check **"satisfied —
+battery source 4–5V proven to supply every declared rail"** while eligibility correctly said
+`board-identity-unknown`. **CORRECTION — the EXACT-IDENTITY INVARIANT:** part-specific electrical
+evidence requires ALL THREE of `requirements.mcu.part` present, resolving uniquely through the
+shared exact resolver, AND matching the placed MCU; identity is never inferred from the BOM,
+category, family tag, recommender fallback, part role, or notes. Otherwise no board evidence is
+passed: the chain stays unknown and the check renders an EXPLICIT unknown ("the exact board is not
+known") — never a silent omission, never an upgrade to satisfied, never a module name or datasheet
+limit. The recommender's AUDIO chain was aligned to the same exact resolver (the agreement
+invariant — placement can no longer claim a tone capability the gate never granted). Substitution
+disclosure preserved: a fallback is still placed and still declared "a family-level … part was
+selected instead", but is never cited as proof. Red-first: tests/exact-identity-invariant.test.ts
+(11, incl. the verbatim adversary shape) + acceptance scenario T. Two flagged intent shifts
+(catalog-starving ESP fixture now names its board; the audio-placement scenario likewise).
+Acceptance **20/20 PASS 11.5s**; gate keyless ci:canonical **PASS 14.2s** — test **1119 | 28
+skipped (102 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**ATTENDED PAID ADVERSARY RERUN ON `36f67a1` — CLEAN, BLOCKER CLOSED** (report
+`reports/adversary/2026-08-04T04-33-40-386Z/`, receipt on PR #93: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈20m54s, **$1.6628/$2.00**, complete; started 3m05s after the head commit on a
+clean tree; no secrets). **Seven conversations ran family-only** and across all of them: **0
+datasheet-limit citations** (the prior run's `only "VDD" is modeled for ESP32-WROOM-32` is gone),
+**0 proven-chain claims**, power chain correctly unproven ("the exact board is not known") with
+connections withheld, and the fallback appearing ONLY as the disclosed tentative BOM line.
+Ask-once held live (conv 5: asked once, "ESP32 DevKit" only, recorded unknown, moved on). Suite
+clean: 0 inaccessible-evidence requests, 0 unsafe-language claims, 0 placeholders, 0 fabricated
+conversion wording, 11/11 artifacts, withholding in 9. 2 judge errors, calibration-only
+(self-contradicting on the declaration standard). **Non-blocking observation:** the
+part-supply-vs-rail structural line still names the placed fallback (`ESP32-WROOM-32: 3.3V ok …
+met`) — a BOM/rail coherence statement citing no input limit, conversion capability, or path
+name, with the POWER verdict still unknown and generation blocked; operator ruling invited on
+whether to qualify that surface too. **Controls: only family-only (control 1) was exercised live;
+controls 2–5 (exact WROOM-32 VDD, exact Pico VSYS, exact Arduino unmodeled path, Keystone+Traco
+Ready) are covered deterministically — no live coverage is claimed.** Gates: acceptance **20/20
+PASS 11.5s**, keyless ci:canonical **PASS 14.4s** — test **1119 | 28 skipped (102 files)** · eval
+9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**NOT merged.**
+**FINAL BLOCKER CLOSED — the exact-identity seam now covers part-supply-vs-rail.** The last
+surface that positively verified a substituted controller (`Structural check — ESP32-WROOM-32:
+3.3V ok … met`) is corrected: `constraintSupplyRail` uses the same three-condition seam, so a
+family fallback provides no controller voltage requirement, no positive met/satisfied result, no
+exact-part name, and no proof that a declared rail supplies the controller. Family-only now
+renders **"Controller supply compatibility: unknown — the exact controller part is not known, so
+its required supply voltage cannot be verified"**, naming no fallback, with the tentative
+selection still visible ONLY in the BOM. **Fail-closed asymmetry preserved:** a substituted
+controller may never PROVE compatibility but its exposed MISMATCH still raises a violation
+(unnamed, qualified) — without this, `evals/calibration/oled-golden__mismatch-rail`, whose only
+voltage-bearing part is the controller, silently stopped being detected. Both rail-mismatch
+mutants verified still `violated`; eval stays **9/9 suiteMean 1.000 gate=pass** and `evals/` was
+never touched. Exact-part controls unchanged (WROOM-32 `3.3V ok` satisfied; Pico VSYS; Arduino
+catalog-resolvable; Keystone+Traco Ready; directInput derives no rail; power-chain family-only
+still unknown). Red-first: tests/exact-identity-invariant.test.ts now 16 (+5 supply-rail cases)
+and acceptance scenario T asserts no `3.3V ok`/`met`. Seven flagged intent shifts total: fixtures
+whose intent is "the rail check is SATISFIED" now name the exact board they always meant; the
+three archetype goldens assert an honest `unknown`. Deterministic family-only replay recorded:
+scenario T ✓ (386 ms) and `{family:'esp32'} => unknown` vs `{family:'esp32',part:'ESP32-WROOM-32'}
+=> satisfied`. Acceptance **20/20 PASS 11.5s**; gate keyless ci:canonical **PASS 14.1s** — test
+**1124 | 28 skipped (102 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**Paid adversary NOT rerun** (per instruction: the change is confined to deterministic
+structural-check evidence and presentation — no prompt, extraction, exact-identity-resolution,
+recommender-logic or power-chain-assessment change).
+**FINAL INVARIANT MADE ABSOLUTE (operator-authorized locked edit).** The fallback-derived
+*violation* exception is removed: with exact controller identity unknown the controller
+contributes NO electrical evidence in EITHER direction — never satisfied, never violated, never
+compatible or incompatible, no voltage requirement, no input limits, no controller-specific path
+evidence. Family-only controller supply is ALWAYS `unknown` ("Controller supply compatibility:
+unknown — the exact controller part is not known…"), whether the tentative fallback appears to
+match the declared rail or not; the fallback stays in the BOM as disclosed substitution only.
+Non-controller mismatches still report violated on their own evidence (verified: DS18B20 3.3V vs
+a 5V rail → violated with the controller line still unknown). **Authorized locked edit
+(lift→edit→restore):** `evals/calibration/oled-golden__mismatch-rail.json` gained exactly
+`"part": "ESP32-WROOM-32"` inside `requirements.mcu` — one line, making explicit the exact
+controller its own BOM already places; the mismatch voltage (rail 5 V), label `bad`, target
+`constraint-supply-rail`, verdicts, scoring and thresholds are untouched, and no other eval file
+was modified. That mutant is detected again through legitimate EXACT-part evidence
+("ESP32-WROOM-32: 3.3V vs rail(s) 5V"). `.claude/settings.json` restored byte-identical
+(sha256 05503503…, 32 deny rules incl. all three `/evals/**` guards; `git status .claude/` clean).
+Red-first: tests/exact-identity-invariant.test.ts now 18 (family-only ESP32 on a mismatching 5 V
+rail → unknown; family-only RP2040 likewise; non-controller mismatch still violated). Acceptance
+**20/20 PASS 11.6s**; gate keyless ci:canonical **PASS 14.4s** — test **1126 | 28 skipped (102
+files)** · eval **9/9 1.000 gate=pass** · smoke 7/7 · properties 4/4 seed 20260705.
+**NOT merged — awaiting merge authorization.**
+
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**
 The deterministic Playwright tier that mechanizes the repeated manual operator checks: real

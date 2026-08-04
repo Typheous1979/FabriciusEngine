@@ -60,7 +60,10 @@ describe('voltage honesty — RP2040-clean vs Uno-tension, side by side (#22, fl
   it('RP2040 (3.3V) with 3.3V I²C peripherals on a 3.3V rail: constraint-supply-rail SATISFIED (clean)', async () => {
     const req = applyRequirementsDefaults({
       projectType: 'indicator-display',
-      mcu: { family: 'rp2040' },
+      // INTENT SHIFT (final operator review of PR #93): part-specific supply evidence requires
+      // EXACT controller identity, so this "clean, satisfied" proof names the board it was always
+      // about. Family-only designs are honestly unknown — tests/exact-identity-invariant.test.ts.
+      mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
       supply: { railVolts: 3.3, source: 'usb' },
       functions: ['display-oled'],
       io: { ...DEFAULT_IO, i2c: 1 },

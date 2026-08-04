@@ -69,6 +69,25 @@ export interface PowerTransition {
   inputPath?: string;
 }
 
+/**
+ * A DIRECT source-to-input claim (operator live review of PR #93): the person wires the source
+ * straight to a named power input on the controller and no conversion exists — "four AA cells to
+ * the Arduino's VDD, no regulator". This is deliberately NOT a PowerTransition: a transition
+ * asserts a CONVERSION producing a destination rail, and forcing a direct connection through it
+ * fabricates both a mechanism ("the board's own power input") and a `toVolts` the person never
+ * requested. Everything else the check needs already exists in the model — the bounded range in
+ * `sourceVolts`, the destination family/part in `mcu` — so this carries only what is genuinely new.
+ *
+ * Like every claim here it is a CLAIM, never proof: checks/power-chain.ts judges it against the
+ * resolved board's modeled input path and nothing else.
+ */
+export interface DirectInputClaim {
+  /** The named input pin/path on the controller, verbatim ("VDD", "VIN", "VSYS"). */
+  inputPath: string;
+  /** True when the person explicitly refused a converter/regulator — BINDING downstream. */
+  converterRefused?: boolean;
+}
+
 /** The roles source hardware can play. Exactly one today; additive by design. */
 export const SOURCE_HARDWARE_ROLES = ['battery-holder'] as const;
 export type SourceHardwareRole = (typeof SOURCE_HARDWARE_ROLES)[number];
@@ -159,6 +178,9 @@ export interface Requirements {
     sourceHardware?: SourceHardware[];
     /** Power-chain feasibility (additive): described source→rail conversion CLAIMS (never proof). */
     transitions?: PowerTransition[];
+    /** A DIRECT source-to-input claim (additive): the source wired straight to a named controller
+     *  input with NO conversion. Never expressed as a transition — see DirectInputClaim. */
+    directInput?: DirectInputClaim;
   };
   io: IoCounts;
   functions: FunctionTag[];
@@ -266,6 +288,17 @@ export const requirementsSchema = {
               role: { enum: [...SOURCE_HARDWARE_ROLES] },
               part: { type: 'string' },
             },
+          },
+        },
+        // A DIRECT source-to-input claim (additive): no conversion, no destination rail, no
+        // toVolts — the bounded source and the destination part live in their own fields already.
+        directInput: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['inputPath'],
+          properties: {
+            inputPath: { type: 'string', minLength: 1 },
+            converterRefused: { type: 'boolean' },
           },
         },
         transitions: {

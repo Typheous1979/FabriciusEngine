@@ -1,0 +1,6 @@
+{
+  "description": "Scenario O (exact operator live transcript, turn 1): display suggestion delegated; ONE proposal with a short reason.",
+  "key": "I want a desk clock. What display do you suggest?",
+  "judge": { "done": false, "sufficient": false },
+  "reply": "I suggest a 16x2 LCD display — cheap, easy to read, and simple to wire. Sound good?"
+}

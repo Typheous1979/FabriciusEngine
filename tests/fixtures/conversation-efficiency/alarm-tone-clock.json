@@ -1,0 +1,82 @@
+{
+  "name": "alarm-tone-clock",
+  "description": "An alarm-tone clock: the audio pair proposed once and accepted with a bare affirmation, then display, power, and controller — zero repeats.",
+  "maxQuestions": 4,
+  "turns": [
+    {
+      "user": "An alarm clock that beeps at wake time.",
+      "judge": { "done": false, "sufficient": false },
+      "reply": "For the beep I suggest a small speaker driven by an amplifier — a TPA711 into a Same Sky CDS-25148-L100 works well at 3.3 V. Sound good?",
+      "asksTopic": "audio"
+    },
+    {
+      "user": "That works.",
+      "judge": {
+        "done": false,
+        "sufficient": false,
+        "decisions": [
+          {
+            "topic": "audio",
+            "kind": "proposal",
+            "detail": "TPA711 amplifier into a Same Sky CDS-25148-L100 speaker"
+          }
+        ]
+      },
+      "reply": "What should show the time — a small OLED display?",
+      "asksTopic": "display"
+    },
+    {
+      "user": "Yes, a 0.96 inch OLED.",
+      "judge": {
+        "done": false,
+        "sufficient": false,
+        "decisions": [{ "topic": "display", "kind": "decision", "detail": "0.96-inch OLED display" }]
+      },
+      "reply": "How is it powered — USB, or batteries?",
+      "asksTopic": "power source"
+    },
+    {
+      "user": "Four AA batteries, 4.8 to 6.2 volts, through a Traco TSR 1-2433.",
+      "judge": {
+        "done": false,
+        "sufficient": false,
+        "decisions": [
+          {
+            "topic": "power source",
+            "kind": "decision",
+            "detail": "four alkaline AAs, 4.8-6.2 V, through a Traco Power TSR 1-2433"
+          }
+        ]
+      },
+      "reply": "And the microcontroller — an ESP32, or should I pick?",
+      "asksTopic": "microcontroller"
+    },
+    {
+      "user": "ESP32 please.",
+      "judge": {
+        "done": true,
+        "sufficient": true,
+        "decisions": [{ "topic": "microcontroller", "kind": "decision", "detail": "ESP32-WROOM-32" }]
+      }
+    }
+  ],
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "transitions": [{ "toVolts": 3.3, "via": "part", "part": "Traco Power TSR 1-2433" }]
+    },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 1, "i2c": 1, "spi": 0, "uart": 0 },
+    "functions": ["display-oled", "rtc", "speaker", "audio-amplifier"],
+    "audio": {
+      "capability": "simple-tone",
+      "speakerPart": "Same Sky CDS-25148-L100",
+      "amplifierPart": "TPA711"
+    },
+    "constraints": [{ "kind": "battery-powered", "value": true }],
+    "notes": "Alarm-tone clock: TPA711 + Same Sky CDS-25148-L100 accepted from the assistant's suggestion; OLED display; four AAs through the Traco regulator."
+  }
+}

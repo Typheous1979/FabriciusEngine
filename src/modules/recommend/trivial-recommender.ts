@@ -173,6 +173,22 @@ async function firstInCategory(
  * board than the recommender would select. Named part first (exact mpn), else the family's
  * MCU_QUERIES lookup; 'none' resolves nothing.
  */
+/**
+ * EXACT controller identity only — no family fallback (operator live review of PR #93). Knowing
+ * the FAMILY is not knowing the PART: resolving "an ESP32" to ESP32-WROOM-32 and then applying
+ * that module's VDD limits invents an identity the person never gave, and decides a safety
+ * question against a board they may not own. Part-specific electrical evidence must come through
+ * THIS resolver; `resolveMcuPart` below keeps the family fallback for BOM placement, where the
+ * substitution is declared honestly on the omission surface.
+ */
+export async function resolveExactMcuPart(
+  req: Requirements,
+  provider: ComponentSearchProvider,
+): Promise<Part | null> {
+  if (req.mcu.part === undefined) return null;
+  return (await provider.resolveExact(req.mcu.part)) ?? null;
+}
+
 export async function resolveMcuPart(
   req: Requirements,
   provider: ComponentSearchProvider,
@@ -388,7 +404,10 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
   // SATISFIED and the pieces genuinely resolved; an unknown or violated chain places nothing (the
   // fail-closed withhold pass in serialize() then withholds every power tie).
   const converters = await resolveConverterClaims(req, provider);
-  const powerChain = assessPowerChain(req, mcuPart ?? undefined, {
+  // The power chain judges part-specific limits, so it takes EXACT identity only — never the
+  // family-level placement fallback (operator live review of PR #93).
+  const exactMcuPart = await resolveExactMcuPart(req, provider);
+  const powerChain = assessPowerChain(req, exactMcuPart ?? undefined, {
     converterFor: (claim) => (claim.part !== undefined ? converters.get(claim.part) : undefined),
   });
   const powerHardware: Selected[] = [];
@@ -444,7 +463,11 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
     audioParts.speaker = resolved.speaker;
     const support = resolved.support;
     audioChain = assessAudioChain(req, {
-      mcuPart: mcuPart ?? undefined,
+      // EXACT identity here too (the agreement invariant): the controller's modeled tone-output
+      // capability is part-specific evidence, and the eligibility gate already assesses audio with
+      // the exact board — passing the family fallback here would let placement claim a capability
+      // the gate never granted.
+      mcuPart: exactMcuPart ?? undefined,
       amplifier: audioParts.amplifier ?? undefined,
       speaker: audioParts.speaker ?? undefined,
       railProven: !powerChain.engaged || powerChain.status === 'satisfied',

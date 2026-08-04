@@ -57,6 +57,32 @@ export const REPLAY_SCENARIO_SCHEMA = {
         done: { type: 'boolean' },
         sufficient: { type: 'boolean' },
         missing: { type: 'string' },
+        // the decision-continuity delta (feat/conversation-efficiency) — same shape as the
+        // registered CompletionJudgment schema
+        decisions: {
+          type: 'array',
+          maxItems: 12,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['topic', 'kind', 'detail'],
+            properties: {
+              topic: { type: 'string', minLength: 1 },
+              kind: {
+                enum: [
+                  'decision',
+                  'proposal',
+                  'rejection',
+                  'constraint',
+                  'contradiction',
+                  'asked',
+                  'unresolved',
+                ],
+              },
+              detail: { type: 'string', minLength: 1 },
+            },
+          },
+        },
       },
     },
     reply: { type: 'string', minLength: 1 },

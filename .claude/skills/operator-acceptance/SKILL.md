@@ -50,3 +50,46 @@ presentation models — over reviewed replay fixtures. It is keyless and network
 10. Never weaken a product gate to make a scenario pass — no test-mode bypasses in product code. If
     a scenario can only pass by changing product behavior, prompts, catalog data, safety logic, or
     API semantics, STOP and report the conflict to the operator instead of changing them.
+
+## Conversation-efficiency invariants (feat/conversation-efficiency — binding for future work)
+
+11. **No repeated semantic questions.** A topic the decision ledger records as decided or
+    constrained is settled — conversation changes must keep the efficiency-fixture regression
+    ceilings (tests/conversation-efficiency.test.ts) green: repeated-question count stays ZERO and
+    question counts stay at or under the reviewed per-fixture ceilings. Raising a ceiling is a
+    reviewed decision recorded in the PR, never a silent edit.
+12. **Suggestions are provisional until accepted.** An assistant suggestion is a `proposal` in the
+    carried ledger, promoted to a `decision` only by the person (a bare "yes"/"sounds good"
+    resolves the most recent proposal deterministically — never by model interpretation alone).
+13. **Explicit constraints take precedence.** User corrections and refusals override earlier
+    suggestions, inferred defaults, and provisional values; superseded values must not reach
+    Requirements Review. An active contradiction blocks ready-for-review until ONE targeted
+    clarification resolves it — never a guessed resolution.
+14. **No placeholder leakage.** Literal <UNKNOWN>/UNKNOWN/N/A/TBD must never be user-visible as a
+    part name, requirement, note, omission entry, or reply (scrub + reply guard are product code;
+    scenario m locks it end-to-end). Uncertainty is an absent optional value or a typed unresolved
+    condition, never a placeholder and never a silent default.
+15. **Automated replay evidence before manual review.** Any conversation/extraction change runs
+    `npm run acceptance:keyless` (scenarios i–s cover the efficiency, deadlock, and power
+    representation contracts) and the unit suite BEFORE requesting a manual walk, and — because
+    prompts/extraction are safety surfaces — a complete attended paid adversary run on the final
+    head before merge. **Never debug a live review by repeated manual screenshotting**: reproduce
+    the failure as a replay fixture first, then fix against it.
+16. **A failed live review produces a sanitized diagnostic artifact**, not just a screenshot: the
+    extracted Requirements, the decision-ledger state, and each blocker's code / ownership /
+    subject / remediation — with no provider secrets and no full transcript by default. That
+    artifact is what a fix and its regression test are built from (tracked by the Conversational
+    Preflight and Diagnostic Capture issue).
+17. **Route by blocker ownership, and say which one you are looking at:**
+    - *conversation-resolvable* → the person can answer it; ONE targeted question, asked once;
+    - *catalog-resolvable* → more conversation can never fix it; log the gap and proceed to
+      Requirements Review;
+    - *design-incompatible* → the arrangement itself cannot work; explain it and offer only
+      alternatives that pass the deterministic check.
+18. **Requirements Review stays authoritative.** The conversation never decides safety, never
+    describes an unverified electrical arrangement as safe/suitable/finalized/"will work", and
+    never treats a controller FAMILY as an exact part — part-specific limits require exact
+    identity.
+19. **Never auto-correct the catalog, the deterministic rules, the prompts, or the user's stated
+    requirements** to make a review pass. Each is a human-approved change; a test or fixture that
+    can only pass by mutating one of them is a finding to report, not a thing to edit.

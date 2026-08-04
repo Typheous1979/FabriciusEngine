@@ -116,6 +116,20 @@ export function RequirementsReviewScreen({
                   </dd>
                 </span>
               ))}
+              {/* A DIRECT source-to-input claim (operator live review): shown as the connection
+                  the person actually asked for — bounded source straight into the named input.
+                  Never a "conversion", never a destination rail, never a derived voltage. */}
+              {model.power.directInput !== undefined && (
+                <span style={{ display: 'contents' }}>
+                  <dt>Direct connection</dt>
+                  <dd>
+                    {`${model.power.directInput.sourceLabel} → ${model.power.directInput.destination} ${model.power.directInput.inputPath}`}
+                    {model.power.directInput.converterRefused && ' (no regulator — as requested)'}
+                    {' — '}
+                    <em>{model.power.directInput.note}</em>
+                  </dd>
+                </span>
+              )}
               {model.power.sourceHardware !== undefined && (
                 <span style={{ display: 'contents' }}>
                   <dt>Source hardware</dt>

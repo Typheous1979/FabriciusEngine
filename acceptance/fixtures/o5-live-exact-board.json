@@ -1,0 +1,23 @@
+{
+  "description": "Scenario O turn 5 (live defect 4 corrected): the exact module resolves; extraction represents the DIRECT claim honestly — source 4.8-6.2 V into VDD, logic rail 3.3 V, NO invented 4.8 V destination — and review must show the 6.2 V vs 3.6 V design-incompatible violation.",
+  "key": "It's an ESP32-WROOM-32.",
+  "judge": {
+    "done": true,
+    "sufficient": true,
+    "decisions": [{ "topic": "microcontroller", "kind": "decision", "detail": "ESP32-WROOM-32" }]
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "transitions": [{ "toVolts": 3.3, "via": "board-intrinsic", "inputPath": "VDD" }]
+    },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 1, "spi": 0, "uart": 0 },
+    "functions": ["display-lcd", "rtc"],
+    "constraints": [{ "kind": "battery-powered", "value": true }],
+    "notes": "Desk clock with the accepted 16x2 LCD; four alkaline AA cells 4.8-6.2 V wired directly to the ESP32-WROOM-32 VDD; regulator explicitly refused."
+  }
+}

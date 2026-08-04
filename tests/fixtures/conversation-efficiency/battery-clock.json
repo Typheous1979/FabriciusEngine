@@ -1,0 +1,71 @@
+{
+  "name": "battery-clock",
+  "description": "A battery-powered clock with suggested components: one proposal accepted by a bare affirmation, the regulator suggested and accepted, zero repeats.",
+  "maxQuestions": 4,
+  "turns": [
+    {
+      "user": "A battery-powered clock. What display do you suggest?",
+      "judge": { "done": false, "sufficient": false },
+      "reply": "I suggest a 0.96-inch OLED — crisp and low-power over I2C. Sound good?",
+      "asksTopic": "display"
+    },
+    {
+      "user": "Sounds good.",
+      "judge": {
+        "done": false,
+        "sufficient": false,
+        "decisions": [{ "topic": "display", "kind": "proposal", "detail": "0.96-inch OLED display" }]
+      },
+      "reply": "For the battery: how many cells and what kind — for example four alkaline AAs?",
+      "asksTopic": "battery"
+    },
+    {
+      "user": "Four alkaline AAs, they run 4.8 to 6.2 volts.",
+      "judge": {
+        "done": false,
+        "sufficient": false,
+        "decisions": [
+          { "topic": "battery", "kind": "decision", "detail": "four alkaline AA cells, 4.8-6.2 V" }
+        ]
+      },
+      "reply": "Those cells sit above 3.3 V, so the clock needs a step-down stage — I suggest a Traco Power TSR 1-2433 regulator to make the 3.3 V rail. Sound good?",
+      "asksTopic": "regulator"
+    },
+    {
+      "user": "Yes.",
+      "judge": {
+        "done": false,
+        "sufficient": false,
+        "decisions": [
+          { "topic": "regulator", "kind": "proposal", "detail": "Traco Power TSR 1-2433 regulator" }
+        ]
+      },
+      "reply": "Which microcontroller would you like — or should I pick one?",
+      "asksTopic": "microcontroller"
+    },
+    {
+      "user": "Use your recommendation.",
+      "judge": {
+        "done": true,
+        "sufficient": true,
+        "decisions": [
+          { "topic": "microcontroller", "kind": "decision", "detail": "delegated — ESP32-WROOM-32" }
+        ]
+      }
+    }
+  ],
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "transitions": [{ "toVolts": 3.3, "via": "part", "part": "Traco Power TSR 1-2433" }]
+    },
+    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 1, "spi": 0, "uart": 0 },
+    "functions": ["display-oled", "rtc"],
+    "constraints": [{ "kind": "battery-powered", "value": true }],
+    "notes": "Battery-powered clock: four alkaline AAs through a Traco Power TSR 1-2433 to a 3.3 V rail, 0.96-inch OLED display."
+  }
+}

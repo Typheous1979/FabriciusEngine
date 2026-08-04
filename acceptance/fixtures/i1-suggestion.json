@@ -1,0 +1,12 @@
+{
+  "description": "Scenario I opener: the user delegates a display choice; the assistant offers exactly ONE proposal with a short reason. The judge reports the proposal delta.",
+  "key": "I want a small desk clock. What display do you suggest?",
+  "judge": {
+    "done": false,
+    "sufficient": false,
+    "decisions": [
+      { "topic": "display", "kind": "proposal", "detail": "0.96-inch OLED display" }
+    ]
+  },
+  "reply": "For a small desk clock I suggest a 0.96-inch OLED display — crisp, low power, and easy to wire over I2C. Sound good?"
+}

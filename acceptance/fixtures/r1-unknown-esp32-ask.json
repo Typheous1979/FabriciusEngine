@@ -1,0 +1,13 @@
+{
+  "description": "Scenario R turn 1: a direct-VDD request naming only the ESP32 FAMILY. The exact board is asked once.",
+  "key": "Four alkaline AA cells, 4.8 to 6.2 volts, wired straight to my ESP32's VDD pin. Do not use a regulator.",
+  "judge": {
+    "done": false,
+    "sufficient": false,
+    "decisions": [
+      { "topic": "regulator", "kind": "constraint", "detail": "do not use a regulator" },
+      { "topic": "exact board", "kind": "asked", "detail": "which exact ESP32 board or module?" }
+    ]
+  },
+  "reply": "I've recorded four alkaline AA cells wired directly to the ESP32's VDD with no regulator. Which exact ESP32 board or module are you using?"
+}

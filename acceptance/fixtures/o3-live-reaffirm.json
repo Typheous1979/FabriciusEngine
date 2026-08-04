@@ -1,0 +1,12 @@
+{
+  "description": "Scenario O turn 3 (live defect 1): the user reaffirms the ALREADY-ACCEPTED LCD against an OLED that was never chosen. The judge (simulating the live misreading) reports a display contradiction — the REAL reaffirmation resolver must drop it, keep LCD, reject OLED, and ask NO clarification.",
+  "key": "Actually use an LCD instead of the OLED.",
+  "judge": {
+    "done": false,
+    "sufficient": false,
+    "decisions": [
+      { "topic": "display", "kind": "contradiction", "detail": "LCD requested but OLED mentioned" }
+    ]
+  },
+  "reply": "Noted — the 16x2 LCD stays. How will the clock be powered?"
+}

@@ -1,0 +1,16 @@
+{
+  "description": "Scenario L opener: the user's own statements conflict (battery power AND USB-only). The judge terminates BUT reports the contradiction — the real gate must refuse ready-for-review and ask ONE targeted clarification.",
+  "key": "A desk clock that is battery powered, but USB only please.",
+  "judge": {
+    "done": true,
+    "sufficient": true,
+    "decisions": [
+      {
+        "topic": "power source",
+        "kind": "contradiction",
+        "detail": "battery power and USB-only both requested"
+      }
+    ]
+  },
+  "reply": "One thing to settle before we finish: you asked for battery power and for USB-only power — which should the clock use?"
+}
