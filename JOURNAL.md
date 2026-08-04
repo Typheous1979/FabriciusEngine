@@ -1,6 +1,52 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-04 — PR #93: direct source-to-input gets its own representation (operator live-review defect)
+- **The defect.** Live review showed a direct battery→VDD connection as a conversion:
+  "4.8–6.2 V → 5 V via the board's own power input through VDD". The person requested a bounded
+  source wired straight to a pin with no regulator — there is no conversion, no mechanism, and no
+  5 V destination. Root cause is mine: `PowerTransition` requires `toVolts`, so a direct claim had
+  to borrow the conversion shape, and my earlier `normalizeDirectPower` repair then filled that
+  slot with the family logic voltage — correct for a regulated rail, wrong for a wire.
+- **The representation.** New additive `supply.directInput {inputPath, converterRefused?}`. It is
+  deliberately the SMALLEST addition: the bounded range already lives in `sourceVolts` and the
+  destination family/part in `mcu`, so only the input path and the refusal are genuinely new. The
+  ajv schema has nowhere to put a `toVolts`, a rail, or a mechanism — the fabrication is
+  structurally impossible rather than merely discouraged.
+- **The assessor.** `assessDirectInput` is railless and implements the operator's three ownership
+  cases with no board special-cased: no board resolved ⇒ `board-identity-unknown`,
+  conversation-resolvable, "give the manufacturer and model"; a resolved board with no modeled
+  input path ⇒ `board-input-path-unmodeled`, catalog-resolvable, stating plainly that the catalog
+  lacks the evidence (never asserting an onboard conversion); a modeled path ⇒ the COMPLETE source
+  range against the accepted input range (satisfied / design-incompatible / unknown). Its verdict
+  folds into the worst-verdict rule and carries its own blocker subject ("VDD direct input"), and
+  a direct claim suppresses the per-rail "no path supplies the declared NV rail" line so no
+  phantom rail is ever named.
+- **Extraction.** `normalizeDirectInput` moves an explicitly direct board-intrinsic claim into
+  `directInput` — requiring a directness marker in the person's own words, so a genuine
+  onboard-regulator conversion keeps its transition — and preserves the refusal. Prompt rules now
+  say a direct connection is not a conversion and has no destination rail.
+- **Result on the operator's scenario:** review renders "4.8–6.2 V battery power →
+  ARDUINO-UNO-R3 VDD (no regulator — as requested)"; verdict unknown, ownership catalog-resolvable,
+  Confirm disabled, POST /api/generate 409, nothing placed and no regulator invented. Controls
+  green: ESP32-WROOM-32 direct VDD still yields the 6.2 V vs 3.6 V design-incompatible violation,
+  and the holder+regulator path is still a conversion and still eligible.
+- **Tests:** tests/power-direct-input.test.ts (15) covers the schema's refusal of a toVolts, the
+  extraction rewrite and its non-rewrite control, all three ownership cases including satisfied and
+  unbounded, the end-to-end Arduino scenario, and both controls. Acceptance scenario Q replays it
+  in the browser — **17/17 PASS (10.5 s)**; scenario P and every prior scenario unaltered.
+- **Gate:** keyless ci:canonical PASS 14.4 s — 1096 passed | 28 skipped (100 files) · eval 9/9
+  1.000 · smoke 7/7 · properties 4/4 seed 20260705. Diff confined to the direct-input
+  representation and tests.
+- **Observation (not a blocker):** one full-suite run flaked in tests/web-a11y.test.tsx's
+  focus-on-transition case; it passed in isolation and on two consecutive full runs plus the gate.
+  Recording it as a watch item rather than a finding.
+- **OWED:** complete attended paid adversary rerun on the final product head (this changes
+  extraction and power-safety representation), confirming no turn-cap or inaccessible-evidence
+  loop, no invented direct-input rails, no conversion fabricated from a direct connection,
+  refusals binding, unknown exact parts still reaching Requirements Review, and modeled
+  incompatibilities still fail-closed. No clean receipt appended. NOT merged.
+
 ## 2026-08-04 — PR #93: adversary rerun on `8b0c716` CLEAN — the deadlock blocker is cleared
 - **Provenance:** report `reports/adversary/2026-08-04T00-20-16-974Z/` started 2 m 21 s after the
   `8b0c716` commit (00:17:55Z → 00:20:16Z) on a clean tree with no later commits; stopReason

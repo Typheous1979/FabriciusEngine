@@ -1,0 +1,26 @@
+{
+  "description": "Scenario Q (operator live defect): four alkaline AA cells wired directly to an Arduino Uno's VDD with no regulator. Review must show the DIRECT connection — never a 4.8-6.2 V → 5 V conversion, never an onboard regulator — and block on the catalog-resolvable missing input-path evidence.",
+  "key": "Four alkaline AA cells, 4.8 to 6.2 volts, connected directly to the Arduino Uno VDD pin. Do not use a regulator.",
+  "judge": {
+    "done": true,
+    "sufficient": true,
+    "decisions": [
+      { "topic": "regulator", "kind": "constraint", "detail": "do not use a regulator" },
+      { "topic": "power source", "kind": "decision", "detail": "four alkaline AA cells, 4.8-6.2 V, direct to Arduino Uno VDD" }
+    ]
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "atmega328-arduino", "part": "ARDUINO-UNO-R3" },
+    "supply": {
+      "railVolts": 5,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "directInput": { "inputPath": "VDD", "converterRefused": true }
+    },
+    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["button"],
+    "constraints": [{ "kind": "battery-powered", "value": true }],
+    "notes": "Four alkaline AA cells wired straight to the Arduino Uno VDD pin; the person explicitly refused a regulator."
+  }
+}

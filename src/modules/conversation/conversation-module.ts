@@ -132,6 +132,53 @@ const FAMILY_LOGIC_VOLTS: Partial<Record<string, number>> = {
   'atmega328-arduino': 5,
 };
 
+/**
+ * A DIRECT connection stated in the person's own words — "straight to VDD", "directly to the
+ * board's power input", "wired to VIN with no regulator". Deliberately requires an explicit
+ * directness marker: an ordinary onboard-regulator claim ("the board's regulator steps it down")
+ * is a conversion and must keep its transition.
+ */
+const DIRECT_CONNECTION_RE =
+  /\b(straight|direct(ly)?)\b[^.?!]{0,40}\b(to|into)\b|\bno (regulator|converter|step[- ]down)\b|\bwithout (a )?(regulator|converter)\b|\bdo not use a (regulator|converter)\b/i;
+
+const CONVERTER_REFUSAL_RE =
+  /\bno (regulator|converter|step[- ]down)\b|\bwithout (a )?(regulator|converter)\b|\bdo not use a (regulator|converter)\b|\bdon'?t use a (regulator|converter)\b/i;
+
+/**
+ * Rewrite a board-intrinsic transition that is really a DIRECT source-to-input connection into
+ * `supply.directInput` (operator live review of PR #93). The live defect: "four AA cells straight
+ * to the Arduino's VDD, no regulator" extracted as a CONVERSION — "4.8–6.2 V → 5 V via the board's
+ * own power input through VDD" — inventing both a mechanism and a destination rail the person
+ * never requested. A conversion claim the person genuinely described (an onboard regulator) is
+ * untouched; only an explicitly DIRECT arrangement moves, and it keeps its input path and its
+ * refusal verbatim.
+ */
+export function normalizeDirectInput(
+  raw: Partial<Requirements>,
+  userText: string,
+): Partial<Requirements> {
+  const supply = raw.supply;
+  if (supply === undefined || supply.directInput !== undefined) return raw;
+  if (!DIRECT_CONNECTION_RE.test(userText)) return raw;
+  const intrinsic = (supply.transitions ?? []).filter(
+    (t) => t.via === 'board-intrinsic' && t.inputPath !== undefined,
+  );
+  if (intrinsic.length !== 1) return raw;
+
+  const out: Partial<Requirements> = structuredClone(raw);
+  const claim = (out.supply?.transitions ?? []).find(
+    (t) => t.via === 'board-intrinsic' && t.inputPath !== undefined,
+  );
+  if (out.supply === undefined || claim?.inputPath === undefined) return raw;
+  out.supply.transitions = (out.supply.transitions ?? []).filter((t) => t !== claim);
+  if (out.supply.transitions.length === 0) delete out.supply.transitions;
+  out.supply.directInput = {
+    inputPath: claim.inputPath,
+    ...(CONVERTER_REFUSAL_RE.test(userText) ? { converterRefused: true } : {}),
+  };
+  return out;
+}
+
 export function normalizeDirectPower(
   raw: Partial<Requirements>,
   userText: string,
@@ -227,7 +274,8 @@ Power source and conversion guidance (claims, never proof):
 - When a regulator or voltage-conversion step is described — the board's own onboard regulator, or a separate converter part — record it in supply.transitions as a CLAIM: {toVolts, via: "board-intrinsic" or "part", part where named, inputPath where named (for example "VSYS"), fromVolts where stated}. A described conversion is what the person BELIEVES, not a verified fact; a deterministic step verifies claims against catalog data downstream. There is no way to mark a transition verified, and you must not imply one.
 - Record a converter's part name EXACTLY as the person stated it — manufacturer and part number verbatim (for example "Traco Power TSR 1-2433"). Never paraphrase a named part into a generic description, never shorten it, and never set part to a description like "a step-down converter" — when the person truly named no part, leave part unset.
 - Source HARDWARE is not a conversion path. A named battery holder (for example "Keystone Electronics 2478") goes in supply.sourceHardware as {role: "battery-holder", part: "<the name verbatim>"}. NEVER put a holder — or any part name — into a transition's inputPath: inputPath is ONLY a named electrical input pin or path on the CONVERTER or board, such as "VIN" or "VSYS". When the person names no input pin, leave inputPath unset — a converter with exactly one modeled input resolves it deterministically downstream; never guess a pin from nearby prose, another part's name, or the word "through".
-- NEVER invent a converter, regulator, or conversion step the person did not describe. An explicit refusal — "do not use a regulator", "connect it directly" — is BINDING: record the direct arrangement they stated as a transition claiming the board's own power input (via "board-intrinsic", inputPath naming the pin they connect to, for example "VDD"), with NO converter part. The deterministic verification will judge whether that direct arrangement works; your job is to record it faithfully, not to fix it.
+- NEVER invent a converter, regulator, or conversion step the person did not describe. An explicit refusal — "do not use a regulator", "connect it directly" — is BINDING: record the direct arrangement in supply.directInput as {inputPath: "<the pin they named, e.g. VDD>", converterRefused: true when they refused one}, and put NOTHING in transitions for it. A direct connection is NOT a conversion: it has no destination rail and no toVolts, so never express it as a transition and never invent a voltage for it. The deterministic verification will judge whether that direct arrangement works; your job is to record it faithfully, not to fix it.
+- Use transitions ONLY for a real conversion the person described — a separate converter part, or the board's own regulator stepping one voltage down to another. If they described a regulator or converter doing the work, that is a transition; if they described wiring the source straight to a pin, that is supply.directInput.
 - The person's explicit statements OVERRIDE assistant suggestions. When an assistant turn proposed a different arrangement (for example adding a step-down converter) and the person declined it or never accepted it, extract what the PERSON stated — an assistant suggestion never replaces an explicit user constraint.
 - Never replace a stated minimum-maximum range with a midpoint, an average, or a single number: "somewhere between 4.8 and 6.2 volts" extracts as minVolts 4.8 and maxVolts 6.2. A fromVolts midpoint (for example 5.5) loses the range the safety decision needs and must not stand in for the stated bounds.
 - For a DIRECT source-to-input claim ("straight to VDD"), the transition's toVolts is the LOGIC rail that input feeds (3.3 for an ESP32-family board), and never set toVolts or railVolts to the source's minimum, maximum, midpoint, or nominal voltage — the person requested a bounded source into a named input, not a new rail at the battery's voltage. The deterministic check compares the SOURCE RANGE against the input's documented limits from the catalog; an invented destination voltage corrupts that comparison.
@@ -304,7 +352,9 @@ export class LlmConversationModule implements ConversationModule {
       .map((t) => t.content)
       .join('\n');
     const req = applyRequirementsDefaults(
-      normalizeDirectPower(scrubPlaceholders(raw, userText), userText),
+      // Order matters: move a direct connection OUT of the transition list first, then repair any
+      // source-derived voltage left on a genuine conversion claim.
+      normalizeDirectPower(normalizeDirectInput(scrubPlaceholders(raw, userText), userText), userText),
     );
     const result = validateRequirements(req);
     return { valid: result.valid, errors: result.errors, req };

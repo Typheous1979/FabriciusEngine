@@ -24,7 +24,7 @@
 // Structural/decidable only: this asserts nothing about electrical correctness or safety (ADR-0013
 // §10; SPEC §4) — it records what is PROVEN, what is IMPOSSIBLE, and what is UNKNOWN.
 
-import type { Requirements, SourceVolts } from '../shared/models/requirements';
+import type { DirectInputClaim, Requirements, SourceVolts } from '../shared/models/requirements';
 import { BATTERY_CELL_RANGES, SUPPORTED_CHEMISTRIES } from '../shared/models/battery-chemistry';
 import type { Part } from '../shared/models/part';
 import type { CheckStatus } from './types';
@@ -204,6 +204,22 @@ export interface TransitionVerdict {
   remediation?: string;
 }
 
+/**
+ * The verdict on a DIRECT source-to-input claim (operator live review of PR #93). Deliberately
+ * railless: a direct connection produces no destination rail, so there is no `toVolts` here to
+ * fabricate. Judged ONLY against the resolved board's modeled input path — no board is
+ * special-cased, and an unmodeled path is a catalog gap, never an assumed onboard conversion.
+ */
+export interface DirectInputVerdict {
+  /** The input path the person named, verbatim. */
+  inputPath: string;
+  status: CheckStatus;
+  reason: string;
+  code: string;
+  ownership: BlockerOwnership;
+  remediation?: string;
+}
+
 export interface PowerChainAssessment {
   /** False on legacy shapes — nothing below applies and no behavior changes. */
   engaged: boolean;
@@ -211,13 +227,99 @@ export interface PowerChainAssessment {
   status: CheckStatus;
   source: ResolvedSourceRange;
   verdicts: TransitionVerdict[];
+  /** Present exactly when the supply carries a DIRECT source-to-input claim. */
+  directInput?: DirectInputVerdict;
   /** Novice-readable unresolved lines (empty when satisfied). */
   unresolved: string[];
 }
 
+/**
+ * Judge a DIRECT source-to-input claim. Three deterministic cases, in order (the operator's
+ * ownership rules): no board resolved => the CONVERSATION can fix it; a resolved board with no
+ * modeled input path => the CATALOG lacks the evidence; a modeled path => compare the complete
+ * source range against the accepted input range. Nothing about a rail is asserted anywhere.
+ */
+export function assessDirectInput(
+  claim: DirectInputClaim,
+  boardPart: Part | undefined,
+  source: ResolvedSourceRange,
+  boardLabel: string,
+): DirectInputVerdict {
+  const base = { inputPath: claim.inputPath };
+  if (boardPart === undefined) {
+    return {
+      ...base,
+      status: 'unknown',
+      reason: `the direct connection to ${claim.inputPath} cannot be verified — the exact board is not known, so its accepted input range cannot be checked`,
+      code: 'board-identity-unknown',
+      ownership: 'conversation-resolvable',
+      remediation:
+        'Return to the conversation and give the board\'s manufacturer and model/part number (for example "Espressif ESP32-WROOM-32").',
+    };
+  }
+  const capability = boardPowerPath(boardPart);
+  if (capability === undefined) {
+    return {
+      ...base,
+      status: 'unknown',
+      reason: `the direct connection to ${claim.inputPath} cannot be verified — the catalog has no modeled power-input path for ${boardPart.mpn}, so its accepted input range is unknown`,
+      code: 'board-input-path-unmodeled',
+      ownership: 'catalog-resolvable',
+    };
+  }
+  if (claim.inputPath.toUpperCase() !== capability.path.toUpperCase()) {
+    return {
+      ...base,
+      status: 'unknown',
+      reason: `the claim names input path "${claim.inputPath}" but only "${capability.path}" is modeled for ${boardPart.mpn} — one path's capability is never applied to another`,
+      code: 'board-power-path-borrowed',
+      ownership: 'catalog-resolvable',
+    };
+  }
+  const upper = knownUpperBound(source);
+  if (upper !== undefined && upper > capability.acceptedMaxVolts) {
+    return {
+      ...base,
+      status: 'violated',
+      reason: `the source can reach ${upper}V but ${boardPart.mpn} ${capability.path} accepts at most ${capability.acceptedMaxVolts}V (${capability.evidence})`,
+      code: 'direct-input-range-violated',
+      ownership: 'design-incompatible',
+    };
+  }
+  if (!source.bounded || source.minVolts === undefined || source.maxVolts === undefined) {
+    return {
+      ...base,
+      status: 'unknown',
+      reason: `the source voltage range is not established (${source.detail}) — a nominal voltage alone never proves a direct connection is safe`,
+      code: 'source-range-unbounded',
+      ownership: 'conversation-resolvable',
+    };
+  }
+  if (source.minVolts < capability.acceptedMinVolts) {
+    return {
+      ...base,
+      status: 'violated',
+      reason: `the source can fall to ${source.minVolts}V, below the ${capability.acceptedMinVolts}V minimum ${capability.path} accepts (${capability.evidence})`,
+      code: 'direct-input-range-violated',
+      ownership: 'design-incompatible',
+    };
+  }
+  return {
+    ...base,
+    status: 'satisfied',
+    reason: `${boardLabel} ${capability.path} accepts ${capability.acceptedMinVolts}–${capability.acceptedMaxVolts}V and the source is ${source.minVolts}–${source.maxVolts}V — ${capability.evidence}`,
+    code: 'direct-input-satisfied',
+    ownership: 'design-incompatible',
+  };
+}
+
 /** Engagement is decided ONLY by the new power-chain fields — never by legacy shapes. */
 export function powerChainEngaged(supply: Requirements['supply']): boolean {
-  return supply.sourceVolts !== undefined || (supply.transitions?.length ?? 0) > 0;
+  return (
+    supply.sourceVolts !== undefined ||
+    (supply.transitions?.length ?? 0) > 0 ||
+    supply.directInput !== undefined
+  );
 }
 
 const near = (a: number, b: number): boolean => Math.abs(a - b) <= SUPPLY_TOLERANCE_V;
@@ -284,6 +386,12 @@ export function assessPowerChain(
     }
 
     if (claims.length === 0) {
+      // A DIRECT source-to-input claim IS the described way this board is fed: its own verdict
+      // (below) carries the truth, so re-reporting the rail as undescribed would double-count one
+      // root cause — and would name a destination rail the person never requested.
+      if (supply.directInput !== undefined) {
+        continue;
+      }
       verdicts.push({
         toVolts: rail,
         via: 'direct',
@@ -499,9 +607,31 @@ export function assessPowerChain(
     }
   }
 
-  const status = verdicts.length === 0 ? 'unknown' : worst(verdicts.map((v) => v.status));
+  // The DIRECT source-to-input claim, judged railless and folded into the worst-verdict rule.
+  const directInput =
+    supply.directInput === undefined
+      ? undefined
+      : assessDirectInput(
+          supply.directInput,
+          boardPart,
+          source,
+          boardPart?.mpn ?? 'the board',
+        );
+
+  const statuses = [...verdicts.map((v) => v.status), ...(directInput ? [directInput.status] : [])];
+  const status = statuses.length === 0 ? 'unknown' : worst(statuses);
   const unresolved = buildUnresolved(source, verdicts, supply.source === 'battery');
-  return { engaged: true, status, source, verdicts, unresolved };
+  if (directInput !== undefined && directInput.status !== 'satisfied') {
+    unresolved.push(directInput.reason);
+  }
+  return {
+    engaged: true,
+    status,
+    source,
+    verdicts,
+    ...(directInput !== undefined ? { directInput } : {}),
+    unresolved,
+  };
 }
 
 /**
@@ -571,6 +701,21 @@ export function chainVerdictBlockers(chain: PowerChainAssessment): PowerBlocker[
     };
     // The source-range condition is rail-independent — one root cause, no per-rail subject.
     if (blocker.code === 'source-range-unbounded') delete blocker.subject;
+    if (!out.some((b) => blockerKey(b) === blockerKey(blocker))) {
+      out.push(blocker);
+    }
+  }
+  // The direct source-to-input verdict carries its own blocker — railless, so its subject names
+  // the input path rather than a rail that does not exist.
+  const di = chain.directInput;
+  if (di !== undefined && di.status !== 'satisfied') {
+    const blocker: PowerBlocker = {
+      code: di.code,
+      ownership: di.ownership,
+      message: di.reason,
+      subject: `${di.inputPath} direct input`,
+      ...(di.remediation !== undefined ? { remediation: di.remediation } : {}),
+    };
     if (!out.some((b) => blockerKey(b) === blockerKey(blocker))) {
       out.push(blocker);
     }

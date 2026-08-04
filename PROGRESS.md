@@ -119,7 +119,36 @@ the standing USB-adapter declaration class. All silent defects = standing ledger
 conv-3 GPIO pin-assignment mismatch = tracked interviewer-over-promising class #72). Gates on
 this head: acceptance **16/16 PASS 10.1s**, keyless ci:canonical **PASS 14.5s** — test **1081 |
 28 skipped (99 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
-**NOT merged — final operator review is the remaining step.**
+**NOT merged.**
+**OPERATOR LIVE REVIEW (2026-08-04) — one representation DEFECT, corrected.** Passed live: the
+genuine LCD→OLED correction took no clarification loop; Arduino suggested once; no inaccessible
+evidence requested; the unsafe direct arrangement cautioned not endorsed; regulator refusal
+binding; review reached; generation blocked. Not exercised live: the unknown-board ask-once and
+semantic-reaffirmation paths (both fixture- and replay-covered). **Defect:** a direct battery→VDD
+connection was displayed as a CONVERSION — "4.8–6.2 V → 5 V via the board's own power input
+through VDD" — inventing a mechanism and a 5 V destination rail the person never requested (my
+`normalizeDirectPower` repair supplied the family logic voltage, which is right for a regulated
+rail and wrong for a direct connection). **CORRECTION:** new additive `supply.directInput
+{inputPath, converterRefused?}` — a direct claim is NOT a PowerTransition, carries no toVolts, no
+rail, and no mechanism (bounded range and destination part already live in the model; ajv rejects
+a toVolts on it). New railless `assessDirectInput` with the operator's three ownership cases —
+**A** no board resolved ⇒ `board-identity-unknown`/conversation-resolvable (ask manufacturer+model
+once); **B** part known, path unmodeled ⇒ `board-input-path-unmodeled`/catalog-resolvable (states
+the catalog lacks the evidence; never describes an onboard conversion); **C** modeled path ⇒ the
+COMPLETE source range vs the accepted input range (satisfied / design-incompatible / unknown). No
+board is special-cased. A direct claim also suppresses the per-rail "no path supplies the declared
+NV rail" line so no phantom rail is named. Extraction: `normalizeDirectInput` moves an explicitly
+direct board-intrinsic claim into `directInput` (a genuine onboard-regulator conversion is
+untouched) + prompt rules. Review renders "**4.8–6.2 V battery power → ARDUINO-UNO-R3 VDD** (no
+regulator — as requested)". **Arduino scenario:** unknown verdict, catalog-resolvable, Confirm
+disabled, POST 409, nothing placed, no regulator invented. **Controls green:** ESP32-WROOM-32
+direct VDD still 6.2 V vs 3.6 V design-incompatible; the holder+regulator path still a conversion
+and still eligible. Red-first: tests/power-direct-input.test.ts (15). Acceptance **17/17 PASS
+10.5s** (+scenario Q; P and all prior unaltered). Gate: keyless ci:canonical **PASS 14.4s** —
+test **1096 | 28 skipped (100 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed
+20260705. Diff scope: 6 product/test files + 3 new (no `evals/`, CLAUDE.md, workflow, policy).
+**OWED: complete attended paid adversary rerun on the final product head (extraction + power
+representation changed). No clean receipt appended. NOT merged.**
 
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**

@@ -111,6 +111,20 @@ export interface ReviewPowerModel {
     inputPath?: string;
     note: string;
   }[];
+  /** A DIRECT source-to-input claim (operator live review of PR #93) — displayed as what it is:
+   *  the bounded source connected straight to a named input on the named controller. There is no
+   *  destination rail, no mechanism, and no toVolts here, because the person requested none. */
+  directInput?: {
+    /** "4.8–6.2 V battery source" (or the honest nominal-only wording when unbounded). */
+    sourceLabel: string;
+    /** The controller as the person's requirements name it: exact part when known, else family. */
+    destination: string;
+    inputPath: string;
+    /** True when a converter/regulator was explicitly refused — shown as binding, never restated
+     *  with hardware the person declined. */
+    converterRefused: boolean;
+    note: string;
+  };
   /** Named physical source hardware, verbatim as captured (operator root-cause fix): a holder is
    *  representation, never a conversion path. */
   sourceHardware?: { role: string; part: string }[];
@@ -202,9 +216,18 @@ const TRANSITION_MECHANISM_LABEL: Record<'part' | 'board-intrinsic', string> = {
   part: 'a separate converter part',
 };
 
+/** The standing note for a direct source-to-input claim: recorded exactly, never blessed. */
+export const DIRECT_INPUT_UNVERIFIED_NOTE =
+  'connected directly as described — compatibility is decided by the checks below, not by this line';
+
 function reviewPowerModel(req: Requirements, resolvedPower?: ReviewPowerModel['resolvedHardware']): ReviewPowerModel | undefined {
-  const { sourceVolts, sourceHardware, transitions } = req.supply;
-  if (sourceVolts === undefined && (transitions?.length ?? 0) === 0 && (sourceHardware?.length ?? 0) === 0) {
+  const { sourceVolts, sourceHardware, transitions, directInput } = req.supply;
+  if (
+    sourceVolts === undefined &&
+    (transitions?.length ?? 0) === 0 &&
+    (sourceHardware?.length ?? 0) === 0 &&
+    directInput === undefined
+  ) {
     return undefined;
   }
   const range = resolveSourceRange(sourceVolts);
@@ -212,7 +235,25 @@ function reviewPowerModel(req: Requirements, resolvedPower?: ReviewPowerModel['r
     range.bounded && range.minVolts !== undefined && range.maxVolts !== undefined
       ? { minVolts: range.minVolts, maxVolts: range.maxVolts }
       : undefined;
+  // The direct claim, in the person's own terms: bounded source → the named controller's named
+  // input. No mechanism, no destination rail, no derived voltage of any kind.
+  const directInputModel =
+    directInput === undefined
+      ? undefined
+      : {
+          sourceLabel:
+            bounded !== undefined
+              ? `${bounded.minVolts}–${bounded.maxVolts} V ${SOURCE_LABELS[req.supply.source].toLowerCase()}`
+              : sourceVolts?.nominalVolts !== undefined
+                ? `about ${sourceVolts.nominalVolts} V ${SOURCE_LABELS[req.supply.source].toLowerCase()} (nominal only — no bounded range)`
+                : SOURCE_LABELS[req.supply.source],
+          destination: req.mcu.part ?? FAMILY_LABELS[req.mcu.family],
+          inputPath: directInput.inputPath,
+          converterRefused: directInput.converterRefused === true,
+          note: DIRECT_INPUT_UNVERIFIED_NOTE,
+        };
   return {
+    ...(directInputModel !== undefined ? { directInput: directInputModel } : {}),
     source: {
       chemistry: sourceVolts?.chemistry,
       cellCount: sourceVolts?.cellCount,
