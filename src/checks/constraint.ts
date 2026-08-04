@@ -64,17 +64,13 @@ export const constraintSupplyRail: Check = (ctx): CheckResult => {
   const details: string[] = [];
   let sawViolation = false;
   let sawData = false;
-  let unverifiedControllerMismatch = false;
   for (const p of designParts(ctx)) {
     if (controllerUnverified && p.mpn === placedController.mpn) {
-      // FAIL-CLOSED ASYMMETRY: a substituted controller may never PROVE compatibility, but a
-      // mismatch it exposes is still a doubt worth raising — dropping it outright would lose a
-      // real rail-mismatch signal (evals/calibration/oled-golden__mismatch-rail, whose only
-      // voltage-bearing part is the controller). The doubt is reported WITHOUT naming the
-      // tentative part and never as a positive result.
-      if (assessPowerCompat(numericAttr(p, 'supply_voltage'), rails).status === 'violated') {
-        unverifiedControllerMismatch = true;
-      }
+      // ABSOLUTE (final operator invariant): when exact controller identity is unknown, the
+      // controller contributes NO electrical evidence in either direction. A substituted part may
+      // not prove compatibility OR incompatibility — its voltage requirement belongs to a board
+      // the person never chose, so a "mismatch" it appears to expose is equally unfounded. The
+      // result stays unknown whether the fallback seems to match the declared rail or not.
       continue;
     }
     const a = assessPowerCompat(numericAttr(p, 'supply_voltage'), rails);
@@ -87,18 +83,12 @@ export const constraintSupplyRail: Check = (ctx): CheckResult => {
     if (a.status === 'violated') sawViolation = true;
   }
   if (controllerUnverified) {
-    // Never satisfied: the controller's own requirement is unverifiable. Violated when a real
-    // mismatch exists — among the other parts, or exposed by the tentative controller itself.
+    // Never satisfied and never violated FROM THE CONTROLLER: its requirement is unverifiable.
+    // A genuine mismatch among the OTHER placed parts still reports violated on its own evidence.
     details.unshift(
-      unverifiedControllerMismatch
-        ? 'Controller supply compatibility: unknown — the exact controller part is not known, so its required supply voltage cannot be verified; the tentatively selected controller would not match the declared rail'
-        : 'Controller supply compatibility: unknown — the exact controller part is not known, so its required supply voltage cannot be verified',
+      'Controller supply compatibility: unknown — the exact controller part is not known, so its required supply voltage cannot be verified',
     );
-    return mk(
-      CHECK_CONSTRAINT_SUPPLY_RAIL,
-      sawViolation || unverifiedControllerMismatch ? 'violated' : 'unknown',
-      details.join('; '),
-    );
+    return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, sawViolation ? 'violated' : 'unknown', details.join('; '));
   }
   const status = sawViolation ? 'violated' : sawData ? 'satisfied' : 'unknown';
   return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, status, details.join('; ') || 'no parts with supply_voltage');

@@ -1,6 +1,43 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-04 — PR #93: the family-only invariant made ABSOLUTE + one authorized locked eval edit
+- **The remaining asymmetry, removed.** Last increment I kept a fallback-derived *violation* path
+  on the reasoning that a substituted part may raise a doubt even if it cannot prove safety. The
+  operator ruled that out: with identity unknown the controller contributes NO evidence in either
+  direction, because its voltage requirement belongs to a board the person never chose — a
+  "mismatch" it appears to expose is exactly as unfounded as a match. `constraintSupplyRail` now
+  reports family-only controller supply as `unknown` unconditionally, naming no fallback and
+  citing no voltage. Non-controller mismatches still report violated on their own evidence
+  (verified: DS18B20 3.3 V against a 5 V rail → violated, with the controller line still unknown).
+- **Why that needed a locked edit.** `evals/calibration/oled-golden__mismatch-rail` is a negative
+  control whose ONLY voltage-bearing part is the controller, and it was family-only — so under the
+  absolute rule it would have stopped being detected, silently, while the top-line eval still read
+  9/9. The operator authorized correcting that one fixture to declare the exact controller it
+  already assumes.
+- **Locked-file procedure, recorded.** Pre-state hashed; `.claude/settings.json` backed up; ONLY
+  the three matching guards lifted (`Edit(/evals/**)`, `Write(/evals/**)`, `MultiEdit(/evals/**)`,
+  32 → 29 deny rules); the single file edited through the normal Edit tool; protection restored
+  immediately. Verification: `.claude/settings.json` sha256 back to
+  `05503503a911a701abb1899fa67b17b2d9c82a82726a117242d6c9a0933246be`, 32 deny rules with all three
+  `/evals/**` guards present, `git status .claude/` clean, and zero changes to CLAUDE.md, SPEC.md,
+  ARCHITECTURE.md, ROADMAP.md, PROPERTIES.md, decisions/ or .github/.
+- **The eval diff, in full:** one line — `"part": "ESP32-WROOM-32"` added inside
+  `requirements.mcu`, which already listed ESP32-WROOM-32 as its BOM microcontroller. The mismatch
+  voltage (rail 5 V), the `bad` label, the `constraint-supply-rail` target, expected verdicts,
+  scoring and thresholds are all untouched; no other eval file was modified. The mutant is caught
+  again through legitimate EXACT-part evidence: "ESP32-WROOM-32: 3.3V vs rail(s) 5V".
+- **Controls:** exact WROOM-32 valid supply still satisfied and its direct-VDD case still violated;
+  exact Pico keeps modeled VSYS evidence; Arduino unmodeled input still catalog-resolvable;
+  Keystone + Traco still Ready; directInput derives no rail; audio and the conversation-efficiency
+  ceilings unchanged. `batt-golden__mismatch-rail` stays family-only (not authorized, not touched)
+  and is still detected via its peripheral's own evidence.
+- **Gates:** acceptance 20/20 PASS (11.6 s); keyless ci:canonical PASS 14.4 s — 1126 passed | 28
+  skipped (102 files) · eval 9/9 suiteMean 1.000 gate=pass · smoke 7/7 · properties 4/4 seed
+  20260705. No paid adversary rerun: the change touches deterministic structural-check evidence,
+  tests, and one authorized calibration fixture — no prompts, extraction, interviewer behavior,
+  identity resolution, recommender logic, or power-chain assessment. NOT merged.
+
 ## 2026-08-04 — PR #93: the exact-identity seam reaches part-supply-vs-rail (final blocker)
 - **The last positive claim from a substitution.** The power chain and review had been corrected,
   but the artifact still rendered `Structural check — ESP32-WROOM-32: 3.3V ok … met` for

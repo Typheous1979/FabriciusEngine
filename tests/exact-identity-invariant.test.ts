@@ -256,12 +256,41 @@ describe('part-supply-vs-rail never positively verifies a substituted controller
     });
   }
 
-  it('a real rail mismatch is still caught even when the controller is unverified (fail-closed)', async () => {
-    // the only voltage-bearing part is the substituted controller: a doubt it exposes must survive
+  // FINAL OPERATOR INVARIANT (absolute): with identity unknown the controller contributes NO
+  // evidence in EITHER direction — a substituted part may prove neither compatibility nor
+  // incompatibility, because its voltage requirement belongs to a board nobody chose.
+  it('family-only ESP32 on a MISMATCHING 5 V rail is still unknown — never violated from the fallback', async () => {
     const { supplyRail } = await artifactCheck(familyOnly('esp32', 5));
+    expect(supplyRail.status).toBe('unknown');
+    expect(supplyRail.detail).toMatch(
+      /Controller supply compatibility: unknown — the exact controller part is not known/,
+    );
+    expect(supplyRail.detail).not.toMatch(/ESP32-WROOM-32|3\.3V|would not match/);
+  });
+
+  it('family-only RP2040 on a rail the tentative Pico would mismatch is still unknown', async () => {
+    const { supplyRail, result } = await artifactCheck(familyOnly('rp2040', 5));
+    expect(supplyRail.status).toBe('unknown');
+    expect(supplyRail.detail).not.toMatch(/RASPBERRY-PI-PICO|3\.3V/);
+    // the tentative fallback remains visible in the BOM as representation only
+    expect(result.bom.lines.some((l) => l.role === 'microcontroller')).toBe(true);
+  });
+
+  it('a NON-controller mismatch is still caught while the controller stays unknown', async () => {
+    // batt-golden__mismatch-rail's shape: the peripheral carries its own evidence (the
+    // recommender selects DS18B20 for the temperature tag)
+    const req = applyRequirementsDefaults({
+      projectType: 'sensor-logger',
+      mcu: { family: 'esp32' },
+      supply: { railVolts: 5, source: 'battery', sourceVolts: { chemistry: 'alkaline', cellCount: 4 } },
+      io: { digitalIn: 1, digitalOut: 0, analogIn: 0, pwmOut: 0, i2c: 0, spi: 0, uart: 0 },
+      functions: ['temperature'],
+      constraints: [{ kind: 'battery-powered', value: true }],
+    });
+    const { supplyRail } = await artifactCheck(req);
     expect(supplyRail.status).toBe('violated');
-    expect(supplyRail.detail).toMatch(/would not match the declared rail/);
-    expect(supplyRail.detail).not.toMatch(/ESP32-WROOM-32/);
+    expect(supplyRail.detail).toMatch(/DS18B20: 3\.3V vs rail/);
+    expect(supplyRail.detail).toMatch(/Controller supply compatibility: unknown/);
   });
 
   it('an EXACT controller still receives its real supply evidence', async () => {

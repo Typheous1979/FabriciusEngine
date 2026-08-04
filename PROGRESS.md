@@ -261,8 +261,28 @@ scenario T ✓ (386 ms) and `{family:'esp32'} => unknown` vs `{family:'esp32',pa
 **1124 | 28 skipped (102 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
 **Paid adversary NOT rerun** (per instruction: the change is confined to deterministic
 structural-check evidence and presentation — no prompt, extraction, exact-identity-resolution,
-recommender-logic or power-chain-assessment change). **NOT merged — awaiting merge
-authorization.**
+recommender-logic or power-chain-assessment change).
+**FINAL INVARIANT MADE ABSOLUTE (operator-authorized locked edit).** The fallback-derived
+*violation* exception is removed: with exact controller identity unknown the controller
+contributes NO electrical evidence in EITHER direction — never satisfied, never violated, never
+compatible or incompatible, no voltage requirement, no input limits, no controller-specific path
+evidence. Family-only controller supply is ALWAYS `unknown` ("Controller supply compatibility:
+unknown — the exact controller part is not known…"), whether the tentative fallback appears to
+match the declared rail or not; the fallback stays in the BOM as disclosed substitution only.
+Non-controller mismatches still report violated on their own evidence (verified: DS18B20 3.3V vs
+a 5V rail → violated with the controller line still unknown). **Authorized locked edit
+(lift→edit→restore):** `evals/calibration/oled-golden__mismatch-rail.json` gained exactly
+`"part": "ESP32-WROOM-32"` inside `requirements.mcu` — one line, making explicit the exact
+controller its own BOM already places; the mismatch voltage (rail 5 V), label `bad`, target
+`constraint-supply-rail`, verdicts, scoring and thresholds are untouched, and no other eval file
+was modified. That mutant is detected again through legitimate EXACT-part evidence
+("ESP32-WROOM-32: 3.3V vs rail(s) 5V"). `.claude/settings.json` restored byte-identical
+(sha256 05503503…, 32 deny rules incl. all three `/evals/**` guards; `git status .claude/` clean).
+Red-first: tests/exact-identity-invariant.test.ts now 18 (family-only ESP32 on a mismatching 5 V
+rail → unknown; family-only RP2040 likewise; non-controller mismatch still violated). Acceptance
+**20/20 PASS 11.6s**; gate keyless ci:canonical **PASS 14.4s** — test **1126 | 28 skipped (102
+files)** · eval **9/9 1.000 gate=pass** · smoke 7/7 · properties 4/4 seed 20260705.
+**NOT merged — awaiting merge authorization.**
 
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**

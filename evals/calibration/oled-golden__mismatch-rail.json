@@ -6,7 +6,8 @@
   "requirements": {
     "projectType": "indicator-display",
     "mcu": {
-      "family": "esp32"
+      "family": "esp32",
+      "part": "ESP32-WROOM-32"
     },
     "supply": {
       "railVolts": 5,
