@@ -37,6 +37,9 @@ interface EfficiencyFixture {
   maxQuestions: number;
   /** The adversary deadlock ceiling: exact-identity questions permitted in the whole interview. */
   maxExactIdentityQuestions?: number;
+  /** True when the design intentionally ends with an UNRESOLVED exact part — the identity gap is
+   *  conversation-resolvable by design and must remain visible at review (PR #93). */
+  expectsUnresolvedExactPart?: boolean;
   turns: EfficiencyTurn[];
   requirements: object;
 }
@@ -139,7 +142,12 @@ describe('conversation efficiency — reviewed regression ceilings over the real
         const conversationCritical = eligibility.blockers.filter(
           (b) => b.ownership === 'conversation-resolvable',
         );
-        expect(conversationCritical).toEqual([]);
+        if (fixture.expectsUnresolvedExactPart === true) {
+          // the identity gap is the POINT of this fixture: asked once, carried, visible at review
+          expect(conversationCritical.map((b) => b.code)).toEqual(['board-identity-unknown']);
+        } else {
+          expect(conversationCritical).toEqual([]);
+        }
       });
 
       it('an accepted suggestion ends as a DECISION in the carried ledger (never a dangling proposal)', async () => {

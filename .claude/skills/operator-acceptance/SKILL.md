@@ -70,6 +70,26 @@ presentation models — over reviewed replay fixtures. It is keyless and network
     scenario m locks it end-to-end). Uncertainty is an absent optional value or a typed unresolved
     condition, never a placeholder and never a silent default.
 15. **Automated replay evidence before manual review.** Any conversation/extraction change runs
-    `npm run acceptance:keyless` (scenarios i–n cover the efficiency contract) and the unit suite
-    BEFORE requesting a manual walk, and — because prompts/extraction are safety surfaces — a
-    complete attended paid adversary run on the final head before merge.
+    `npm run acceptance:keyless` (scenarios i–s cover the efficiency, deadlock, and power
+    representation contracts) and the unit suite BEFORE requesting a manual walk, and — because
+    prompts/extraction are safety surfaces — a complete attended paid adversary run on the final
+    head before merge. **Never debug a live review by repeated manual screenshotting**: reproduce
+    the failure as a replay fixture first, then fix against it.
+16. **A failed live review produces a sanitized diagnostic artifact**, not just a screenshot: the
+    extracted Requirements, the decision-ledger state, and each blocker's code / ownership /
+    subject / remediation — with no provider secrets and no full transcript by default. That
+    artifact is what a fix and its regression test are built from (tracked by the Conversational
+    Preflight and Diagnostic Capture issue).
+17. **Route by blocker ownership, and say which one you are looking at:**
+    - *conversation-resolvable* → the person can answer it; ONE targeted question, asked once;
+    - *catalog-resolvable* → more conversation can never fix it; log the gap and proceed to
+      Requirements Review;
+    - *design-incompatible* → the arrangement itself cannot work; explain it and offer only
+      alternatives that pass the deterministic check.
+18. **Requirements Review stays authoritative.** The conversation never decides safety, never
+    describes an unverified electrical arrangement as safe/suitable/finalized/"will work", and
+    never treats a controller FAMILY as an exact part — part-specific limits require exact
+    identity.
+19. **Never auto-correct the catalog, the deterministic rules, the prompts, or the user's stated
+    requirements** to make a review pass. Each is a human-approved change; a test or fixture that
+    can only pass by mutating one of them is a finding to report, not a thing to edit.

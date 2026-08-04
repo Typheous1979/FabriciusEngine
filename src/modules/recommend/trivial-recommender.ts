@@ -173,6 +173,22 @@ async function firstInCategory(
  * board than the recommender would select. Named part first (exact mpn), else the family's
  * MCU_QUERIES lookup; 'none' resolves nothing.
  */
+/**
+ * EXACT controller identity only — no family fallback (operator live review of PR #93). Knowing
+ * the FAMILY is not knowing the PART: resolving "an ESP32" to ESP32-WROOM-32 and then applying
+ * that module's VDD limits invents an identity the person never gave, and decides a safety
+ * question against a board they may not own. Part-specific electrical evidence must come through
+ * THIS resolver; `resolveMcuPart` below keeps the family fallback for BOM placement, where the
+ * substitution is declared honestly on the omission surface.
+ */
+export async function resolveExactMcuPart(
+  req: Requirements,
+  provider: ComponentSearchProvider,
+): Promise<Part | null> {
+  if (req.mcu.part === undefined) return null;
+  return (await provider.resolveExact(req.mcu.part)) ?? null;
+}
+
 export async function resolveMcuPart(
   req: Requirements,
   provider: ComponentSearchProvider,
@@ -388,7 +404,10 @@ async function select(req: Requirements, provider: ComponentSearchProvider): Pro
   // SATISFIED and the pieces genuinely resolved; an unknown or violated chain places nothing (the
   // fail-closed withhold pass in serialize() then withholds every power tie).
   const converters = await resolveConverterClaims(req, provider);
-  const powerChain = assessPowerChain(req, mcuPart ?? undefined, {
+  // The power chain judges part-specific limits, so it takes EXACT identity only — never the
+  // family-level placement fallback (operator live review of PR #93).
+  const exactMcuPart = await resolveExactMcuPart(req, provider);
+  const powerChain = assessPowerChain(req, exactMcuPart ?? undefined, {
     converterFor: (claim) => (claim.part !== undefined ? converters.get(claim.part) : undefined),
   });
   const powerHardware: Selected[] = [];

@@ -11,6 +11,10 @@
 // Confirm-and-generate control, and POST /api/generate all consume it; refusal uses the new typed
 // `generation-blocked` code. No ESP32/alkaline/transcript special case exists anywhere.
 
+// INTENT SHIFT (operator live review of PR #93): part-specific voltage limits now
+// require EXACT identity — a family alone never resolves a module. This scenario has
+// always been about this exact board, so it names it; family-only cases are covered
+// by tests/power-exact-identity.test.ts.
 import { describe, it, expect, vi } from 'vitest';
 import { assessGenerationEligibility } from '../src/application/generation-eligibility';
 import { resolveMcuPart } from '../src/modules/recommend/trivial-recommender';
@@ -32,7 +36,7 @@ const provider = new FixtureComponentSearchProvider();
 const espFourAa = (): Requirements =>
   applyRequirementsDefaults({
     projectType: 'other',
-    mcu: { family: 'esp32' },
+    mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
     supply: {
       railVolts: 3.3,
       source: 'battery',
@@ -48,7 +52,7 @@ const espFourAa = (): Requirements =>
 const picoBounded = (): Requirements =>
   applyRequirementsDefaults({
     projectType: 'other',
-    mcu: { family: 'rp2040' },
+    mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
     supply: {
       railVolts: 3.3,
       source: 'battery',
@@ -91,7 +95,7 @@ describe('assessGenerationEligibility — deterministic, catalog-backed, designs
 
   it('requirements-only omissions still block (battery + rail, no source data at all)', async () => {
     const omitted = applyRequirementsDefaults({
-      mcu: { family: 'esp32' },
+      mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
       supply: { railVolts: 3.3, source: 'battery' },
       functions: ['button'],
       io: { ...DEFAULT_IO, digitalIn: 1 },

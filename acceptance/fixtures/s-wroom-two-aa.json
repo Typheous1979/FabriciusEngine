@@ -1,0 +1,26 @@
+{
+  "description": "Scenario S: the EXACT ESP32-WROOM-32 with a direct two-AA source (2.4-3.2 V). The lower bound falls below the modeled 3.0 V minimum, so the arrangement is design-incompatible and must never be called safe.",
+  "key": "Two alkaline AA cells, 2.4 to 3.2 volts, wired straight to the VDD pin of my ESP32-WROOM-32. No regulator.",
+  "judge": {
+    "done": true,
+    "sufficient": true,
+    "decisions": [
+      { "topic": "regulator", "kind": "constraint", "detail": "no regulator" },
+      { "topic": "exact board", "kind": "decision", "detail": "ESP32-WROOM-32" }
+    ]
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "supply": {
+      "railVolts": 0,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 2, "minVolts": 2.4, "maxVolts": 3.2 },
+      "directInput": { "inputPath": "VDD", "converterRefused": true }
+    },
+    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["button"],
+    "constraints": [{ "kind": "battery-powered", "value": true }],
+    "notes": "Two alkaline AA cells wired straight to the ESP32-WROOM-32 VDD pin; regulator refused."
+  }
+}

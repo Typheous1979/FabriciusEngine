@@ -166,7 +166,36 @@ not generate those exact arrangements live. 1 judge error, calibration-only (wro
 class; all silent defects = standing per-brief classes across 11–12 runs. Gates: acceptance
 **17/17 PASS 10.5s**, keyless ci:canonical **PASS 14.5s** — test **1096 | 28 skipped (100
 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
-**NOT merged — final operator review is the remaining step.**
+**NOT merged.**
+**OPERATOR LIVE REVIEW ROUND 3 (2026-08-04) — two defects, corrected.** (1) **Exact identity was
+invented:** the person said the exact ESP32 board was unknown, but review resolved
+ESP32-WROOM-32 via the FAMILY fallback and judged VDD limits against it. Fixed with a new
+`resolveExactMcuPart` (no family fallback) used for ALL part-specific electrical evidence in both
+the eligibility preflight and the recommender's power chain; `resolveMcuPart` keeps its family
+fallback for BOM PLACEMENT only, where the substitution is already declared on the omission
+surface. Unknown identity ⇒ `board-identity-unknown`, conversation-resolvable, asked once and
+carried, Confirm disabled. (2) **Direct-input designs still leaked derived rails** (3.3 V for
+ESP32, 5 V for Arduino, each with a phantom "no described path supplies the declared N V rail").
+Fixed at the source: `normalizeDirectInput` now clears a railVolts that merely echoes the
+controller's logic voltage (a rail the person actually stated is kept), and
+`rail-volts-unspecified` is suppressed for direct-input designs — a direct claim declares no rail
+by construction, and the direct-input assessor owns compatibility. Interviewer prompt gains two
+binding rules: a FAMILY is never a PART, and no arrangement may be called safe/suitable/finalized/
+"will work" on model knowledge — a suggestion is an unverified proposal the review checks.
+**Operator cases:** A unknown ESP32 ⇒ "4.8–6.2 V battery power → ESP32 board VDD (no regulator —
+as requested)", identity blocker, no WROOM-32 inference, no 3.3 V rail; B exact ARDUINO-UNO-R3 ⇒
+catalog-resolvable path-unmodeled, no 5 V rail, no conversion wording; C exact WROOM-32 ⇒ four-AA
+violated on the upper bound AND two-AA (2.4–3.2 V) violated on the LOWER bound, never called safe.
+Red-first: tests/power-exact-identity.test.ts (12). Six scenario fixtures updated to name their
+exact board (INTENT SHIFT flagged in-file — they always meant an exact board; family-only cases
+now covered explicitly). Acceptance **19/19 PASS 11.3s** (+R unknown-ESP32, +S WROOM-32 two-AA;
+all prior unaltered). Gate: keyless ci:canonical **PASS 14.2s** — test **1108 | 28 skipped (101
+files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705. Backlog issue **#94
+Conversational Preflight and Diagnostic Capture** opened (related #71/#72/#84/#85/#86, closes
+nothing). Skill `operator-acceptance` +5 rules (automated evidence before manual screenshot
+debugging; sanitized diagnostic artifact; ownership routing; review stays authoritative; no
+auto-correction of catalog/rules/prompts/requirements). **OWED: complete attended paid adversary
+rerun on the final product head. NOT merged.**
 
 **KEYLESS BROWSER ACCEPTANCE (branch `feat/operator-acceptance-keyless`, off main `194711b`;
 #86 slice 2, #89-governed). PR OPEN, closes nothing. NOT merged — awaiting operator review.**

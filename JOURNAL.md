@@ -1,6 +1,53 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-04 — PR #93: exact controller identity + the last derived rails (operator live review, round 3)
+- **Defect 1 — identity was inferred from family.** The person said the exact ESP32 board was
+  unknown; review resolved ESP32-WROOM-32 through the family fallback and decided the safety
+  question against THAT module's VDD window. Knowing "an ESP32" is not knowing which board.
+  Fix: `resolveExactMcuPart` (exact `mcu.part` only, no fallback) now supplies the board for ALL
+  part-specific electrical evidence — the eligibility preflight and the recommender's power chain
+  both switched to it. `resolveMcuPart` keeps its family fallback for BOM PLACEMENT alone, where
+  the substitution is already declared on the omission surface, so nothing about parts-list
+  behavior changed. An unknown board is `board-identity-unknown`, conversation-resolvable, asked
+  once and carried — blocked, but blocked on the thing the person can actually answer.
+- **Defect 2 — direct-input designs still carried a derived rail.** The ESP32 review showed a
+  3.3 V rail and the Arduino review a 5 V rail, each with a phantom "no described path supplies
+  the declared N V rail". Fixed at the source rather than the display: `normalizeDirectInput`
+  clears a `railVolts` that merely echoes the controller's logic voltage (a rail the person
+  genuinely asked for is kept, matched rail-shaped in their own words), and
+  `rail-volts-unspecified` no longer fires for a direct-input design — a direct connection
+  declares no rail by construction, so asking the person to specify one would be a question about
+  something they never requested. The direct-input assessor owns compatibility.
+- **Recommendation governance.** Two binding interviewer rules added: a FAMILY is never a PART
+  (never reason about a specific module's limits from a family), and no electrical arrangement may
+  be described as safe, suitable, finalized, within limits, or "it will work" on model knowledge —
+  a suggestion is an unverified proposal that Requirements Review checks against the exact parts.
+- **The operator's three cases, verified:** A unknown ESP32 → "4.8–6.2 V battery power → ESP32
+  board VDD (no regulator — as requested)", identity blocker, no WROOM-32 inference, no 3.3 V
+  rail, no phantom rail line; B exact ARDUINO-UNO-R3 → catalog-resolvable path-unmodeled, no 5 V
+  rail, no conversion wording; C exact WROOM-32 → four-AA violated on the upper bound and two-AA
+  (2.4–3.2 V) violated on the LOWER bound, neither ever called safe.
+- **Test-suite intent shift, flagged.** Six older scenario files used family-only requirements and
+  relied on the fallback to supply part limits. They always meant a specific board, so each now
+  names it (with an in-file INTENT SHIFT note); the family-only behavior is covered explicitly by
+  the new tests/power-exact-identity.test.ts (12). The `unknown-board-clock` efficiency fixture
+  now declares `expectsUnresolvedExactPart` — its conversation-resolvable identity blocker is the
+  point of the fixture, not a regression.
+- **Gates:** acceptance 19/19 PASS (11.3 s) with new scenarios R (unknown ESP32) and S (WROOM-32
+  two-AA); keyless ci:canonical PASS 14.2 s — 1108 passed | 28 skipped (101 files) · eval 9/9
+  1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+- **Backlog:** issue **#94 Conversational Preflight and Diagnostic Capture** opened (related
+  #71/#72/#84/#85/#86, closes nothing) — background deterministic preflight, ownership-based
+  blocker routing, redacted diagnostic capture, local logging mode, hosted telemetry, and the
+  non-negotiable no-auto-mutation boundaries. Skill `operator-acceptance` gained five rules so
+  future work reproduces a live failure as a replay fixture instead of re-screenshotting.
+- **OWED:** complete attended paid adversary rerun on the final product head (interviewer
+  language, extraction, and power gating all changed), verifying no inferred exact identities, no
+  derived rails for directInput, no unverified arrangement described as safe, unknown identity
+  reaching Requirements Review, no deadlock or inaccessible-evidence loop, and modeled
+  incompatibilities still fail-closed. NOT merged.
+
 ## 2026-08-04 — PR #93: adversary rerun on `ea94320` (direct-input representation) — CLEAN
 - **Provenance:** report `reports/adversary/2026-08-04T01-38-43-662Z/` started 3 m 34 s after the
   `ea94320` commit (01:35:09Z → 01:38:43Z) on a clean tree with no later commits; stopReason

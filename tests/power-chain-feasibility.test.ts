@@ -18,6 +18,10 @@
 // Deterministic, offline, fixture-only. No Pico/PAM8302/AA special case exists in recommender logic —
 // everything under test flows from schema + catalog attributes + the shared assessor.
 
+// INTENT SHIFT (operator live review of PR #93): part-specific voltage limits now
+// require EXACT identity — a family alone never resolves a module. This scenario has
+// always been about this exact board, so it names it; family-only cases are covered
+// by tests/power-exact-identity.test.ts.
 import { describe, it, expect } from 'vitest';
 import {
   applyRequirementsDefaults,
@@ -55,7 +59,7 @@ async function picoPart(): Promise<Part> {
 const picoFourAa = (): Requirements =>
   applyRequirementsDefaults({
     projectType: 'other',
-    mcu: { family: 'rp2040' },
+    mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
     supply: {
       railVolts: 3.3,
       source: 'battery',
@@ -73,7 +77,7 @@ const picoFourAa = (): Requirements =>
 const picoThreeAaBounded = (): Requirements =>
   applyRequirementsDefaults({
     projectType: 'other',
-    mcu: { family: 'rp2040' },
+    mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
     supply: {
       railVolts: 3.3,
       source: 'battery',
@@ -233,7 +237,7 @@ describe('assessPowerChain — three-valued, fail-closed', () => {
 
   it('a bounded source directly supplies a matching rail: satisfied', async () => {
     const direct = applyRequirementsDefaults({
-      mcu: { family: 'rp2040' },
+      mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
       supply: {
         railVolts: 3.3,
         source: 'battery',
@@ -345,7 +349,7 @@ describe('recommend(): defence in depth even when review gating is bypassed', ()
 describe('legacy behaviour is byte-identical when no power-chain data is present', () => {
   const legacyBattery = (): Requirements =>
     applyRequirementsDefaults({
-      mcu: { family: 'esp32' },
+      mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
       supply: { railVolts: 3.3, source: 'battery' },
       io: { ...DEFAULT_IO, digitalIn: 1 },
       functions: ['button'],
@@ -370,7 +374,7 @@ describe('legacy behaviour is byte-identical when no power-chain data is present
     // an incomplete extraction — it blocks. Non-battery legacy reviews stay untouched, and the
     // recommender/eval path is unaffected either way (checks stay engagement-gated).
     const usb = applyRequirementsDefaults({
-      mcu: { family: 'esp32' },
+      mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
       supply: { railVolts: 3.3, source: 'usb' },
       io: { ...DEFAULT_IO, digitalIn: 1 },
       functions: ['button'],

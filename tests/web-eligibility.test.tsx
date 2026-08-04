@@ -5,6 +5,10 @@
 // blocker in novice language, Confirm and generate DISABLED, and no path to a Design Result. The
 // catalog-proven Pico control walks through to a design. No socket, no key, real router + handlers.
 
+// INTENT SHIFT (operator live review of PR #93): part-specific voltage limits now
+// require EXACT identity — a family alone never resolves a module. This scenario has
+// always been about this exact board, so it names it; family-only cases are covered
+// by tests/power-exact-identity.test.ts.
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import { AppShell } from '../src/web/app-shell';
@@ -25,7 +29,7 @@ afterEach(cleanup);
 // The exact captured shape — extraction did its job this time.
 const ESP_FOUR_AA = {
   projectType: 'other',
-  mcu: { family: 'esp32' },
+  mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
   supply: {
     railVolts: 3.3,
     source: 'battery',
@@ -40,7 +44,7 @@ const ESP_FOUR_AA = {
 
 const PICO_BOUNDED = {
   ...ESP_FOUR_AA,
-  mcu: { family: 'rp2040' },
+  mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
   supply: {
     railVolts: 3.3,
     source: 'battery',

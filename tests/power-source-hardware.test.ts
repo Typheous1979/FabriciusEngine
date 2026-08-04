@@ -11,6 +11,10 @@
 //     behavior, and battery life remain explicitly unchecked;
 //   - legacy/non-engaged shapes and the Pico intrinsic controls stay byte-identical.
 
+// INTENT SHIFT (operator live review of PR #93): part-specific voltage limits now
+// require EXACT identity — a family alone never resolves a module. This scenario has
+// always been about this exact board, so it names it; family-only cases are covered
+// by tests/power-exact-identity.test.ts.
 import { describe, it, expect } from 'vitest';
 import {
   assessPowerChain,
@@ -42,7 +46,7 @@ async function part(mpn: string): Promise<Part> {
 const satisfiedReq = (): Requirements =>
   applyRequirementsDefaults({
     projectType: 'other',
-    mcu: { family: 'esp32' },
+    mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
     supply: {
       railVolts: 3.3,
       source: 'battery',
@@ -226,7 +230,7 @@ describe('recommend(): the generated source→rail path', () => {
 
   it('never fabricates a converter merely because a 3.3 V rail was declared (legacy shape)', async () => {
     const legacy = applyRequirementsDefaults({
-      mcu: { family: 'esp32' },
+      mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
       supply: { railVolts: 3.3, source: 'usb' },
       io: { ...DEFAULT_IO, digitalIn: 1 },
       functions: ['button'],
@@ -278,7 +282,7 @@ describe('presentation: voltage compatibility is NOT current sufficiency', () =>
 
   it('legacy renders carry NO note and stay byte-stable (no powerChainNote for non-engaged shapes)', async () => {
     const legacy = applyRequirementsDefaults({
-      mcu: { family: 'esp32' },
+      mcu: { family: 'esp32', part: 'ESP32-WROOM-32' },
       supply: { railVolts: 3.3, source: 'usb' },
       io: { ...DEFAULT_IO, digitalIn: 1 },
       functions: ['button'],
@@ -300,7 +304,7 @@ describe('eligibility and standing controls', () => {
 
   it('the Pico intrinsic-path control is unchanged (bounded 3×AA through modeled VSYS)', async () => {
     const pico = applyRequirementsDefaults({
-      mcu: { family: 'rp2040' },
+      mcu: { family: 'rp2040', part: 'RASPBERRY-PI-PICO' },
       supply: {
         railVolts: 3.3,
         source: 'battery',

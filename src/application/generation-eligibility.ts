@@ -24,7 +24,7 @@ import {
   resolveAudioHardware,
   resolveConverterClaims,
   resolveHolderPart,
-  resolveMcuPart,
+  resolveExactMcuPart,
 } from '../modules/recommend/trivial-recommender';
 import { assessAudioChain, audioChainEngaged } from '../checks/audio-chain';
 import {
@@ -78,7 +78,10 @@ export async function assessGenerationEligibility(
   let resolvedPower: ResolvedPowerHardware | undefined;
   // The board resolves ONCE (the shared exported resolver) for whichever layer needs it.
   const needsBoard = powerChainEngaged(req.supply) || audioChainEngaged(req);
-  const board = needsBoard ? await resolveMcuPart(req, provider) : null;
+  // EXACT identity only for part-specific electrical evidence (operator live review): a
+  // family-level fallback would apply some other board's voltage limits to a board the person
+  // never named. Unknown identity stays unknown and blocks conversation-resolvably.
+  const board = needsBoard ? await resolveExactMcuPart(req, provider) : null;
   let railProven = true;
   if (powerChainEngaged(req.supply)) {
     // Resolve every EXACTLY-NAMED via:'part' converter (the SHARED exact-identity resolver — never a

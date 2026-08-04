@@ -292,7 +292,10 @@ export function requirementsReviewModel(
   // generation-eligibility preflight via opts. One root cause renders once; distinct conditions
   // (different subjects) never collapse just because wording overlaps.
   const blockers: PowerBlocker[] = [];
-  if (req.supply.railVolts === 0) {
+  // A DIRECT source-to-input design declares no rail by construction (operator live review): the
+  // person asked for a wire to a pin, not for a rail, so asking them to specify one would be a
+  // question about something they never requested. The direct-input assessor owns compatibility.
+  if (req.supply.railVolts === 0 && req.supply.directInput === undefined) {
     blockers.push({
       code: 'rail-volts-unspecified',
       ownership: 'conversation-resolvable',

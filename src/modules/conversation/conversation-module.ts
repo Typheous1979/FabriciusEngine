@@ -176,6 +176,16 @@ export function normalizeDirectInput(
     inputPath: claim.inputPath,
     ...(CONVERTER_REFUSAL_RE.test(userText) ? { converterRefused: true } : {}),
   };
+  // A direct connection produces NO rail. A railVolts that merely echoes the controller's logic
+  // voltage was derived, not requested (operator live review: the ESP32 review showed a declared
+  // 3.3 V rail, the Arduino review a 5 V rail, each with a phantom "no path supplies it" blocker).
+  // Drop it unless the person stated that rail themselves; 0 is the model's "unspecified".
+  const logic = FAMILY_LOGIC_VOLTS[out.mcu?.family ?? ''];
+  const railStated = (v: number): boolean =>
+    new RegExp(`\\b${String(v).replace('.', '\\.')}\\s*(v|volts?)?\\s*(rail|logic)`, 'i').test(userText);
+  if (out.supply.railVolts !== undefined && out.supply.railVolts === logic && !railStated(logic)) {
+    out.supply.railVolts = 0;
+  }
   return out;
 }
 

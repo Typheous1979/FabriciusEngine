@@ -1,0 +1,47 @@
+{
+  "description": "Scenario R turn 2: the person answers with a bare non-answer (\"No idea\"). It becomes unresolved-after-answer, the interview finishes, and review must block on IDENTITY \u2014 never inferring ESP32-WROOM-32 and never showing a derived 3.3 V rail.",
+  "key": "No idea",
+  "judge": {
+    "done": true,
+    "sufficient": true
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": {
+      "family": "esp32"
+    },
+    "supply": {
+      "railVolts": 0,
+      "source": "battery",
+      "sourceVolts": {
+        "chemistry": "alkaline",
+        "cellCount": 4,
+        "minVolts": 4.8,
+        "maxVolts": 6.2
+      },
+      "directInput": {
+        "inputPath": "VDD",
+        "converterRefused": true
+      }
+    },
+    "io": {
+      "digitalIn": 1,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "button"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ],
+    "notes": "Four alkaline AA cells wired straight to an ESP32's VDD; regulator refused; exact board model asked once and unknown."
+  }
+}
