@@ -25,3 +25,7 @@ reports/*
 proposals/*
 !proposals/.gitkeep
 Documentation/
+
+# Local diagnostic capture (#94): sanitized preflight/review artifacts, ignored by default.
+# Enabled only with FABRICIUS_DIAGNOSTICS=1; never committed.
+reports/diagnostics/

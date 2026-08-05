@@ -28,7 +28,6 @@ const directTo = (
     projectType: 'other',
     mcu,
     supply: {
-      railVolts: 0, // a direct connection declares NO rail
       source: 'battery',
       sourceVolts,
       directInput: { inputPath: 'VDD', converterRefused: true },
@@ -93,7 +92,7 @@ describe('case A — unknown ESP32 exact part', () => {
     expect(model.power?.directInput?.inputPath).toBe('VDD');
     expect(model.power?.directInput?.converterRefused).toBe(true);
     // no rail anywhere, and no phantom rail-coverage blocker
-    expect(model.supply.railVolts).toBe(0);
+    expect(model.supply.railVolts).toBeUndefined();
     const text = JSON.stringify(model);
     expect(text).not.toContain('3.3 V rail');
     expect(text).not.toMatch(/no described or proven path supplies/i);
@@ -168,7 +167,8 @@ describe('normalizeDirectInput — the derived rail goes with the conversion', (
       },
       LIVE,
     );
-    expect(fixed.supply?.railVolts).toBe(0);
+    // ABSENCE, never a 0 V sentinel (operator ruling on PR #95)
+    expect(Object.hasOwn(fixed.supply ?? {}, 'railVolts')).toBe(false);
     expect(fixed.supply?.directInput).toEqual({ inputPath: 'VDD', converterRefused: true });
     expect(fixed.supply?.transitions).toBeUndefined();
   });

@@ -167,7 +167,11 @@ export interface Requirements {
   projectType: ProjectType;
   mcu: { family: McuFamily; part?: string };
   supply: {
-    railVolts: number;
+    /** The controller's LOGIC rail. OPTIONAL by design (operator ruling on PR #95): a DIRECT
+     *  source-to-input design declares no rail at all, and absence must be representable as
+     *  absence — `0` would assert a 0 V rail, and a sentinel is not a fact. Legacy shapes that
+     *  carried `0` to mean "unspecified" remain valid and are still treated as unspecified. */
+    railVolts?: number;
     source: SupplySource;
     rails?: Rail[];
     /** Power-chain feasibility (additive): the source's voltage description. Presence ENGAGES the
@@ -247,7 +251,9 @@ export const requirementsSchema = {
     supply: {
       type: 'object',
       additionalProperties: false,
-      required: ['railVolts', 'source'], // rails is OPTIONAL — the old {railVolts, source} shape stays valid
+      // railVolts is OPTIONAL: a direct source-to-input design declares no rail, and absence must
+      // be expressible without a sentinel. `source` stays required.
+      required: ['source'], // rails is OPTIONAL — the old {railVolts, source} shape stays valid
       properties: {
         railVolts: { type: 'number', minimum: 0 },
         source: { enum: [...SUPPLY_SOURCES] },

@@ -58,7 +58,7 @@ export const ledResistorValue: Check = (ctx): CheckResult => {
     const rAttr = resistor ? findAttribute(resistor, 'resistance') : undefined;
     const rOhms = rAttr && typeof rAttr.value === 'number' ? toOhms(rAttr.value, rAttr.unit) : undefined;
 
-    if (vRail <= 0 || vf === undefined || ifAmps === undefined || ifAmps <= 0 || rOhms === undefined) {
+    if (vRail === undefined || vRail <= 0 || vf === undefined || ifAmps === undefined || ifAmps <= 0 || rOhms === undefined) {
       sawUnknown = true;
       details.push(`${led.ref}: insufficient data (Vrail/Vf/If/R)`);
       continue;

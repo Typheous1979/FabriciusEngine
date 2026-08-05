@@ -62,6 +62,8 @@ export interface ConversationScreenProps {
   /** Local-live optimism: submission clears the input immediately (the text lives on as the visible
    *  pending turn). Absent/false = the demo behaviour: clear only once the runtime confirmed. */
   optimistic?: boolean;
+  /** SERVER-AUTHORITATIVE handoff availability: false disables Review requirements outright. */
+  reviewAvailable?: boolean;
   /** Server-declared completion handoff: visually emphasize Review requirements as the next action. */
   reviewEmphasized?: boolean;
   /** The in-flight or failed turn (local-live only). */
@@ -114,6 +116,7 @@ export function ConversationScreen({
   controlsDisabledReason,
   optimistic = false,
   reviewEmphasized = false,
+  reviewAvailable = true,
   pending,
   headingRef,
   onSend,
@@ -259,7 +262,7 @@ export function ConversationScreen({
           <Button
             variant={reviewEmphasized ? 'primary' : undefined}
             onClick={onReview}
-            disabled={busy || controlsDisabled || turns.length === 0}
+            disabled={busy || controlsDisabled || turns.length === 0 || !reviewAvailable}
           >
             Review requirements
           </Button>

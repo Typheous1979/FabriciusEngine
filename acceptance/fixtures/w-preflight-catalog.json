@@ -1,0 +1,18 @@
+{
+  "description": "Scenario W (#94): an EXACT Arduino Uno R3 whose requested input path the catalog does not model. Preflight must NOT interrogate the person — review opens immediately with the catalog limitation stated and generation disabled.",
+  "key": "Four alkaline AA cells, 4.8 to 6.2 volts, straight to the VDD pin of my Arduino Uno R3. No regulator. That's the whole project.",
+  "judge": { "done": true, "sufficient": true },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "atmega328-arduino", "part": "ARDUINO-UNO-R3" },
+    "supply": {
+      "railVolts": 0,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "directInput": { "inputPath": "VDD", "converterRefused": true }
+    },
+    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["button"],
+    "constraints": [{ "kind": "battery-powered", "value": true }]
+  }
+}

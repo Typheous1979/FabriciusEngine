@@ -1,0 +1,52 @@
+{
+  "description": "Follow-up turn for scenario o (#94): the person answers the ONE targeted preflight question without restating the project. The blocker is unchanged, so it is carried into Requirements Review \u2014 visible, authoritative, and still ungeneratable.",
+  "key": "Leave it as I described and show me the review.",
+  "judge": {
+    "done": true,
+    "sufficient": true
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": {
+      "family": "esp32",
+      "part": "ESP32-WROOM-32"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": {
+        "chemistry": "alkaline",
+        "cellCount": 4,
+        "minVolts": 4.8,
+        "maxVolts": 6.2
+      },
+      "transitions": [
+        {
+          "toVolts": 3.3,
+          "via": "board-intrinsic",
+          "inputPath": "VDD"
+        }
+      ]
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 1,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "display-lcd",
+      "rtc"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ],
+    "notes": "Desk clock with the accepted 16x2 LCD; four alkaline AA cells 4.8-6.2 V wired directly to the ESP32-WROOM-32 VDD; regulator explicitly refused."
+  }
+}

@@ -23,7 +23,8 @@
     "serve": "vite-node src/api/serve.ts",
     "web": "vite",
     "web:live": "vite-node src/supervisor/web-live.ts",
-    "web:build": "vite build"
+    "web:build": "vite build",
+    "preflight:replay": "vite-node src/cli/preflight-replay.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.105.0",

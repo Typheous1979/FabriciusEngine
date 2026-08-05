@@ -19,6 +19,7 @@ import { Interviewer } from '../modules/conversation/interviewer';
 import { TrivialRecommender } from '../modules/recommend/trivial-recommender';
 import { FixtureComponentSearchProvider } from '../modules/search/fixture-provider';
 import { assessGenerationEligibility } from '../application/generation-eligibility';
+import { assessPreflight } from '../application/preflight';
 import type { ApiDeps } from './handlers';
 
 /** The model reported by /api/capabilities when no client exists to ask. Mirrors the client's default. */
@@ -59,6 +60,17 @@ export function buildApiDeps(opts: BuildOptions = {}): ApiDeps {
         conversation.extract(transcript, priorInvalidTags, decisions),
       recommend: (requirements) => recommender.recommend(requirements, provider),
       eligibility: (requirements) => assessGenerationEligibility(requirements, provider),
+      // The CONVERSATIONAL preflight (#94): extract with the SAME module the review uses, then
+      // project the SAME deterministic eligibility. An extraction failure yields undefined — the
+      // handoff then behaves exactly as before, never a fabricated pass.
+      preflight: async (transcript, decisions) => {
+        try {
+          const requirements = await conversation.extract(transcript, [], decisions);
+          return await assessPreflight(requirements, provider, decisions);
+        } catch {
+          return undefined;
+        }
+      },
     },
   };
 }

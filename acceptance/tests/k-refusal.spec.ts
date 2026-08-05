@@ -12,6 +12,9 @@ test('"do not use a regulator" stays binding: judged direct path, nothing invent
 }) => {
   await page.goto(REPLAY_URL);
   await send(page, REFUSAL);
+  // #94: preflight raises the blocker ONCE. The person answers the targeted question without
+  // restating the project; the unchanged blocker is then carried into review (still blocked).
+  await send(page, 'Keep that requirement unchanged and show me the review.');
   await expect(committedTurns(page).last()).toContainText('requirements review');
 
   await page.getByRole('button', { name: 'Review requirements' }).click();

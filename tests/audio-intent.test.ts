@@ -150,8 +150,11 @@ describe('TEST A — exact named pair, simple tone: clean Ready result, no buzze
 // ---- 1b. operator Test A recheck — "TI TPA711" resolves via the catalog-owned alias ----------------
 
 describe('manufacturer aliases — "TI TPA711" (operator Test A recheck)', () => {
-  it('the alias table is finite and exact: TI → Texas Instruments, nothing else', () => {
-    expect(MANUFACTURER_ALIASES).toEqual({ TI: 'Texas Instruments' });
+  it('the alias table stays FINITE and exact — each entry a real manufacturer already in the catalog', () => {
+    // Grew by one on the operator's manual review of PR #95: "Traco TSR 1-2433" is how the part is
+    // spoken and written, but the catalog manufacturer is "Traco Power", so the exact part silently
+    // failed to resolve. The table remains a closed list of exact aliases — never fuzzy matching.
+    expect(MANUFACTURER_ALIASES).toEqual({ TI: 'Texas Instruments', Traco: 'Traco Power' });
   });
 
   it('resolves "TI TPA711" to the canonical Texas Instruments TPA711', async () => {

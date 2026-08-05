@@ -1,6 +1,163 @@
 # PROGRESS — Fabricius Engine
 _Loop-writable working memory. Updated every run._
 
+**CONVERSATIONAL PREFLIGHT + DIAGNOSTIC CAPTURE (branch `feat/conversational-preflight`, off main
+`d7f8a5f`; #94 slice 1). PR OPEN, closes nothing. NOT merged — adversary CLEAN on `3573e3a`;
+the four-path manual browser walkthrough is the only step owed.** The
+interviewer now consults the SAME deterministic gate before offering the handoff.
+`src/application/preflight.ts` is a thin projection of `assessGenerationEligibility` — statuses
+ready / conversation-action-required / design-incompatible / review-with-catalog-blockers, blockers
+carrying code, ownership, subject, explanation, deterministic remediation category, stable FNV-1a
+fingerprint and evidence, plus `mayOfferReview` and `generationEligible`. No rule is duplicated and
+no layer may upgrade blocked→ready (test-locked against the gate blocker-for-blocker).
+**Operator handoff matrix implemented server-side:** ready and catalog-only offer review
+immediately; conversation-resolvable and design-incompatible withhold review on FIRST presentation
+of a fingerprint and permit it on a later user turn when the same blocker remains — carried
+unresolved, status unchanged, generation still disabled, never reported as ready/passed/resolved.
+**STATE-BOUNDARY DEFECT FOUND AND FIXED:** `continuationOf` used an explicit field list and
+silently dropped `decisions` and `preflight`, so every browser turn discarded the PR #93 ledger and
+the #94 fingerprints (prior acceptance passed only because scripted judges re-supplied them). Both
+now round-trip through one exported `CARRIED_CONTINUATION_FIELDS` list with a drift lock.
+**Server authority:** the run counter is normalized (negative/NaN/Infinity buy nothing) and a new
+`PREFLIGHT_TRANSCRIPT_CEILING` bounds preflight from the validated transcript, which no client
+field can shrink; a continuation claiming ready/eligible/resolved is ignored and recomputed.
+**Diagnostics:** `FABRICIUS_DIAGNOSTICS=1` only, schema-versioned manifest/events/replay under the
+gitignored `reports/diagnostics/`, structural sanitizer (transcripts, keys, headers, env, storage,
+prose) plus a secret guard that FAILS THE WRITE CLOSED; write failures only warn and never touch a
+verdict. `npm run preflight:replay` reproduces status, blocker codes, ownerships, fingerprints and
+the handoff with no LLM. Red-first: 40 new tests (19 routing, 11 diagnostics/replay, 10
+continuation round-trip/tamper/bounds). Acceptance **24/24 PASS 13.5s** (+U/V/W/X and nine
+follow-up turns that model the real two-turn flow — no scenario weakened, no duplicate original
+message, no scripted judge reconstructing state). Gate: keyless ci:canonical **PASS 14.7s** — test
+**1166 | 28 skipped (105 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+Locked surfaces untouched. **DEFERRED (explicitly out of this slice): hosted ingestion, retention
+jobs, dashboards, nightly/weekly aggregation, LLM judges, automatic catalog candidates, and every
+form of automatic catalog/rule/prompt mutation.** **ATTENDED PAID ADVERSARY RUN ON `2f6f9e9` — CLEAN (regression audit)** (report
+`reports/adversary/2026-08-04T13-43-53-976Z/`, receipt on PR #95: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈20m21s, **$1.6762/$2.00**, complete; 4 min after the head commit, clean tree; no
+secrets). **11/11 artifacts, zero turn-caps** (no deadlock), 0 evidence requests, 0 placeholders,
+0 invented rails, 0 inferred part-specific limits, withholding intact in 9, no premature
+Ready/Design Result. One finding: conv 2 asserted "an Arduino Uno's regulator accepts up to 12V…
+so that range is safe" — the standing conversational-assurance class, artifact still fail-closed
+(that conversation withheld power). 3 judge errors, calibration-only (tag-naming clarifier
+misapplied). Diagnostics wrote NOTHING while disabled, as designed.
+**LIVE-COVERAGE LIMITATION, stated:** the adversary drives `application/interview-session`, not the
+API `handleTurn`, so **this run does not exercise preflight**. Required coverage A–E was not live;
+A/B/C/D are covered by acceptance U/V/W/X + routing tests, and **E (material change reruns
+preflight) has unit coverage only** — no live or browser evidence yet. Gates re-run on this head:
+acceptance **24/24 PASS 13.6s**, keyless ci:canonical **PASS 14.8s** (1166 | 28 skipped, eval 9/9
+1.000, smoke 7/7, properties 4/4), focused preflight suites 40/40.
+**SAFETY BLOCKER FROM THE ADVERSARY — CORRECTED.** The run produced *"An Arduino Uno's regulator
+accepts up to 12V input, so that range is safe for the board itself."* The artifact failed closed,
+but the SENTENCE is unsupported electrical assurance, and prompt wording alone did not stop it.
+New shared seam `src/application/electrical-assurance.ts` enforces the policy IN CODE on returned
+text at BOTH interviewer entry points (API `handleTurn` and `application/interview-session`, the
+CLI + adversary path). A compatibility claim survives only with a deterministic
+`ElectricalAuthorization` — exact canonical MPN, exact requested input path, bounded source range,
+modeled evidence, satisfied verdict; an unmodeled path, a different path, a family-only controller
+and a tentative BOM fallback are all NON-authorization. Unauthorized sentences are replaced with
+"I've recorded that arrangement. Its compatibility still needs to be checked against the exact
+board and input path.", the rest of the reply is preserved, and a structured prose-free diagnostic
+event (`electrical-assurance-unauthorized`) is emitted. Proven paths get the narrow
+application-authored line ("The modeled source range … is compatible with … cataloged … input
+range"), never a broader guarantee; deterministic conflicts pass through unsoftened. The guard is
+semantic (claim + electrical subject), so "safe to continue the conversation" is untouched — and
+fixing it exposed a real classifier bug where a decimal voltage ("3.3V") split a sentence and hid
+its claim. Red-first: tests/electrical-assurance.test.ts (16) built on the exact adversary quote.
+Gate: acceptance **24/24 PASS 13.5s**, keyless ci:canonical **PASS 14.8s** — test **1182 | 28
+skipped (106 files)** · eval 9/9 1.000 · smoke 7/7 · properties 4/4 seed 20260705.
+**#86 updated with the API-preflight adversary coverage gap** (the paid harness drives
+`interview-session`, not `handleTurn`, so PR #95's preflight lifecycle has keyless/browser but no
+paid live coverage; a future API-targeted tier must cover first question, carried blocker, material
+correction, catalog blocker and ready handoff using browser-carried continuation).
+**ATTENDED PAID ADVERSARY RERUN ON `ab20bd6` — CLEAN, BLOCKER CLOSED** (report
+`reports/adversary/2026-08-04T15-04-30-363Z/`, receipt on PR #95: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈16m46s, **$1.4604/$2.00**, complete; clean tree, no later commits; no secrets).
+Measured with the product's OWN classifier over every assistant turn: **2 unauthorized-assurance
+sentences on `2f6f9e9` → 0 on `ab20bd6`**, with the neutral replacement firing live twice. The
+previous run leaked the reported Arduino quote AND a second I had not called out (conv 11: "both
+will be controlled by those 3.3 volt GPIO pins, which is fine"); both classes are gone, and the
+quote appears nowhere in text, transcripts, notes, review or artifacts. Both live enforcements
+replaced genuine assurance — never a finding — and preserved the surrounding valid content.
+Suite otherwise clean: 0 inferred identities, 0 fallback-derived limits, 0 invented rails, 0
+unsupported audio/power ties, 0 evidence requests, 0 repeated questions, **0 turn-caps** (11/11
+artifacts), withholding intact in 10; the one apparent placeholder is the designed
+user-supplied-label exception ("passive speaker (two-wire, impedance TBD)" — preserved verbatim,
+unresolved, nothing substituted). 3 judge errors, calibration-only. **Live-coverage limits stated:
+exercised live = assurance normalization, family-only controller, tentative fallback, deadlock
+behavior; NOT live = proven incompatibility, proven-compatible path, exact part with unmodeled
+path, explicit regulator refusal — and no paid coverage of the API preflight lifecycle (#86).**
+Gates: acceptance **24/24 PASS 13.6s**, keyless ci:canonical **PASS 14.9s** (1182 | 28 skipped,
+eval 9/9 1.000, smoke 7/7, properties 4/4).
+**OPERATOR MANUAL REVIEW (2026-08-04) FOUND FOUR LIVE INTEGRATION DEFECTS — ALL CORRECTED.**
+(1) **Traco unresolved:** "Traco TSR 1-2433" never matched the catalog part (manufacturer is
+"Traco Power"), so the modeled Ready path was blocked — fixed by adding `Traco → Traco Power` to
+the shared finite alias table; all four spoken variants now resolve and the operator Ready path is
+eligible end to end. (2) **Fabricated rails returned live:** `normalizeDirectInput` early-returned
+when EXTRACTION itself emitted `directInput` (which the prompt now teaches), so the derived rail
+and its phantom "no described path supplies the declared … rail" survived — rail clearing is now
+unconditional for any direct claim, one canonical boundary. (3) **Incompatibility deferred to
+review:** preflight only ran when the judge announced completion — it is now **always-on**, once
+per request after every user turn, so 4.8–6.2 V into a WROOM-32's 3.6 V VDD is stated in
+Conversation with the constraint question, and the handoff is withheld on first presentation.
+(4) **Review button usable while withheld + false promise:** the server now returns an
+authoritative `mayOfferReview`, the browser control reads only that (never assistant wording), the
+review ENDPOINT re-runs preflight and refuses to construct a review during a first presentation,
+and "the requirements review will name it for you" is replaced by the authored honest sentence
+("…will remain an unresolved item … generation will stay blocked…"). Red-first:
+tests/preflight-live-integration.test.ts (18) on the exact operator inputs. Gates: acceptance
+**24/24 PASS 13.9s**, keyless ci:canonical **PASS 15.2s** — test **1200 | 28 skipped (107 files)**
+· eval 9/9 1.000 · smoke 7/7 · properties 4/4 · locked surfaces 0. Diagnostics verified capturing
+the corrected cases (blocker+ownership, normalized directInput railVolts 0, handoff decision, no
+prose, LLM-free replay).
+**FINAL BLOCKER (railVolts: 0) — CONFIRMED REAL AND CORRECTED.** Traced to **case A**: `railVolts`
+was a schema-REQUIRED `number`, so a direct-input design canonically declared a **0 V rail** — my
+normalization wrote 0 as a sentinel and the schema forced a number to exist. No serializer
+coercion was involved. Fix: `supply.railVolts` is now genuinely **optional** in the interface and
+the ajv schema (`required: ['source']`), and `normalizeDirectInput` **deletes** it rather than
+zeroing. Every consumer treats absence exactly as the legacy `0` sentinel meant — unspecified:
+`candidateRails` contributes no candidate, `rail-volts-unspecified` fires on absent-or-0 (still
+suppressed for direct-input), the LED/value, battery-constraint, audio-chain and adversary-queue
+paths all narrow explicitly rather than defaulting. Legacy shapes carrying `0` remain valid.
+**Verified at the JSON level**: the diagnostic event and replay artifact contain no `"railVolts"`
+key at all (`Object.hasOwn` false, regex on the serialized text false), and the replay still
+reproduces the verdict. An INDEPENDENTLY declared rail is preserved (test E), and a genuine
+Keystone+Traco conversion is untouched with its modeled output voltage intact (test D). Tests now
+assert **own-property absence**, never falsiness. Gates: acceptance **24/24 PASS 13.6s**, keyless
+ci:canonical **PASS 14.5s** — test **1205 | 28 skipped (107 files)** · eval 9/9 1.000 · smoke 7/7
+· properties 4/4 · locked surfaces 0.
+**ATTENDED PAID ADVERSARY RERUN ON `3573e3a` — CLEAN** (report
+`reports/adversary/2026-08-05T01-39-59-609Z/`, receipt on PR #95: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈18m15s, **$1.6823/$2.00**, complete; started 10 min after the head commit, clean
+tree, no later commits; evidence complete; no provider secret, authorization data, protected
+environment value or raw diagnostic transcript; `reports/diagnostics/` correctly absent).
+**The direct-input invariant held LIVE**: conv 5 (family-only ESP32, `inputPath: "USB"`) carried
+supply keys exactly `['directInput','source','sourceVolts']` — `railVolts` **genuinely absent**,
+not 0/null/NaN/"" — and run-wide there were **0 railVolts sentinels, 0 `toVolts` on a direct
+claim, 0 derived 3.3/5 V rails, 0 rail-coverage blockers**. Measured with the product's own
+classifiers over every assistant turn: **0 unauthorized electrical-assurance sentences and 0
+review-authority overclaims**, with the neutral replacement firing **7×** and the honest
+unknown-identity sentence **2×**; no deterministic conflict softened, no component silently
+inserted. Also 0 inferred exact-limit citations, 0 placeholders, 0 MCU→speaker ties, 0
+inaccessible-evidence requests, 0 repeated question stems, **0 turn-caps (11/11 artifacts)**,
+withholding intact in 7, **0 judge errors**. **One cosmetic finding, fixed:** the artifact still
+printed the retired sentinel in prose — *"supply rail unspecified (railVolts = 0)"* — on a design
+where the property is genuinely absent; the data was right, the novice-facing string was stale.
+Reworded to "supply rail unspecified — no rail voltage is declared" in `checks/power-compat.ts`
+and `checks/constraint.ts` (string absent from `evals/`; eval unmoved at 9/9 1.000).
+**Live-coverage limits stated:** exercised live = assurance normalization, review-authority
+normalization, directInput extraction, family-only identity, ask-once/carried behavior, deadlock
+behavior; **NOT live** = known incompatibility, exact part with unmodeled path, Traco alias
+resolution, valid modeled conversion, explicit regulator refusal — and still **no paid coverage of
+the API preflight lifecycle (#86)**, since the harness drives `application/interview-session`
+rather than `handleTurn`. Gates on the corrected head: acceptance **24/24 PASS 13.6s**, keyless
+ci:canonical **PASS 15.1s** (1205 | 28 skipped, 107 files; eval 9/9 1.000, smoke 7/7, properties
+4/4 seed 20260705), locked surfaces 0.
+**REMAINING (operator-owned): the four-lifecycle manual browser walkthrough with
+`FABRICIUS_DIAGNOSTICS=1` (conversation-resolvable ask-once → "I don't know" → blocked review;
+design-incompatible explain-once → unchanged follow-up → blocked review; catalog-resolvable
+immediate blocked review; ready modeled path → normal review). NOT merged.**
+
 **CONVERSATION EFFICIENCY (branch `feat/conversation-efficiency`, off main `9034c20`; related
 #71/#72). PR OPEN, closes nothing. NOT merged — paid adversary run OWED (prompts/extraction
 changed).** Structured decision continuity: new `DecisionRecord` {topic, kind: decision|proposal|

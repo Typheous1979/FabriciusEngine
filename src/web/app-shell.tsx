@@ -235,6 +235,8 @@ export function AppShell({ deps }: AppShellProps) {
             controlsDisabledReason={noKey ? LIVE_NO_KEY_CONTROL_REASON : undefined}
             optimistic={live}
             reviewEmphasized={state.readyForReview}
+            // AUTHORITATIVE: the server decides whether the handoff may be offered (#94/#95).
+            reviewAvailable={state.mayOfferReview !== false}
             pending={pendingView}
             headingRef={headingRef}
             onSend={send}

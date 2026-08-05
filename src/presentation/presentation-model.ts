@@ -165,7 +165,8 @@ export interface RequirementsReviewModel {
   purpose: { label: string; technical: string };
   controller: { label: string; technical: string; requestedPart?: string };
   supply: {
-    railVolts: number;
+    /** Absent when the design declares no rail (direct-input). */
+    railVolts?: number;
     source: string;
     sourceLabel: string;
     rails: { volts: number; name?: string }[];
@@ -295,7 +296,7 @@ export function requirementsReviewModel(
   // A DIRECT source-to-input design declares no rail by construction (operator live review): the
   // person asked for a wire to a pin, not for a rail, so asking them to specify one would be a
   // question about something they never requested. The direct-input assessor owns compatibility.
-  if (req.supply.railVolts === 0 && req.supply.directInput === undefined) {
+  if ((req.supply.railVolts === undefined || req.supply.railVolts === 0) && req.supply.directInput === undefined) {
     blockers.push({
       code: 'rail-volts-unspecified',
       ownership: 'conversation-resolvable',

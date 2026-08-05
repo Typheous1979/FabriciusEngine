@@ -43,5 +43,6 @@
       }
     ],
     "notes": "Four alkaline AA cells wired straight to an ESP32's VDD; regulator refused; exact board model asked once and unknown."
-  }
+  },
+  "reply": "Before review: the exact board stays unknown \u2014 taking it to the review as-is."
 }

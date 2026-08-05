@@ -1,0 +1,52 @@
+{
+  "description": "Follow-up turn for scenario p (#94): the person answers the ONE targeted preflight question without restating the project. The blocker is unchanged, so it is carried into Requirements Review \u2014 visible, authoritative, and still ungeneratable.",
+  "key": "Keep it unresolved and show me the review.",
+  "judge": {
+    "done": true,
+    "sufficient": true
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": {
+      "family": "other",
+      "part": "Arduino MKR Zero"
+    },
+    "supply": {
+      "railVolts": 3.3,
+      "source": "battery",
+      "sourceVolts": {
+        "chemistry": "li-ion",
+        "cellCount": 1,
+        "minVolts": 3.0,
+        "maxVolts": 4.2
+      },
+      "transitions": [
+        {
+          "toVolts": 3.3,
+          "via": "board-intrinsic",
+          "inputPath": "VDD"
+        }
+      ]
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 1,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "display-oled",
+      "rtc"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ],
+    "notes": "Desk clock on an Arduino MKR Zero; single lithium cell direct to the board's power input; the exact board model was asked once and is unknown."
+  }
+}

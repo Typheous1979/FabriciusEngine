@@ -15,6 +15,7 @@
 
 import type { ConversationModule, Transcript } from '../modules/conversation/conversation-module';
 import { ExtractionValidationError } from '../modules/conversation/conversation-module';
+import { enforceAssurancePolicy } from './electrical-assurance';
 import { resolveCompletionAction } from '../modules/conversation/completion-judgment';
 import type { CompletionJudgment, Requirements } from '../shared/models';
 import type { RecommendationResult, Recommender } from '../modules/recommend/recommender';
@@ -56,6 +57,17 @@ export function enrichWithSessionHonesty(
  * Values-unknown (non-enum failure): the generic wording for first AND repeat — the documented boundary
  * (a non-enum failure has no notes fallback, so a /done recommendation there would be false hope).
  */
+/**
+ * ELECTRICAL-ASSURANCE POLICY on the session seam (the CLI and adversary path). Same enforcement
+ * as the API handler: nothing on this path holds a deterministic authorization, so any
+ * compatibility claim is unauthorized and is replaced with the neutral unverified sentence before
+ * it reaches a transcript. The adversary's "…so that range is safe for the board itself" is
+ * exactly the shape this stops.
+ */
+function assuredReply(reply: string): string {
+  return enforceAssurancePolicy(reply).text;
+}
+
 export function recoveryMessage(invalidTags: string[], repeat: boolean): string {
   if (invalidTags.length > 0) {
     const named = invalidTags.map((t) => `"${t}"`).join(', ');
@@ -220,7 +232,7 @@ export async function runInterviewSession(
 
   try {
     // Opening assistant turn (empty transcript => the prompt produces the greeting + first question).
-    const opening = await deps.nextTurn(transcript);
+    const opening = assuredReply(await deps.nextTurn(transcript));
     transcript.turns.push({ role: 'assistant', content: opening });
     io.say(`assistant: ${opening}\n`);
 
@@ -255,7 +267,7 @@ export async function runInterviewSession(
           // #49 gap 2: this ONE turn carries the failure to the interviewer as a system note (grounded, so
           // it can answer "what parts are not fitting?" from the report instead of guessing). The reply
           // enters the transcript, so the note needs no persistence — later turns are note-free (no leak).
-          const reply = await deps.nextTurn(transcript, undefined, accumulatedInvalidTags);
+          const reply = assuredReply(await deps.nextTurn(transcript, undefined, accumulatedInvalidTags));
           transcript.turns.push({ role: 'assistant', content: reply });
           io.say(`\nassistant: ${reply}\n`);
           continue;
@@ -268,7 +280,9 @@ export async function runInterviewSession(
         if (action === 'prompt-back') {
           promptedBack = true;
         }
-        const reply = await deps.nextTurn(transcript, action === 'prompt-back' ? judgment.missing : undefined);
+        const reply = assuredReply(
+          await deps.nextTurn(transcript, action === 'prompt-back' ? judgment.missing : undefined),
+        );
         transcript.turns.push({ role: 'assistant', content: reply });
         io.say(`\nassistant: ${reply}\n`);
       }

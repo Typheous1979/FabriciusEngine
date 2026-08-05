@@ -26,7 +26,10 @@ export interface PowerCompatAssessment {
  */
 export function candidateRails(supply: Requirements['supply']): number[] {
   const { railVolts, rails } = supply;
-  return [railVolts, ...(rails ?? []).map((r) => r.volts)].filter((v) => v > 0);
+  // An ABSENT railVolts contributes no candidate — exactly like the legacy 0 sentinel, but without
+  // asserting a 0 V rail anywhere in the model.
+  const declared = railVolts === undefined ? [] : [railVolts];
+  return [...declared, ...(rails ?? []).map((r) => r.volts)].filter((v) => v > 0);
 }
 
 /**
@@ -39,7 +42,7 @@ export function assessPowerCompat(
   railVolts: number[],
 ): PowerCompatAssessment {
   if (railVolts.length === 0) {
-    return { status: 'unknown', railVolts, partVoltage, reason: 'supply rail unspecified (railVolts = 0)' };
+    return { status: 'unknown', railVolts, partVoltage, reason: 'supply rail unspecified — no rail voltage is declared' };
   }
   if (partVoltage === undefined) {
     return { status: 'unknown', railVolts, reason: `no supply_voltage on record; rail(s) ${railVolts.join('/')}V` };

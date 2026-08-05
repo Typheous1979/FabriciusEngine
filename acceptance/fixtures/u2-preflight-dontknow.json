@@ -1,0 +1,24 @@
+{
+  "description": "Scenario U close: the person cannot supply the exact board. The blocker becomes unresolved-after-answer, is never asked again, and review opens with it visible while generation stays disabled.",
+  "key": "No idea which one",
+  "judge": {
+    "done": true,
+    "sufficient": true,
+    "decisions": [
+      { "topic": "exact board", "kind": "unresolved", "detail": "the person does not know the exact board" }
+    ]
+  },
+  "requirements": {
+    "projectType": "other",
+    "mcu": { "family": "esp32" },
+    "supply": {
+      "railVolts": 0,
+      "source": "battery",
+      "sourceVolts": { "chemistry": "alkaline", "cellCount": 4, "minVolts": 4.8, "maxVolts": 6.2 },
+      "directInput": { "inputPath": "VDD", "converterRefused": true }
+    },
+    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
+    "functions": ["button"],
+    "constraints": [{ "kind": "battery-powered", "value": true }]
+  }
+}

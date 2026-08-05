@@ -41,6 +41,9 @@ test('unknown exact board: asked once, carried, interview finishes, review block
   await expect(committedTurns(page).filter({ hasText: 'Which exact board or module' })).toHaveCount(1);
 
   await send(page, FEATURES);
+  // #94: preflight raises the blocker ONCE. The person answers the targeted question without
+  // restating the project; the unchanged blocker is then carried into review (still blocked).
+  await send(page, 'Keep it unresolved and show me the review.');
   // the unobtainable fact did not stall the interview
   await expect(committedTurns(page).last().locator('.fx-msg-body')).toHaveText(READY_FOR_REVIEW_MESSAGE);
 

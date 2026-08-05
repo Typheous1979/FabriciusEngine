@@ -5,22 +5,57 @@
     "done": true,
     "sufficient": true,
     "decisions": [
-      { "topic": "regulator", "kind": "constraint", "detail": "no regulator" },
-      { "topic": "exact board", "kind": "decision", "detail": "ESP32-WROOM-32" }
+      {
+        "topic": "regulator",
+        "kind": "constraint",
+        "detail": "no regulator"
+      },
+      {
+        "topic": "exact board",
+        "kind": "decision",
+        "detail": "ESP32-WROOM-32"
+      }
     ]
   },
   "requirements": {
     "projectType": "other",
-    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
+    "mcu": {
+      "family": "esp32",
+      "part": "ESP32-WROOM-32"
+    },
     "supply": {
       "railVolts": 0,
       "source": "battery",
-      "sourceVolts": { "chemistry": "alkaline", "cellCount": 2, "minVolts": 2.4, "maxVolts": 3.2 },
-      "directInput": { "inputPath": "VDD", "converterRefused": true }
+      "sourceVolts": {
+        "chemistry": "alkaline",
+        "cellCount": 2,
+        "minVolts": 2.4,
+        "maxVolts": 3.2
+      },
+      "directInput": {
+        "inputPath": "VDD",
+        "converterRefused": true
+      }
     },
-    "io": { "digitalIn": 1, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
-    "functions": ["button"],
-    "constraints": [{ "kind": "battery-powered", "value": true }],
+    "io": {
+      "digitalIn": 1,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "button"
+    ],
+    "constraints": [
+      {
+        "kind": "battery-powered",
+        "value": true
+      }
+    ],
     "notes": "Two alkaline AA cells wired straight to the ESP32-WROOM-32 VDD pin; regulator refused."
-  }
+  },
+  "reply": "Before review: two cells can fall to 2.4 V and that board needs at least 3.0 V, so this cannot work as described. Which would you rather change?"
 }

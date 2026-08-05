@@ -32,6 +32,8 @@ import {
   sanitizeDecisionRecords,
   type DecisionRecord,
 } from '../shared/models/conversation-decisions';
+import { leadBlocker, type PreflightBlocker, type PreflightResult } from '../application/preflight';
+import { enforceAssurancePolicy } from '../application/electrical-assurance';
 import type { GenerationEligibility } from '../application/generation-eligibility';
 import type { CompletionJudgment, Requirements } from '../shared/models';
 import { validateRequirements } from '../shared/models';
@@ -78,6 +80,87 @@ export interface ApiSessionDeps {
    *  catalog-backed, designs NOTHING. Consumed at extract time (review display) and generate time
    *  (the refusal gate). */
   eligibility(requirements: Requirements): Promise<GenerationEligibility>;
+  /** The CONVERSATIONAL preflight (#94): the same deterministic assessment, projected for routing.
+   *  OPTIONAL — absent, the handoff behaves exactly as it did before this slice. */
+  preflight?(
+    transcript: Transcript,
+    decisions: readonly DecisionRecord[],
+  ): Promise<PreflightResult | undefined>;
+}
+
+/** Bound on preflights per interview: malformed model behavior can never invoke it forever. */
+export const MAX_PREFLIGHT_RUNS = 4;
+
+/**
+ * SERVER-ENFORCED ceiling. The run counter arrives from the browser, so a tampering or buggy client
+ * could reset it every turn; the transcript cannot be shrunk that way (it is validated and grows
+ * monotonically), so it provides a bound the client cannot forge. Past this many carried turns the
+ * preflight simply stops running — the handoff proceeds and Requirements Review, which recomputes
+ * everything anyway, remains the authority.
+ */
+export const PREFLIGHT_TRANSCRIPT_CEILING = 24;
+
+/**
+ * Decide whether a preflight blocker should hold the handoff, honoring the loop governance:
+ *   - a blocker whose fingerprint was ALREADY put to the person never asks again;
+ *   - catalog-resolvable blockers never hold the conversation at all;
+ *   - the run counter bounds the whole mechanism.
+ * Pure routing over the deterministic result; it cannot reclassify or resolve anything.
+ */
+export async function routePreflight(
+  deps: ApiDeps,
+  transcript: Transcript,
+  decisions: readonly DecisionRecord[],
+  carriedInput: { askedFingerprints: string[]; runs: number },
+): Promise<{
+  blocker?: PreflightBlocker;
+  preflight: { askedFingerprints: string[]; runs: number };
+  /** AUTHORITATIVE: whether the Review handoff may be offered right now. */
+  mayOfferReview: boolean;
+}> {
+  let carried = carriedInput;
+  // Normalize the untrusted counter (a negative/NaN/absent value can never buy extra runs) and
+  // apply the server-side transcript ceiling, which no client field can reset.
+  const runs = Number.isFinite(carried.runs) && carried.runs > 0 ? Math.floor(carried.runs) : 0;
+  const normalized = { askedFingerprints: [...carried.askedFingerprints], runs };
+  if (
+    deps.session?.preflight === undefined ||
+    runs >= MAX_PREFLIGHT_RUNS ||
+    transcript.turns.length > PREFLIGHT_TRANSCRIPT_CEILING
+  ) {
+    return { preflight: normalized, mayOfferReview: true };
+  }
+  carried = normalized;
+  let result: PreflightResult | undefined;
+  try {
+    result = await deps.session.preflight(transcript, decisions);
+  } catch {
+    // Preflight is advisory plumbing: a failure never blocks the handoff and never fakes a pass.
+    return { preflight: { ...carried, runs: carried.runs + 1 }, mayOfferReview: true };
+  }
+  const next = { askedFingerprints: [...carried.askedFingerprints], runs: carried.runs + 1 };
+  if (result === undefined || result.mayOfferReview) {
+    return { preflight: next, mayOfferReview: true };
+  }
+  const blocker = leadBlocker(result);
+  // An unchanged blocker already raised once must NOT produce the same question again — the
+  // conversation moves on and the blocker rides into review visibly instead.
+  if (blocker === undefined || next.askedFingerprints.includes(blocker.fingerprint)) {
+    // asked once already: the blocker is CARRIED — review opens with it visible, still ungeneratable
+    return { preflight: next, mayOfferReview: true };
+  }
+  next.askedFingerprints.push(blocker.fingerprint);
+  // first presentation: the handoff is withheld while the conversation does its one turn of work
+  return { blocker, preflight: next, mayOfferReview: false };
+}
+
+/** The one-turn instruction the interviewer receives for a preflight blocker. Wording is chosen
+ *  deterministically by OWNERSHIP — the model never picks the framing. */
+export function preflightInstruction(blocker: PreflightBlocker): string {
+  if (blocker.ownership === 'design-incompatible') {
+    return `${blocker.explanation}. This is a deterministic conflict in the design as described, not a preference: explain it plainly in one or two sentences and ask which of THEIR OWN choices they want to change (for example the power source, the board, or the connection they asked for). Never insert a regulator, board, rail, converter, or source they did not ask for, never describe any alternative as safe, suitable, or guaranteed, and do not tell them the design is ready for review.`;
+  }
+  return `${blocker.explanation}`;
 }
 
 export interface ApiDeps {
@@ -87,6 +170,17 @@ export interface ApiDeps {
   keyConfigured: boolean;
   /** ABSENT when no credential is configured — the server still starts, endpoints answer `no-api-key`. */
   session?: ApiSessionDeps;
+  /** Local diagnostic capture (#94) — OPTIONAL and observational. Its failures are swallowed by
+   *  the recorder; no safety verdict ever depends on it. */
+  diagnostics?: {
+    /** An unsupported electrical-assurance sentence was replaced (structured, prose-free). */
+    onAssuranceViolation?(violation: { code: string; matchedPatterns: number; hadAuthorization: boolean }): void;
+    onReviewBlocked?(
+      requirements: Requirements,
+      decisions: readonly DecisionRecord[],
+      blockers: readonly { code: string; ownership: string; subject?: string; message: string }[],
+    ): void;
+  };
 }
 
 export interface HandlerResult {
@@ -190,12 +284,35 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
   decisions = resolveNonAnswers(decisions, lastUser);
 
   let action = resolveCompletionAction(judgment, state.promptedBack);
+  /** The one-turn preflight instruction threaded to the interviewer (never persisted). */
+  let preflightNote: string | undefined;
   // The contradiction gate: an ACTIVE contradiction blocks ready-for-review no matter what the
   // judgment said — the interviewer is asked for ONE targeted clarification instead (the ledger the
   // prompt renders carries the contradiction). Deterministic, fail-closed; efficiency never
   // overrides a required clarification.
   if (action === 'terminate' && activeContradictions(decisions).length > 0) {
     action = 'continue';
+  }
+
+  // CONVERSATIONAL PREFLIGHT (#94): before offering the handoff, consult the SAME deterministic
+  // assessment Requirements Review will run. It designs nothing and authorizes nothing — it only
+  // routes. A blocker the person can still act on (or a proven design conflict) keeps the
+  // conversation going with ONE targeted question instead of bouncing them into review and back.
+  // ALWAYS-ON (operator ruling): the deterministic preflight runs after EVERY user turn, exactly
+  // once per request — not only when the model announces it is finished. Waiting for the judge let
+  // a proven incompatibility (4.8–6.2 V straight to a WROOM-32's 3.6 V VDD) sail past the
+  // conversation and surface only in review. The SERVER's result is authoritative for whether the
+  // Review handoff may be offered; the model never decides it.
+  let preflightState = state.preflight ?? { askedFingerprints: [], runs: 0 };
+  let mayOfferReview = true;
+  if (deps.session.preflight !== undefined) {
+    const routed = await routePreflight(deps, transcript, decisions, preflightState);
+    preflightState = routed.preflight;
+    mayOfferReview = routed.mayOfferReview;
+    if (routed.blocker !== undefined) {
+      action = 'continue';
+      preflightNote = preflightInstruction(routed.blocker);
+    }
   }
 
   // BLOCKER 1 — the structured completion handoff. When the SHARED judgment terminates, the answer is
@@ -211,6 +328,8 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
       extractionFailed: false,
       readyForReview: true,
       decisions,
+      preflight: preflightState,
+      mayOfferReview,
     };
     delete ready.missing;
     const body: TurnResponse = { ok: true, reply: READY_FOR_REVIEW_MESSAGE, state: ready };
@@ -222,8 +341,10 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
   let reply: string;
   try {
     reply = await deps.session.nextTurn(
+      // The preflight note replaces the #39 prompt-back for this turn: both are the same
+      // "ask ONE thing about what is missing" affordance, and only one can apply.
       transcript,
-      promptBack ? judgment.missing : undefined,
+      preflightNote ?? (promptBack ? judgment.missing : undefined),
       state.extractionFailed ? state.invalidTags : undefined,
       decisions,
     );
@@ -244,6 +365,16 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
     return errorResult('model-output-invalid');
   }
 
+  // ELECTRICAL-ASSURANCE POLICY: unsupported compatibility language is replaced with the neutral
+  // unverified sentence before the text is returned. Nothing here authorizes a claim — only a
+  // deterministic assessment can, and none is in hand on this path — so every such sentence is
+  // unauthorized by construction. Enforced in code because prompt wording did not hold live.
+  const enforced = enforceAssurancePolicy(reply);
+  if (enforced.violation !== undefined) {
+    deps.diagnostics?.onAssuranceViolation?.(enforced.violation);
+    reply = enforced.text;
+  }
+
   const next: ContinuationState = {
     ...state,
     transcript: { turns: [...transcript.turns, { role: 'assistant', content: reply }] },
@@ -253,6 +384,8 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
     // A non-terminating turn is by definition not ready; the judgment re-decides every turn.
     readyForReview: false,
     decisions,
+    preflight: preflightState,
+    mayOfferReview,
   };
   if (promptBack && judgment.missing !== undefined) {
     next.missing = judgment.missing;
@@ -283,6 +416,26 @@ export async function handleExtract(deps: ApiDeps, rawBody: unknown): Promise<Ha
   const state = request.value.state;
   const transcript: Transcript = { turns: [...state.transcript.turns] };
 
+  // REVIEW-BYPASS GUARD (operator ruling): the review endpoint is directly reachable, so the
+  // handoff decision is recomputed HERE too — a browser claiming it may review cannot construct a
+  // review document while a blocker is still on its first presentation. The conversation gets the
+  // deterministic routing back instead, and nothing is navigated.
+  if (deps.session.preflight !== undefined) {
+    const routed = await routePreflight(
+      deps,
+      transcript,
+      state.decisions ?? [],
+      state.preflight ?? { askedFingerprints: [], runs: 0 },
+    );
+    if (!routed.mayOfferReview && routed.blocker !== undefined) {
+      return errorResult(
+        'bad-request',
+        `The requirements review is not available yet: ${routed.blocker.explanation}. Answer that in the conversation first.`,
+        { state: { ...state, preflight: routed.preflight, mayOfferReview: false } },
+      );
+    }
+  }
+
   let requirements: Requirements;
   try {
     requirements = await deps.session.extract(transcript, state.invalidTags, state.decisions);
@@ -307,6 +460,13 @@ export async function handleExtract(deps: ApiDeps, rawBody: unknown): Promise<Ha
     eligibility = await deps.session.eligibility(requirements);
   } catch (err) {
     return errorResult(classifyProviderError(err));
+  }
+
+  // DIAGNOSTIC CAPTURE (#94, local only, off unless FABRICIUS_DIAGNOSTICS=1): a review that
+  // carries blockers is exactly the state worth reproducing later. Observational — the recorder
+  // swallows its own failures and nothing here changes the assessment.
+  if (eligibility.blockers.length > 0) {
+    deps.diagnostics?.onReviewBlocked?.(requirements, state.decisions ?? [], eligibility.blockers);
   }
 
   const next: ContinuationState = { ...state, extractionFailed: false };

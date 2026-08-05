@@ -12,6 +12,9 @@ test('MP3 request: power, capability, and forbidden-support blockers each visibl
 }) => {
   await page.goto(REPLAY_URL);
   await send(page, BRIEF);
+  // #94: preflight raises the blocker ONCE. The person answers the targeted question without
+  // restating the project; the unchanged blocker is then carried into review (still blocked).
+  await send(page, 'Keep the MP3 request as it is and show me the review.');
   await expect(committedTurns(page).last()).toContainText('requirements review');
 
   await page.getByRole('button', { name: 'Review requirements' }).click();

@@ -160,6 +160,16 @@ export interface ContinuationState {
    *  like everything else here, merged deterministically per turn, validated on every arrival.
    *  Absent on legacy states (means: empty). */
   decisions?: DecisionRecord[];
+  /** Preflight loop governance (#94): the blocker fingerprints already put to the person, and how
+   *  many preflights this interview has run. Browser-carried like the rest; the bound stops
+   *  malformed model behavior from invoking preflight forever, and the fingerprints stop an
+   *  unchanged blocker from asking the same question twice. */
+  preflight?: { askedFingerprints: string[]; runs: number };
+  /** SERVER-AUTHORITATIVE handoff availability (#94/#95 operator ruling): whether the browser may
+   *  offer Review requirements right now. Absent on legacy states => true (prior behavior). The
+   *  browser must never derive this from assistant wording, and the server re-decides it on every
+   *  turn and again when the review endpoint is called. */
+  mayOfferReview?: boolean;
 }
 
 export const initialContinuationState = (): ContinuationState => ({
@@ -334,6 +344,18 @@ export function validateContinuationState(v: unknown): Validated<ContinuationSta
       detail: d.detail,
     }));
   }
+  if (v.mayOfferReview !== undefined && typeof v.mayOfferReview !== 'boolean') {
+    return fail('bad-request', 'state.mayOfferReview must be a boolean when present.');
+  }
+  if (isRecord(v.preflight)) {
+    const asked = v.preflight.askedFingerprints;
+    const runs = v.preflight.runs;
+    if (!isStringArray(asked) || typeof runs !== 'number' || !Number.isFinite(runs) || runs < 0) {
+      return fail('bad-request', 'state.preflight must be {askedFingerprints: string[], runs: number}.');
+    }
+    state.preflight = { askedFingerprints: [...asked].slice(0, 64), runs };
+  }
+  if (typeof v.mayOfferReview === 'boolean') state.mayOfferReview = v.mayOfferReview;
   return { ok: true, value: state };
 }
 

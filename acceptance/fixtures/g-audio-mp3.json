@@ -1,19 +1,44 @@
 {
-  "description": "Scenario G: the operator's MP3 request with SD storage, decoder, and codec explicitly forbidden, and power unspecified — the capability gap, the forbidden-support refusal, and the missing power must each block independently and visibly.",
+  "description": "Scenario G: the operator's MP3 request with SD storage, decoder, and codec explicitly forbidden, and power unspecified \u2014 the capability gap, the forbidden-support refusal, and the missing power must each block independently and visibly.",
   "key": "Play MP3 music through the TPA711 amplifier and the Same Sky speaker. No SD card, no decoder, no codec hardware.",
-  "judge": { "done": true, "sufficient": true },
+  "judge": {
+    "done": true,
+    "sufficient": true
+  },
   "requirements": {
     "projectType": "audio",
-    "mcu": { "family": "esp32", "part": "ESP32-WROOM-32" },
-    "supply": { "railVolts": 0, "source": "unspecified" },
-    "io": { "digitalIn": 0, "digitalOut": 0, "analogIn": 0, "pwmOut": 0, "i2c": 0, "spi": 0, "uart": 0 },
-    "functions": ["speaker", "audio-amplifier"],
+    "mcu": {
+      "family": "esp32",
+      "part": "ESP32-WROOM-32"
+    },
+    "supply": {
+      "railVolts": 0,
+      "source": "unspecified"
+    },
+    "io": {
+      "digitalIn": 0,
+      "digitalOut": 0,
+      "analogIn": 0,
+      "pwmOut": 0,
+      "i2c": 0,
+      "spi": 0,
+      "uart": 0
+    },
+    "functions": [
+      "speaker",
+      "audio-amplifier"
+    ],
     "audio": {
       "capability": "music-playback",
       "speakerPart": "Same Sky CDS-25148-L100",
       "amplifierPart": "TPA711",
-      "forbiddenSupport": ["SD card", "MP3 decoder", "codec"]
+      "forbiddenSupport": [
+        "SD card",
+        "MP3 decoder",
+        "codec"
+      ]
     },
     "notes": "MP3 music playback through the amplifier and speaker; no SD card, no decoder, no codec hardware."
-  }
+  },
+  "reply": "Before the review: this needs one thing settled first \u2014 what would you like to do?"
 }
