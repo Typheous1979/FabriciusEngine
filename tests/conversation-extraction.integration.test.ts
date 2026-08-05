@@ -23,7 +23,8 @@ const HAS_KEY = !!process.env.ANTHROPIC_API_KEY;
 
 /** Every rail voltage the design declares: the required scalar UNION any declared rails (mirrors the check). */
 function railSet(req: Requirements): number[] {
-  return [req.supply.railVolts, ...(req.supply.rails ?? []).map((r) => r.volts)];
+  const declared = req.supply.railVolts === undefined ? [] : [req.supply.railVolts];
+  return [...declared, ...(req.supply.rails ?? []).map((r) => r.volts)];
 }
 
 /** A minimal CheckContext: one 3.3V ESP32 in the BOM, the extracted `supply` — to prove the false-flag is gone. */

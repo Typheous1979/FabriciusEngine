@@ -555,8 +555,13 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
   }
 
   // The rail the amplifier would run from: declared, and proven where the power chain is engaged.
-  const rail = req.supply.railVolts;
-  if (rail <= 0) {
+  // An ABSENT rail is exactly as unproven as an unspecified one: the audio chain needs a rail it
+  // can compare against, and a direct-input design declares none.
+  const declaredRail = req.supply.railVolts;
+  const railKnown = declaredRail !== undefined && declaredRail > 0;
+  /** Safe to read ONLY under `railKnown` — never treated as a real 0 V rail. */
+  const rail = declaredRail ?? 0;
+  if (!railKnown) {
     unknowns.push('the supply rail voltage is not established, so the amplifier supply cannot be verified');
   } else if (!inputs.railProven) {
     unknowns.push(
@@ -565,7 +570,7 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
   }
 
   // Proven relationships — decidable only where the data above exists.
-  if (ampPath !== undefined && amp !== undefined && rail > 0) {
+  if (ampPath !== undefined && amp !== undefined && railKnown) {
     if (rail < ampPath.supplyMinVolts || rail > ampPath.supplyMaxVolts) {
       violations.push(
         `the ${rail}V rail is outside ${amp.mpn}'s documented ${ampPath.supplyMinVolts}-${ampPath.supplyMaxVolts}V supply range (${ampPath.evidence})`,
@@ -585,6 +590,7 @@ export function assessAudioChain(req: Requirements, inputs: AudioChainInputs): A
       // design's rail and speaker load. A figure documented elsewhere is never scaled or guessed.
       const cond = ampPath.outputPower;
       const comparable =
+        railKnown &&
         Math.abs(cond.atSupplyVolts - rail) <= SUPPLY_TOLERANCE_V &&
         cond.atLoadOhms === speakerData.impedanceOhms;
       if (!comparable) {

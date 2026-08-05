@@ -192,7 +192,9 @@ export function normalizeDirectInput(
   const railStated = (v: number): boolean =>
     new RegExp(`\\b${String(v).replace('.', '\\.')}\\s*(v|volts?)?\\s*(rail|logic)`, 'i').test(userText);
   if (out.supply.railVolts !== undefined && out.supply.railVolts === logic && !railStated(logic)) {
-    out.supply.railVolts = 0;
+    // DELETE, never zero: a direct connection declares no rail, and `0` would assert a 0 V rail
+    // that no downstream consumer may read as electrical evidence (operator ruling on PR #95).
+    delete out.supply.railVolts;
   }
   return out;
 }

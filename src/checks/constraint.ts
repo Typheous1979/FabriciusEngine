@@ -200,7 +200,7 @@ export const constraintBattery: Check = (ctx): CheckResult => {
       `power chain ${chain.status === 'violated' ? 'violated' : 'unproven'}: ${chain.unresolved[0] ?? 'the source-to-rail path is not established'}`,
     );
   }
-  return railVolts > 0
+  return railVolts !== undefined && railVolts > 0
     ? mk(CHECK_CONSTRAINT_BATTERY, 'satisfied', `defined ${railVolts}V rail is battery-feasible`)
     : mk(CHECK_CONSTRAINT_BATTERY, 'unknown', 'rail unspecified — battery feasibility undecidable');
 };

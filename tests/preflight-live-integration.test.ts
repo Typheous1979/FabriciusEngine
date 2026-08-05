@@ -20,7 +20,9 @@ import {
 import { requirementsReviewModel } from '../src/presentation/presentation-model';
 import { FixtureComponentSearchProvider } from '../src/modules/search/fixture-provider';
 import { resolveConverterClaims } from '../src/modules/recommend/trivial-recommender';
-import { applyRequirementsDefaults, type Requirements } from '../src/shared/models';
+import { applyRequirementsDefaults, validateRequirements, type Requirements } from '../src/shared/models';
+import { buildReplayArtifact, sanitizeDiagnosticPayload } from '../src/application/diagnostics';
+import { replayPreflight } from '../src/application/preflight-replay';
 
 const provider = new FixtureComponentSearchProvider();
 
@@ -31,7 +33,6 @@ const directTo = (mcu: Requirements['mcu']): Requirements =>
     projectType: 'other',
     mcu,
     supply: {
-      railVolts: 0,
       source: 'battery',
       sourceVolts: FOUR_AA,
       directInput: { inputPath: 'VDD', converterRefused: true },
@@ -130,8 +131,11 @@ describe('directInput never regains a fabricated rail — whoever produced it', 
       },
       TEXT,
     );
-    expect(fixed.supply?.railVolts).toBe(0);
+    // ABSENCE, not a sentinel: `0` would assert a 0 V rail (operator ruling on PR #95)
+    expect(Object.hasOwn(fixed.supply ?? {}, 'railVolts')).toBe(false);
+    expect(fixed.supply?.railVolts).toBeUndefined();
     expect(fixed.supply?.directInput).toEqual({ inputPath: 'VDD', converterRefused: true });
+    expect(Object.hasOwn(fixed.supply ?? {}, 'transitions')).toBe(false);
   });
 
   it('review shows the direct line and NO invented rail, for all three identity shapes', async () => {
@@ -276,5 +280,84 @@ describe('E. the review endpoint cannot bypass a first-presentation blocker', ()
       state({ preflight: { askedFingerprints: [asked], runs: 1 } }),
     );
     expect(extractCalled, 'the guard must let a carried blocker through').toBe(true);
+  });
+});
+
+// ---- railVolts ABSENCE, not a sentinel (operator ruling on PR #95) ---------------------------------
+
+describe('a direct-input design declares NO rail — absence, never 0', () => {
+  it('the canonical Requirements object has no railVolts own property (A/B/C)', async () => {
+    for (const mcu of [
+      { family: 'esp32' as const },
+      { family: 'esp32' as const, part: 'ESP32-WROOM-32' },
+      { family: 'atmega328-arduino' as const, part: 'ARDUINO-UNO-R3' },
+    ]) {
+      const req = directTo(mcu);
+      expect(Object.hasOwn(req.supply, 'railVolts'), JSON.stringify(mcu)).toBe(false);
+      expect(Object.hasOwn(req.supply, 'transitions'), JSON.stringify(mcu)).toBe(false);
+      expect(req.supply.directInput).not.toHaveProperty('toVolts');
+      // ...and the object still validates: absence is representable, not a schema violation
+      expect(validateRequirements(req).valid).toBe(true);
+      // JSON omits the property entirely — no consumer can read a 0 V rail
+      expect(JSON.stringify(req)).not.toMatch(/"railVolts"/);
+    }
+  });
+
+  it('B. the incompatibility derives from the SOURCE RANGE vs the exact VDD limits, not a rail', async () => {
+    const eligibility = await assessGenerationEligibility(directTo({ family: 'esp32', part: 'ESP32-WROOM-32' }), provider);
+    const blocker = eligibility.blockers.find((b) => b.ownership === 'design-incompatible');
+    expect(blocker?.message).toContain('the source can reach 6.2V but ESP32-WROOM-32 VDD accepts at most 3.6V');
+    expect(eligibility.blockers.map((b) => b.code)).not.toContain('rail-volts-unspecified');
+    expect(eligibility.blockers.map((b) => b.code)).not.toContain('rail-path-undescribed');
+  });
+
+  it('E. an INDEPENDENTLY declared rail is preserved, never erased by the direct-input cleanup', () => {
+    const fixed = normalizeDirectInput(
+      {
+        mcu: { family: 'esp32' },
+        supply: {
+          railVolts: 3.3,
+          source: 'battery',
+          sourceVolts: FOUR_AA,
+          directInput: { inputPath: 'VDD', converterRefused: true },
+        },
+      },
+      'I want a separate 3.3 V rail for the sensors, and the cells go straight to VDD with no regulator.',
+    );
+    expect(fixed.supply?.railVolts).toBe(3.3);
+    expect(fixed.supply?.directInput?.inputPath).toBe('VDD');
+  });
+
+  it('F. absence survives the continuation round trip and the replay artifact', async () => {
+    const req = directTo({ family: 'esp32', part: 'ESP32-WROOM-32' });
+    const pre = await assessPreflight(req, provider);
+    const artifact = buildReplayArtifact({
+      runId: 'r', engineVersion: 'e', catalogFingerprint: 'c',
+      requirements: req, decisions: [], status: pre.status, blockers: pre.blockers,
+      mayOfferReview: pre.mayOfferReview, generationEligible: pre.generationEligible,
+    });
+    const onDisk = JSON.parse(JSON.stringify(sanitizeDiagnosticPayload(artifact))) as typeof artifact;
+    expect(JSON.stringify(onDisk)).not.toMatch(/"railVolts"/);
+    expect(Object.hasOwn(onDisk.requirements.supply, 'railVolts')).toBe(false);
+    // and the replay reproduces the SAME verdict from the absent-rail shape
+    const outcome = await replayPreflight(onDisk, provider);
+    expect(outcome.ok).toBe(true);
+  });
+
+  it('D. a genuine conversion is untouched: it keeps its modeled output voltage', () => {
+    const conversion = {
+      mcu: { family: 'esp32' as const, part: 'ESP32-WROOM-32' },
+      supply: {
+        railVolts: 3.3,
+        source: 'battery' as const,
+        sourceVolts: FOUR_AA,
+        sourceHardware: [{ role: 'battery-holder' as const, part: 'Keystone Electronics 2478' }],
+        transitions: [{ toVolts: 3.3, via: 'part' as const, part: 'Traco TSR 1-2433' }],
+      },
+    };
+    const after = normalizeDirectInput(structuredClone(conversion), 'four AAs through a Traco TSR 1-2433 to 3.3 V');
+    expect(after).toEqual(conversion);
+    expect(after.supply?.directInput).toBeUndefined();
+    expect(after.supply?.transitions?.[0].toVolts).toBe(3.3);
   });
 });

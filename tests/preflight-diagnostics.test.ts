@@ -33,7 +33,6 @@ const BLOCKED = (): Requirements =>
     projectType: 'other',
     mcu: { family: 'esp32' },
     supply: {
-      railVolts: 0,
       source: 'battery',
       sourceVolts: { chemistry: 'alkaline', cellCount: 4, minVolts: 4.8, maxVolts: 6.2 },
       directInput: { inputPath: 'VDD', converterRefused: true },

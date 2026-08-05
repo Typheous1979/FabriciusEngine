@@ -109,6 +109,22 @@ tests/preflight-live-integration.test.ts (18) on the exact operator inputs. Gate
 · eval 9/9 1.000 · smoke 7/7 · properties 4/4 · locked surfaces 0. Diagnostics verified capturing
 the corrected cases (blocker+ownership, normalized directInput railVolts 0, handoff decision, no
 prose, LLM-free replay).
+**FINAL BLOCKER (railVolts: 0) — CONFIRMED REAL AND CORRECTED.** Traced to **case A**: `railVolts`
+was a schema-REQUIRED `number`, so a direct-input design canonically declared a **0 V rail** — my
+normalization wrote 0 as a sentinel and the schema forced a number to exist. No serializer
+coercion was involved. Fix: `supply.railVolts` is now genuinely **optional** in the interface and
+the ajv schema (`required: ['source']`), and `normalizeDirectInput` **deletes** it rather than
+zeroing. Every consumer treats absence exactly as the legacy `0` sentinel meant — unspecified:
+`candidateRails` contributes no candidate, `rail-volts-unspecified` fires on absent-or-0 (still
+suppressed for direct-input), the LED/value, battery-constraint, audio-chain and adversary-queue
+paths all narrow explicitly rather than defaulting. Legacy shapes carrying `0` remain valid.
+**Verified at the JSON level**: the diagnostic event and replay artifact contain no `"railVolts"`
+key at all (`Object.hasOwn` false, regex on the serialized text false), and the replay still
+reproduces the verdict. An INDEPENDENTLY declared rail is preserved (test E), and a genuine
+Keystone+Traco conversion is untouched with its modeled output voltage intact (test D). Tests now
+assert **own-property absence**, never falsiness. Gates: acceptance **24/24 PASS 13.6s**, keyless
+ci:canonical **PASS 14.5s** — test **1205 | 28 skipped (107 files)** · eval 9/9 1.000 · smoke 7/7
+· properties 4/4 · locked surfaces 0.
 **REMAINING: complete attended paid adversary rerun on this head, then the four-lifecycle manual browser walkthrough (conversation-resolvable ask-once →
 "I don't know" → blocked review; design-incompatible explain-once → unchanged follow-up → blocked
 review; catalog-resolvable immediate blocked review; ready modeled path → normal review). NOT

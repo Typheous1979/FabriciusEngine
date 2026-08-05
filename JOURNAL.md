@@ -1,6 +1,33 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-05 — PR #95: `railVolts: 0` was real (case A), not a report inaccuracy
+- **The trace.** The operator asked whether the zero was canonical or a serialization coercion. It
+  was canonical: `supply.railVolts` was a schema-REQUIRED `number`, so absence was literally
+  unrepresentable — my direct-input normalization wrote `0` as a sentinel and the schema forced a
+  number to be present through extraction, continuation, preflight, review, eligibility,
+  diagnostics and replay alike. No `?? 0` or `Number(undefined)` anywhere; the model itself was the
+  problem, and `0` asserts a 0 V rail rather than "not applicable".
+- **The correction.** `railVolts` is now genuinely optional (interface + ajv `required: ['source']`),
+  and `normalizeDirectInput` DELETES the property instead of zeroing it. Every consumer had to
+  learn that absence means what the legacy `0` meant — unspecified — so `candidateRails`
+  contributes no candidate, the unspecified-rail condition fires on absent-or-zero (still
+  suppressed for direct inputs), and the LED-resistor, battery-constraint, audio-chain and
+  adversary-queue paths narrow explicitly rather than defaulting. Legacy `0` shapes stay valid, so
+  nothing in the frozen evals moves.
+- **Evidence at the JSON level, not the assertion level.** The diagnostic event and the replay
+  artifact contain no `"railVolts"` key at all — `Object.hasOwn` false and a regex over the
+  serialized text false — and the replay still reproduces the same verdict from the absent-rail
+  shape. Tests now assert own-property absence rather than falsiness, which is the distinction the
+  operator was really asking for: `expect(x).toBe(0)` would have passed happily on the defect.
+- **Two guards against over-correcting:** an independently declared rail survives the direct-input
+  cleanup (the person asked for it, so it stays), and a genuine Keystone + Traco conversion is
+  untouched — still a conversion, still carrying its modeled output voltage, still Ready.
+- **Gates:** acceptance 24/24 PASS (13.6 s); keyless ci:canonical PASS 14.5 s — 1205 passed | 28
+  skipped (107 files) · eval 9/9 1.000 · smoke 7/7 · properties 4/4. Zero locked-surface changes.
+- **OWED:** the attended paid adversary rerun on the resulting head, then the four-path manual
+  browser walkthrough with FABRICIUS_DIAGNOSTICS=1. NOT merged.
+
 ## 2026-08-05 — PR #95: four live integration defects from the operator's browser review, corrected
 - **Traco never resolved.** "Traco TSR 1-2433" is how the part is spoken; the catalog manufacturer
   is "Traco Power", so the exact converter silently failed to resolve and a fully modeled Ready

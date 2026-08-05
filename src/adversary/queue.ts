@@ -57,7 +57,10 @@ export function uncoveredAxes(req: Requirements): string[] {
   if (Object.values(req.io).some((n) => n > GENERATOR_COVERAGE.ioMax)) {
     axes.push('io-range');
   }
-  const railVoltsCovered = GENERATOR_COVERAGE.volts.includes(req.supply.railVolts);
+  // An ABSENT rail (a direct-input design declares none) is trivially within generator coverage —
+  // there is no rail voltage to be outside it.
+  const railVoltsCovered =
+    req.supply.railVolts === undefined || GENERATOR_COVERAGE.volts.includes(req.supply.railVolts);
   const railsCovered = (req.supply.rails ?? []).every((r) => GENERATOR_COVERAGE.volts.includes(r.volts));
   if (!railVoltsCovered || !railsCovered || (req.supply.rails?.length ?? 0) > GENERATOR_COVERAGE.railsMax) {
     axes.push('supply-shape');
