@@ -112,7 +112,12 @@ export async function routePreflight(
   transcript: Transcript,
   decisions: readonly DecisionRecord[],
   carriedInput: { askedFingerprints: string[]; runs: number },
-): Promise<{ blocker?: PreflightBlocker; preflight: { askedFingerprints: string[]; runs: number } }> {
+): Promise<{
+  blocker?: PreflightBlocker;
+  preflight: { askedFingerprints: string[]; runs: number };
+  /** AUTHORITATIVE: whether the Review handoff may be offered right now. */
+  mayOfferReview: boolean;
+}> {
   let carried = carriedInput;
   // Normalize the untrusted counter (a negative/NaN/absent value can never buy extra runs) and
   // apply the server-side transcript ceiling, which no client field can reset.
@@ -123,7 +128,7 @@ export async function routePreflight(
     runs >= MAX_PREFLIGHT_RUNS ||
     transcript.turns.length > PREFLIGHT_TRANSCRIPT_CEILING
   ) {
-    return { preflight: normalized };
+    return { preflight: normalized, mayOfferReview: true };
   }
   carried = normalized;
   let result: PreflightResult | undefined;
@@ -131,20 +136,22 @@ export async function routePreflight(
     result = await deps.session.preflight(transcript, decisions);
   } catch {
     // Preflight is advisory plumbing: a failure never blocks the handoff and never fakes a pass.
-    return { preflight: { ...carried, runs: carried.runs + 1 } };
+    return { preflight: { ...carried, runs: carried.runs + 1 }, mayOfferReview: true };
   }
   const next = { askedFingerprints: [...carried.askedFingerprints], runs: carried.runs + 1 };
   if (result === undefined || result.mayOfferReview) {
-    return { preflight: next };
+    return { preflight: next, mayOfferReview: true };
   }
   const blocker = leadBlocker(result);
   // An unchanged blocker already raised once must NOT produce the same question again — the
   // conversation moves on and the blocker rides into review visibly instead.
   if (blocker === undefined || next.askedFingerprints.includes(blocker.fingerprint)) {
-    return { preflight: next };
+    // asked once already: the blocker is CARRIED — review opens with it visible, still ungeneratable
+    return { preflight: next, mayOfferReview: true };
   }
   next.askedFingerprints.push(blocker.fingerprint);
-  return { blocker, preflight: next };
+  // first presentation: the handoff is withheld while the conversation does its one turn of work
+  return { blocker, preflight: next, mayOfferReview: false };
 }
 
 /** The one-turn instruction the interviewer receives for a preflight blocker. Wording is chosen
@@ -291,10 +298,17 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
   // assessment Requirements Review will run. It designs nothing and authorizes nothing — it only
   // routes. A blocker the person can still act on (or a proven design conflict) keeps the
   // conversation going with ONE targeted question instead of bouncing them into review and back.
+  // ALWAYS-ON (operator ruling): the deterministic preflight runs after EVERY user turn, exactly
+  // once per request — not only when the model announces it is finished. Waiting for the judge let
+  // a proven incompatibility (4.8–6.2 V straight to a WROOM-32's 3.6 V VDD) sail past the
+  // conversation and surface only in review. The SERVER's result is authoritative for whether the
+  // Review handoff may be offered; the model never decides it.
   let preflightState = state.preflight ?? { askedFingerprints: [], runs: 0 };
-  if (action === 'terminate' && deps.session.preflight !== undefined) {
+  let mayOfferReview = true;
+  if (deps.session.preflight !== undefined) {
     const routed = await routePreflight(deps, transcript, decisions, preflightState);
     preflightState = routed.preflight;
+    mayOfferReview = routed.mayOfferReview;
     if (routed.blocker !== undefined) {
       action = 'continue';
       preflightNote = preflightInstruction(routed.blocker);
@@ -315,6 +329,7 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
       readyForReview: true,
       decisions,
       preflight: preflightState,
+      mayOfferReview,
     };
     delete ready.missing;
     const body: TurnResponse = { ok: true, reply: READY_FOR_REVIEW_MESSAGE, state: ready };
@@ -370,6 +385,7 @@ export async function handleTurn(deps: ApiDeps, rawBody: unknown): Promise<Handl
     readyForReview: false,
     decisions,
     preflight: preflightState,
+    mayOfferReview,
   };
   if (promptBack && judgment.missing !== undefined) {
     next.missing = judgment.missing;
@@ -399,6 +415,26 @@ export async function handleExtract(deps: ApiDeps, rawBody: unknown): Promise<Ha
 
   const state = request.value.state;
   const transcript: Transcript = { turns: [...state.transcript.turns] };
+
+  // REVIEW-BYPASS GUARD (operator ruling): the review endpoint is directly reachable, so the
+  // handoff decision is recomputed HERE too — a browser claiming it may review cannot construct a
+  // review document while a blocker is still on its first presentation. The conversation gets the
+  // deterministic routing back instead, and nothing is navigated.
+  if (deps.session.preflight !== undefined) {
+    const routed = await routePreflight(
+      deps,
+      transcript,
+      state.decisions ?? [],
+      state.preflight ?? { askedFingerprints: [], runs: 0 },
+    );
+    if (!routed.mayOfferReview && routed.blocker !== undefined) {
+      return errorResult(
+        'bad-request',
+        `The requirements review is not available yet: ${routed.blocker.explanation}. Answer that in the conversation first.`,
+        { state: { ...state, preflight: routed.preflight, mayOfferReview: false } },
+      );
+    }
+  }
 
   let requirements: Requirements;
   try {

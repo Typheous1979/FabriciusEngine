@@ -77,6 +77,10 @@ export interface AppState {
   /** Carried preflight continuity (#94): blocker fingerprints already put to the person and the
    *  bounded run count. Never authority — the server recomputes preflight every turn. */
   preflight?: { askedFingerprints: string[]; runs: number };
+  /** SERVER-AUTHORITATIVE handoff availability. The Review control reads THIS, never the
+   *  assistant's wording (operator manual review: the button was usable while the server said the
+   *  first blocker presentation had to stay in Conversation). */
+  mayOfferReview?: boolean;
   /** The optimistic local-live pending turn. Absent in the demo and whenever nothing is in flight. */
   pending?: PendingTurn;
 }
@@ -99,6 +103,7 @@ export const CARRIED_CONTINUATION_FIELDS = [
   'readyForReview',
   'decisions',
   'preflight',
+  'mayOfferReview',
 ] as const satisfies readonly (keyof ContinuationState)[];
 
 export type AppAction =
@@ -144,6 +149,7 @@ export function continuationOf(state: AppState): ContinuationState {
       runs: state.preflight.runs,
     };
   }
+  if (state.mayOfferReview !== undefined) carried.mayOfferReview = state.mayOfferReview;
   return carried;
 }
 
@@ -171,6 +177,7 @@ function applyContinuation(state: AppState, carried: ContinuationState): AppStat
             askedFingerprints: [...carried.preflight.askedFingerprints],
             runs: carried.preflight.runs,
           },
+    mayOfferReview: carried.mayOfferReview,
   };
 }
 

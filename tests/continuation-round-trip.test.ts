@@ -41,6 +41,7 @@ const serverState = (): ContinuationState => ({
   missing: 'the supply voltage',
   decisions: DECISIONS,
   preflight: PREFLIGHT,
+  mayOfferReview: false,
 });
 
 // ---- A. the round trip -------------------------------------------------------------------------------
@@ -53,6 +54,8 @@ describe('A. server response → applyContinuation → AppState → continuation
 
     expect(next.decisions).toEqual(DECISIONS);
     expect(next.preflight).toEqual(PREFLIGHT);
+    // the SERVER-AUTHORITATIVE handoff decision round-trips too (operator manual review)
+    expect(next.mayOfferReview).toBe(false);
     // everything else survives too
     expect(next.invalidTags).toEqual(['reed-switch']);
     expect(next.extractionFailed).toBe(true);

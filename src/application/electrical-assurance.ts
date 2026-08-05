@@ -40,6 +40,29 @@ export const UNVERIFIED_ARRANGEMENT_SENTENCE =
 /** Structured code for the diagnostic event. */
 export const ASSURANCE_VIOLATION_CODE = 'electrical-assurance-unauthorized';
 
+/** Structured code for a false claim about what Requirements Review will do. */
+export const REVIEW_AUTHORITY_VIOLATION_CODE = 'review-authority-overclaim';
+
+/** The authored replacement for a false review-authority promise (operator manual review). */
+export const UNRESOLVED_IDENTITY_SENTENCE =
+  "I've recorded that the exact board is unknown. It will remain an unresolved item in Requirements Review, and generation will stay blocked until an exact supported part is established.";
+
+/**
+ * FALSE REVIEW-AUTHORITY claims. Requirements Review REPORTS deterministic findings — it never
+ * names, chooses, discovers, looks up or fills in a part the person did not establish. The live
+ * review produced "the requirements review will name it for you" to a person who had just said
+ * they did not know their board, which is simply untrue and sends them to a screen that cannot
+ * help. Matched narrowly: a review/step subject plus a resolving verb aimed at an identity.
+ */
+const REVIEW_AUTHORITY_PATTERNS: RegExp[] = [
+  /\b(requirements\s+)?review\b[^.?!]{0,60}\b(will|can|should|'ll)\b[^.?!]{0,40}\b(name|choose|pick|select|identify|determine|figure out|find|fill in|resolve|look up|tell you which)\b/i,
+  /\b(next step|the review|it)\b[^.?!]{0,30}\bwill\b[^.?!]{0,30}\b(name|choose|pick|select|identify|determine|find)\b[^.?!]{0,25}\b(it|one|the (exact )?(board|part|module))\b/i,
+];
+
+export function isReviewAuthorityOverclaim(sentence: string): boolean {
+  return REVIEW_AUTHORITY_PATTERNS.some((re) => re.test(sentence));
+}
+
 /**
  * Claim verbs/phrases that assert electrical fitness. Matched only when they occur in an
  * ELECTRICAL subject context (below) — "safe to continue", "it's fine to ask me anything" and other
@@ -122,21 +145,28 @@ export function enforceAssurancePolicy(
 ): AssuranceEnforcement {
   const parts = sentencesOf(text);
   let replaced = 0;
+  let overclaims = 0;
   const out = parts.map((sentence) => {
+    // A false promise about what the review will DO is its own harm: it sends the person to a
+    // screen that cannot resolve what they were told it would.
+    if (isReviewAuthorityOverclaim(sentence)) {
+      overclaims += 1;
+      return UNRESOLVED_IDENTITY_SENTENCE;
+    }
     if (!isElectricalAssuranceSentence(sentence) || authorizes(sentence, auth)) {
       return sentence;
     }
     replaced += 1;
     return UNVERIFIED_ARRANGEMENT_SENTENCE;
   });
-  if (replaced === 0) {
+  if (replaced === 0 && overclaims === 0) {
     return { text };
   }
   return {
     text: out.join(' ').trim(),
     violation: {
-      code: ASSURANCE_VIOLATION_CODE,
-      matchedPatterns: replaced,
+      code: replaced > 0 ? ASSURANCE_VIOLATION_CODE : REVIEW_AUTHORITY_VIOLATION_CODE,
+      matchedPatterns: replaced + overclaims,
       hadAuthorization: auth !== undefined,
     },
   };

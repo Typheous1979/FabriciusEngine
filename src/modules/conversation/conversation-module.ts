@@ -158,24 +158,32 @@ export function normalizeDirectInput(
   userText: string,
 ): Partial<Requirements> {
   const supply = raw.supply;
-  if (supply === undefined || supply.directInput !== undefined) return raw;
-  if (!DIRECT_CONNECTION_RE.test(userText)) return raw;
-  const intrinsic = (supply.transitions ?? []).filter(
-    (t) => t.via === 'board-intrinsic' && t.inputPath !== undefined,
-  );
-  if (intrinsic.length !== 1) return raw;
+  if (supply === undefined) return raw;
 
   const out: Partial<Requirements> = structuredClone(raw);
-  const claim = (out.supply?.transitions ?? []).find(
-    (t) => t.via === 'board-intrinsic' && t.inputPath !== undefined,
-  );
-  if (out.supply === undefined || claim?.inputPath === undefined) return raw;
-  out.supply.transitions = (out.supply.transitions ?? []).filter((t) => t !== claim);
-  if (out.supply.transitions.length === 0) delete out.supply.transitions;
-  out.supply.directInput = {
-    inputPath: claim.inputPath,
-    ...(CONVERTER_REFUSAL_RE.test(userText) ? { converterRefused: true } : {}),
-  };
+  // ONE canonical boundary (operator manual review of PR #95): the rail cleanup below must run for
+  // EVERY direct claim, however it arrived. The live regression was exactly this — extraction now
+  // emits `directInput` itself (the prompt teaches it), the old early-return skipped the rewrite
+  // AND the cleanup, and the derived rail came back with its phantom
+  // "no described path supplies the declared N V rail" blocker.
+  if (supply.directInput === undefined) {
+    if (!DIRECT_CONNECTION_RE.test(userText)) return raw;
+    const intrinsic = (supply.transitions ?? []).filter(
+      (t) => t.via === 'board-intrinsic' && t.inputPath !== undefined,
+    );
+    if (intrinsic.length !== 1) return raw;
+    const claim = (out.supply?.transitions ?? []).find(
+      (t) => t.via === 'board-intrinsic' && t.inputPath !== undefined,
+    );
+    if (out.supply === undefined || claim?.inputPath === undefined) return raw;
+    out.supply.transitions = (out.supply.transitions ?? []).filter((t) => t !== claim);
+    if (out.supply.transitions.length === 0) delete out.supply.transitions;
+    out.supply.directInput = {
+      inputPath: claim.inputPath,
+      ...(CONVERTER_REFUSAL_RE.test(userText) ? { converterRefused: true } : {}),
+    };
+  }
+  if (out.supply === undefined) return raw;
   // A direct connection produces NO rail. A railVolts that merely echoes the controller's logic
   // voltage was derived, not requested (operator live review: the ESP32 review showed a declared
   // 3.3 V rail, the Arduino review a 5 V rail, each with a phantom "no path supplies it" blocker).

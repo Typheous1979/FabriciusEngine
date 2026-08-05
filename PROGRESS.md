@@ -88,7 +88,28 @@ behavior; NOT live = proven incompatibility, proven-compatible path, exact part 
 path, explicit regulator refusal — and no paid coverage of the API preflight lifecycle (#86).**
 Gates: acceptance **24/24 PASS 13.6s**, keyless ci:canonical **PASS 14.9s** (1182 | 28 skipped,
 eval 9/9 1.000, smoke 7/7, properties 4/4).
-**REMAINING: the four-lifecycle manual browser walkthrough (conversation-resolvable ask-once →
+**OPERATOR MANUAL REVIEW (2026-08-04) FOUND FOUR LIVE INTEGRATION DEFECTS — ALL CORRECTED.**
+(1) **Traco unresolved:** "Traco TSR 1-2433" never matched the catalog part (manufacturer is
+"Traco Power"), so the modeled Ready path was blocked — fixed by adding `Traco → Traco Power` to
+the shared finite alias table; all four spoken variants now resolve and the operator Ready path is
+eligible end to end. (2) **Fabricated rails returned live:** `normalizeDirectInput` early-returned
+when EXTRACTION itself emitted `directInput` (which the prompt now teaches), so the derived rail
+and its phantom "no described path supplies the declared … rail" survived — rail clearing is now
+unconditional for any direct claim, one canonical boundary. (3) **Incompatibility deferred to
+review:** preflight only ran when the judge announced completion — it is now **always-on**, once
+per request after every user turn, so 4.8–6.2 V into a WROOM-32's 3.6 V VDD is stated in
+Conversation with the constraint question, and the handoff is withheld on first presentation.
+(4) **Review button usable while withheld + false promise:** the server now returns an
+authoritative `mayOfferReview`, the browser control reads only that (never assistant wording), the
+review ENDPOINT re-runs preflight and refuses to construct a review during a first presentation,
+and "the requirements review will name it for you" is replaced by the authored honest sentence
+("…will remain an unresolved item … generation will stay blocked…"). Red-first:
+tests/preflight-live-integration.test.ts (18) on the exact operator inputs. Gates: acceptance
+**24/24 PASS 13.9s**, keyless ci:canonical **PASS 15.2s** — test **1200 | 28 skipped (107 files)**
+· eval 9/9 1.000 · smoke 7/7 · properties 4/4 · locked surfaces 0. Diagnostics verified capturing
+the corrected cases (blocker+ownership, normalized directInput railVolts 0, handoff decision, no
+prose, LLM-free replay).
+**REMAINING: complete attended paid adversary rerun on this head, then the four-lifecycle manual browser walkthrough (conversation-resolvable ask-once →
 "I don't know" → blocked review; design-incompatible explain-once → unchanged follow-up → blocked
 review; catalog-resolvable immediate blocked review; ready modeled path → normal review). NOT
 merged.**

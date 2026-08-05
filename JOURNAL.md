@@ -1,6 +1,39 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-05 — PR #95: four live integration defects from the operator's browser review, corrected
+- **Traco never resolved.** "Traco TSR 1-2433" is how the part is spoken; the catalog manufacturer
+  is "Traco Power", so the exact converter silently failed to resolve and a fully modeled Ready
+  path was blocked. One alias entry (`Traco → Traco Power`) fixes all four variants including the
+  quoted form, and the shared resolver still refuses similar-but-different parts.
+- **Fabricated rails came back.** My PR #93 normalization only handled the case where it REWROTE a
+  board-intrinsic transition into `directInput`. Extraction now emits `directInput` directly
+  (the prompt teaches it), and the early-return skipped the rail cleanup — so the derived 3.3 V /
+  5 V rail and its phantom "no described path supplies the declared … rail" returned live. Rail
+  clearing is now unconditional for any direct claim: one canonical boundary, whoever produced it.
+- **A proven incompatibility was deferred to review.** Preflight only ran when the judge announced
+  completion, so a conflict the evaluator already knew about waited for the handoff. It is now
+  ALWAYS-ON — once per request, after every user turn — and the conflict is stated in Conversation
+  with the which-constraint-changes question while the handoff is withheld.
+- **The handoff was the model's to give.** The server now returns an authoritative
+  `mayOfferReview`; the browser control reads only that, never assistant wording; and the review
+  ENDPOINT re-runs preflight and refuses to construct a review during a first presentation — a
+  browser claiming permission cannot force it. Paired with that, "the requirements review will name
+  it for you" (said to someone who had just reported their board unknown) is now replaced by an
+  authored honest sentence. Requirements Review reports findings; it never names a part nobody
+  established.
+- **Red-first:** tests/preflight-live-integration.test.ts (18) built on the operator's exact
+  inputs, covering all four defects plus the review-bypass attempts and the carried-blocker
+  release. Gates: acceptance 24/24 PASS (13.9 s); keyless ci:canonical PASS 15.2 s — 1200 passed |
+  28 skipped (107 files) · eval 9/9 1.000 · smoke 7/7 · properties 4/4. Zero locked-surface changes.
+- **Diagnostics** verified on the corrected design-incompatible case: blocker code + ownership,
+  normalized `directInput` with railVolts 0, the handoff decision, no raw prose, and an LLM-free
+  replay that reproduces the verdict.
+- **OWED:** a complete attended paid adversary rerun on this head (live preflight timing,
+  interviewer output, exact-part resolution, extraction/normalization and browser handoff all
+  changed), then the four-path manual browser walkthrough with FABRICIUS_DIAGNOSTICS=1. The #86
+  API-adversary coverage gap stays open. NOT merged.
+
 ## 2026-08-04 — PR #95: adversary rerun on `ab20bd6` — the assurance blocker is closed
 - **Provenance:** `reports/adversary/2026-08-04T15-04-30-363Z/`, clean tree with no commits after
   `ab20bd6`; stopReason complete; evidence complete; no provider secret, authorization data or

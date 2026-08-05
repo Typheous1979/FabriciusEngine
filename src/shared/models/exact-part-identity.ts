@@ -44,6 +44,10 @@ function compactPartName(raw: string): string {
  */
 export const MANUFACTURER_ALIASES: Readonly<Record<string, string>> = {
   TI: 'Texas Instruments',
+  // Operator manual review of PR #95: "Traco TSR 1-2433" is how people write it (and how the
+  // interviewer echoes it), but the catalog manufacturer is "Traco Power" — so the exact part
+  // silently failed to resolve and a fully modeled Ready path was blocked.
+  Traco: 'Traco Power',
 };
 
 /** The names under which one part is exactly addressable: its MPN, manufacturer + MPN, and each
