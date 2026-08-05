@@ -49,7 +49,7 @@ export const constraintSupplyRail: Check = (ctx): CheckResult => {
   // is wired to its matching rail — that connection-match is deferred netlist work.
   const rails = candidateRails(ctx.requirements.supply);
   if (rails.length === 0) {
-    return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, 'unknown', 'supply rail unspecified (railVolts = 0)');
+    return mk(CHECK_CONSTRAINT_SUPPLY_RAIL, 'unknown', 'supply rail unspecified — no rail voltage is declared');
   }
   // The EXACT-IDENTITY SEAM applied here too (final operator review of PR #93): a family-level
   // FALLBACK controller must never be positively verified against the rail. The placed module is a

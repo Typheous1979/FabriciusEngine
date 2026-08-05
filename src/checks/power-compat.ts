@@ -42,7 +42,7 @@ export function assessPowerCompat(
   railVolts: number[],
 ): PowerCompatAssessment {
   if (railVolts.length === 0) {
-    return { status: 'unknown', railVolts, partVoltage, reason: 'supply rail unspecified (railVolts = 0)' };
+    return { status: 'unknown', railVolts, partVoltage, reason: 'supply rail unspecified — no rail voltage is declared' };
   }
   if (partVoltage === undefined) {
     return { status: 'unknown', railVolts, reason: `no supply_voltage on record; rail(s) ${railVolts.join('/')}V` };

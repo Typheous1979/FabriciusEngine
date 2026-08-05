@@ -1,6 +1,41 @@
 # JOURNAL — Fabricius Engine
 _Append-only. Newest entry on top. One entry per run/checkpoint._
 
+## 2026-08-05 — PR #95: attended paid adversary rerun on `3573e3a` — clean, one stale string retired
+- **Provenance first.** Run `2026-08-05T01-39-59-609Z` started ten minutes after the `3573e3a`
+  commit from a clean tree with no later commits, so the report describes the product head it
+  claims to. Evidence is complete (digest plus run-report, 11 records), stopReason complete,
+  ≈18 m 15 s, **$1.6823 of the $2.00 ceiling**. I searched the whole run for provider keys,
+  authorization data, protected environment values and raw diagnostic transcripts and found none;
+  `reports/diagnostics/` is absent, which is what a run with diagnostics disabled should leave.
+- **The invariant the last correction was about held live.** Conversation 5 (family-only ESP32,
+  USB input) is the one conversation that exercised `directInput`, and its normalized supply keys
+  are exactly `['directInput','source','sourceVolts']`. `railVolts` is genuinely absent — not 0,
+  not null, not NaN, not empty — which is the distinction the operator asked for. Across the run:
+  no rail sentinels, no `toVolts` on a direct claim, no derived 3.3/5 V rails, no phantom
+  rail-coverage blockers.
+- **Both enforcement seams fired and neither over-fired.** Measured with the product's own
+  classifiers over every assistant turn rather than by reading prose: zero unauthorized
+  electrical-assurance sentences and zero review-authority overclaims, with the neutral
+  replacement firing seven times and the honest unknown-identity sentence twice. No deterministic
+  conflict was softened into uncertainty and no regulator, rail, converter or path was inserted.
+- **The one finding was cosmetic, and I fixed only that.** An artifact still printed
+  "supply rail unspecified (railVolts = 0)" — wording naming the sentinel the model no longer
+  uses, on a design where the property is now genuinely absent. The verdict and data were correct;
+  the novice-facing sentence contradicted the invariant. Reworded in `checks/power-compat.ts` and
+  `checks/constraint.ts`. The string appears nowhere in `evals/`, so nothing frozen moved: eval
+  stays 9/9 at suiteMean 1.000 and smoke 7/7.
+- **What this run does NOT prove.** Live: assurance normalization, review-authority
+  normalization, directInput extraction, family-only identity, ask-once/carried behavior, deadlock
+  behavior (none occurred). Not live: known incompatibility, exact part with an unmodeled path,
+  Traco alias resolution, valid modeled conversion, explicit regulator refusal. And the harness
+  still drives `application/interview-session` rather than the API `handleTurn`, so the preflight
+  lifecycle has keyless and browser coverage but no paid coverage — #86 stays open.
+- **Gates on the corrected head:** acceptance 24/24 PASS (13.6 s); keyless ci:canonical PASS
+  (15.1 s) — 1205 passed | 28 skipped (107 files) · eval 9/9 1.000 · smoke 7/7 · properties 4/4
+  seed 20260705. Zero locked-surface changes.
+- **OWED:** the four-path manual browser walkthrough with FABRICIUS_DIAGNOSTICS=1. NOT merged.
+
 ## 2026-08-05 — PR #95: `railVolts: 0` was real (case A), not a report inaccuracy
 - **The trace.** The operator asked whether the zero was canonical or a serialization coercion. It
   was canonical: `supply.railVolts` was a schema-REQUIRED `number`, so absence was literally

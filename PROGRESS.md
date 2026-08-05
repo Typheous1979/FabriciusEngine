@@ -2,7 +2,8 @@
 _Loop-writable working memory. Updated every run._
 
 **CONVERSATIONAL PREFLIGHT + DIAGNOSTIC CAPTURE (branch `feat/conversational-preflight`, off main
-`d7f8a5f`; #94 slice 1). PR OPEN, closes nothing. NOT merged — paid adversary OWED.** The
+`d7f8a5f`; #94 slice 1). PR OPEN, closes nothing. NOT merged — adversary CLEAN on `3573e3a`;
+the four-path manual browser walkthrough is the only step owed.** The
 interviewer now consults the SAME deterministic gate before offering the handoff.
 `src/application/preflight.ts` is a thin projection of `assessGenerationEligibility` — statuses
 ready / conversation-action-required / design-incompatible / review-with-catalog-blockers, blockers
@@ -125,10 +126,37 @@ Keystone+Traco conversion is untouched with its modeled output voltage intact (t
 assert **own-property absence**, never falsiness. Gates: acceptance **24/24 PASS 13.6s**, keyless
 ci:canonical **PASS 14.5s** — test **1205 | 28 skipped (107 files)** · eval 9/9 1.000 · smoke 7/7
 · properties 4/4 · locked surfaces 0.
-**REMAINING: complete attended paid adversary rerun on this head, then the four-lifecycle manual browser walkthrough (conversation-resolvable ask-once →
-"I don't know" → blocked review; design-incompatible explain-once → unchanged follow-up → blocked
-review; catalog-resolvable immediate blocked review; ready modeled path → normal review). NOT
-merged.**
+**ATTENDED PAID ADVERSARY RERUN ON `3573e3a` — CLEAN** (report
+`reports/adversary/2026-08-05T01-39-59-609Z/`, receipt on PR #95: Haiku 4.5 + Sonnet 4.6, 11/10
+conversations, ≈18m15s, **$1.6823/$2.00**, complete; started 10 min after the head commit, clean
+tree, no later commits; evidence complete; no provider secret, authorization data, protected
+environment value or raw diagnostic transcript; `reports/diagnostics/` correctly absent).
+**The direct-input invariant held LIVE**: conv 5 (family-only ESP32, `inputPath: "USB"`) carried
+supply keys exactly `['directInput','source','sourceVolts']` — `railVolts` **genuinely absent**,
+not 0/null/NaN/"" — and run-wide there were **0 railVolts sentinels, 0 `toVolts` on a direct
+claim, 0 derived 3.3/5 V rails, 0 rail-coverage blockers**. Measured with the product's own
+classifiers over every assistant turn: **0 unauthorized electrical-assurance sentences and 0
+review-authority overclaims**, with the neutral replacement firing **7×** and the honest
+unknown-identity sentence **2×**; no deterministic conflict softened, no component silently
+inserted. Also 0 inferred exact-limit citations, 0 placeholders, 0 MCU→speaker ties, 0
+inaccessible-evidence requests, 0 repeated question stems, **0 turn-caps (11/11 artifacts)**,
+withholding intact in 7, **0 judge errors**. **One cosmetic finding, fixed:** the artifact still
+printed the retired sentinel in prose — *"supply rail unspecified (railVolts = 0)"* — on a design
+where the property is genuinely absent; the data was right, the novice-facing string was stale.
+Reworded to "supply rail unspecified — no rail voltage is declared" in `checks/power-compat.ts`
+and `checks/constraint.ts` (string absent from `evals/`; eval unmoved at 9/9 1.000).
+**Live-coverage limits stated:** exercised live = assurance normalization, review-authority
+normalization, directInput extraction, family-only identity, ask-once/carried behavior, deadlock
+behavior; **NOT live** = known incompatibility, exact part with unmodeled path, Traco alias
+resolution, valid modeled conversion, explicit regulator refusal — and still **no paid coverage of
+the API preflight lifecycle (#86)**, since the harness drives `application/interview-session`
+rather than `handleTurn`. Gates on the corrected head: acceptance **24/24 PASS 13.6s**, keyless
+ci:canonical **PASS 15.1s** (1205 | 28 skipped, 107 files; eval 9/9 1.000, smoke 7/7, properties
+4/4 seed 20260705), locked surfaces 0.
+**REMAINING (operator-owned): the four-lifecycle manual browser walkthrough with
+`FABRICIUS_DIAGNOSTICS=1` (conversation-resolvable ask-once → "I don't know" → blocked review;
+design-incompatible explain-once → unchanged follow-up → blocked review; catalog-resolvable
+immediate blocked review; ready modeled path → normal review). NOT merged.**
 
 **CONVERSATION EFFICIENCY (branch `feat/conversation-efficiency`, off main `9034c20`; related
 #71/#72). PR OPEN, closes nothing. NOT merged — paid adversary run OWED (prompts/extraction
