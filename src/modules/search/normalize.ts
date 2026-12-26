@@ -9,10 +9,10 @@ export interface NormalizedValue {
 }
 
 const UNIT_ALIASES: Record<string, string> = {
-  ohm: 'Ω', ohms: 'Ω', 'Ω': 'Ω', kohm: 'kΩ', kohms: 'kΩ', mohm: 'mΩ',
+  ohm: 'Ω', ohms: 'Ω', 'Ω': 'Ω', 'ω': 'Ω', kohm: 'kΩ', kohms: 'kΩ', mohm: 'mΩ',
   v: 'V', mv: 'mV', kv: 'kV',
-  a: 'A', ma: 'mA', ua: 'µA', 'µa': 'µA',
-  f: 'F', uf: 'µF', 'µf': 'µF', nf: 'nF', pf: 'pF',
+  a: 'A', ma: 'mA', ua: 'µA', 'µa': 'µA', 'μa': 'µA',
+  f: 'F', uf: 'µF', 'µf': 'µF', 'μf': 'µF', nf: 'nF', pf: 'pF',
   hz: 'Hz', khz: 'kHz', mhz: 'MHz',
   w: 'W', mw: 'mW',
   '%': '%',
